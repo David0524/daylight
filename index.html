@@ -274,8 +274,10 @@
        let the page itself shift -- after the keyboard closed, or a bounce
        at the top -- and stay there, pushing the bars and their blur down
        the screen. Pinned, the frame always fills the screen exactly. */
-    html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-    .phone { position: fixed; inset: 0; width: auto; height: auto; }
+    html, body { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+    /* Sized to the screen itself: inset: 0 measured a shorter box on iOS
+       and left a bare band under the tab bar. */
+    .phone { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; }
   }
   @media (min-width: 769px) {
     .phone { --safe-top: 12px; }
