@@ -398,8 +398,11 @@
     mask-image: linear-gradient(transparent, #000 45%);
   }
   .phone[data-view="reader"]:not(.scrolled) .scroll-edge-top,
-  .phone[data-view="idle"]:not(.scrolled) .scroll-edge-top { opacity: 0; }
-  .scroll-edge-top { transition: opacity 0.25s; }
+  .phone[data-view="idle"]:not(.scrolled) .scroll-edge-top { opacity: 0; visibility: hidden; }
+  /* visibility as well as opacity: Safari keeps drawing a backdrop blur on a
+     fully transparent element, which faded the top of the masthead. */
+  .scroll-edge-top { transition: opacity 0.25s, visibility 0s linear 0.25s; }
+  .phone.scrolled .scroll-edge-top { transition: opacity 0.25s, visibility 0s; }
 
   /* ── Top bar ────────────────────────────────────────────────────────── */
   .top-bar {
