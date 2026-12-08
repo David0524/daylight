@@ -675,8 +675,14 @@
     border-left: 1px solid var(--border);
   }
   .market-tile:first-child { border-left: none; padding-left: 0; }
+  /* Too narrow for price and change side by side (iPhone SE): the change
+     goes under the price rather than cutting the price short. */
+  @media (max-width: 374px) {
+    .market-tile { grid-template-columns: 1fr; padding-left: 10px; }
+    .market-tile-change { align-self: start; }
+  }
   .market-tile-name { grid-column: 1 / -1; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sub); }
-  .market-tile-price { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .market-tile-price { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--text); white-space: nowrap; }
   .market-tile-change { font-family: var(--mono); font-size: 10.5px; font-weight: 500; white-space: nowrap; align-self: center; }
   .market-up { color: var(--green); }
   .market-down { color: var(--red); }
