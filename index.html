@@ -272,6 +272,12 @@
   @media (max-width: 768px), (display-mode: standalone) {
     body { align-items: stretch; background: var(--bg); }
     .phone { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
+    /* Only the stories scroll, never the page under them. Left free, iOS
+       let the page itself shift -- after the keyboard closed, or a bounce
+       at the top -- and stay there, pushing the bars and their blur down
+       the screen. Pinned, the frame always fills the screen exactly. */
+    html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+    .phone { position: fixed; inset: 0; width: auto; height: auto; }
   }
   @media (min-width: 769px) {
     .phone { --safe-top: 12px; }
@@ -1535,6 +1541,12 @@ const views = {
 // takes the page's title and the scroll edge softens what slides under it.
 // Scrolling down minimizes the tab bar to its icons; scrolling back up, or
 // reaching the top, restores it -- iOS 26's tab bar behaviour.
+// And should the page under the frame move anyway, put it back.
+const unshiftPage = () => { if (window.scrollY || window.scrollX) window.scrollTo(0, 0); };
+window.addEventListener("scroll", unshiftPage, { passive: true });
+window.visualViewport?.addEventListener("resize", unshiftPage);
+document.addEventListener("focusout", () => setTimeout(unshiftPage, 50));
+
 let lastScrollTop = 0;
 scrollArea.addEventListener("scroll", () => {
   const { scrollTop, scrollHeight, clientHeight } = scrollArea;
