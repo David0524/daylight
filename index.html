@@ -531,6 +531,7 @@
   }
   /* Date on the left; when it was updated and the weather on the right. */
   .masthead-date { margin-right: auto; }
+  @media (max-width: 374px) { .feed-age-word { display: none; } .masthead-line { letter-spacing: 0.3px; } }
   .feed-age { color: var(--sub); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .weather-widget {
     display: flex; align-items: center; gap: 4px;
@@ -3871,8 +3872,9 @@ function showFeedAge(at) {
     head.after(el);
   }
   const mins = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
-  el.textContent = mins < 2 ? "Just updated" : mins < 60 ? `Updated ${mins}m ago`
-    : `Updated ${Math.round(mins / 60)}h ago`;
+  // "Updated" drops on the narrowest phones so the weather keeps its place.
+  el.innerHTML = mins < 2 ? "Just updated" : `<span class="feed-age-word">Updated </span>`
+    + (mins < 60 ? `${mins}m ago` : `${Math.round(mins / 60)}h ago`);
   el.title = new Date(at).toLocaleString();
   FEED_AT = at;
 }
