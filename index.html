@@ -395,11 +395,15 @@
     position: absolute; left: 0; right: 0; z-index: 20; pointer-events: none;
     -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
   }
+  /* Solid down to the bottom of the top bar (where the reading progress
+     line runs), so text has faded out completely before it reaches the
+     line, then a short fade below it. */
   .scroll-edge-top {
-    top: 0; height: calc(var(--safe-top) + var(--top-h) + 22px);
-    background: linear-gradient(var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 50%, transparent);
-    -webkit-mask-image: linear-gradient(#000 55%, transparent);
-    mask-image: linear-gradient(#000 55%, transparent);
+    --edge-fade: 24px;
+    top: 0; height: calc(var(--safe-top) + var(--top-h) + var(--edge-fade));
+    background: linear-gradient(to top, transparent, var(--bg) var(--edge-fade));
+    -webkit-mask-image: linear-gradient(to top, transparent, #000 var(--edge-fade));
+    mask-image: linear-gradient(to top, transparent, #000 var(--edge-fade));
   }
   .scroll-edge-bottom {
     bottom: 0; height: calc(var(--safe-bottom) + 96px);
