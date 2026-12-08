@@ -594,6 +594,7 @@
   .section-head-note { font-family: var(--mono); font-size: 10px; font-weight: 400; letter-spacing: 0.9px; text-transform: uppercase; color: var(--sub); margin-left: 8px; }
   .section-list > .story { border-bottom: 1px solid var(--border); }
   .section-list > .story:last-child { border-bottom: none; }
+  .section-list > .coverage { border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 0; }
 
   .story-feature { padding: 12px 0 14px; }
   .story-feature .story-media { aspect-ratio: 16 / 9; border-radius: 6px; margin-bottom: 12px; }
@@ -2894,7 +2895,7 @@ function renderFeed(catMap) {
     rest.forEach(c => {
       const idx = ARTICLE_REGISTRY.length;
       ARTICLE_REGISTRY.push(c.rep);
-      html += storyHtml(c.rep, idx, "row");
+      html += storyHtml(c.rep, idx, "row") + coverageHtml(c, c.rep);
     });
     html += `</div></section>`;
   }
@@ -2928,7 +2929,7 @@ function renderFeed(catMap) {
     shown.forEach((c, i) => {
       const idx = ARTICLE_REGISTRY.length;
       ARTICLE_REGISTRY.push(c.rep);
-      html += storyHtml(c.rep, idx, i === 0 && storyImage(c.rep) ? "feature" : "row");
+      html += storyHtml(c.rep, idx, i === 0 && storyImage(c.rep) ? "feature" : "row") + coverageHtml(c, c.rep);
     });
     html += `</div>`;
     CAT_PAGE[cat] = shown.length;
@@ -2956,7 +2957,7 @@ function loadMoreCategory(cat, button) {
   list.slice(start, start + SECTION_STEP).forEach(c => {
     const idx = ARTICLE_REGISTRY.length;
     ARTICLE_REGISTRY.push(c.rep);
-    html += storyHtml(c.rep, idx, "row");
+    html += storyHtml(c.rep, idx, "row") + coverageHtml(c, c.rep);
   });
   el.insertAdjacentHTML("beforeend", html);
   CAT_PAGE[cat] = Math.min(list.length, start + SECTION_STEP);
