@@ -287,6 +287,9 @@
   }
   .scroll-area::-webkit-scrollbar { display: none; }
   .phone[data-view="reader"] .scroll-area { padding-top: 0; }
+  /* Today opens on the masthead itself, level with the theme button, not
+     under an empty bar. */
+  .phone[data-view="idle"] .scroll-area { padding-top: calc(var(--safe-top) + 6px); }
 
   /* ── Liquid Glass ───────────────────────────────────────────────────────
      A CSS rendering of the material, after the open-source recreations
@@ -394,7 +397,8 @@
     -webkit-mask-image: linear-gradient(transparent, #000 45%);
     mask-image: linear-gradient(transparent, #000 45%);
   }
-  .phone[data-view="reader"]:not(.scrolled) .scroll-edge-top { opacity: 0; }
+  .phone[data-view="reader"]:not(.scrolled) .scroll-edge-top,
+  .phone[data-view="idle"]:not(.scrolled) .scroll-edge-top { opacity: 0; }
   .scroll-edge-top { transition: opacity 0.25s; }
 
   /* ── Top bar ────────────────────────────────────────────────────────── */
@@ -518,15 +522,16 @@
     font-family: var(--display); font-weight: 700; font-style: italic;
     font-feature-settings: "init", "kern", "liga";
     font-size: var(--fs-50); line-height: 1; letter-spacing: -0.6px;
-    padding: 8px 0 12px; color: var(--text);
+    padding: 4px 0 10px; color: var(--text);
   }
   .masthead-line {
-    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 10px;
-    padding: 7px 0; border-top: 1px solid var(--rule); border-bottom: 3px double var(--rule);
-    font-family: var(--mono); font-size: 10.5px; font-weight: 450; letter-spacing: 0.9px; text-transform: uppercase; color: var(--text);
+    display: flex; align-items: center; gap: 10px; white-space: nowrap;
+    padding: 7px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+    font-family: var(--mono); font-size: 10.5px; font-weight: 450; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text);
   }
-  .feed-age { color: var(--sub); }
-  .feed-age::before { content: "·"; margin-right: 10px; color: var(--sub); }
+  /* Date on the left; when it was updated and the weather on the right. */
+  .masthead-date { margin-right: auto; }
+  .feed-age { color: var(--sub); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .weather-widget {
     display: flex; align-items: center; gap: 4px;
     font-family: var(--mono); font-size: 10.5px; color: var(--text); letter-spacing: 0;
@@ -612,17 +617,25 @@
 
   /* In this issue: every section one tap away, so the last ones are never
      buried under the first. */
-  .issue-index { padding: 20px 20px 2px; }
-  .issue-index-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.9px; text-transform: uppercase; color: var(--sub); margin-bottom: 8px; }
-  .issue-index-list { display: flex; flex-wrap: wrap; gap: 8px; }
-  .issue-chip {
-    display: inline-flex; align-items: baseline; gap: 6px; cursor: pointer;
-    padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border); background: transparent;
-    font-family: var(--ui); font-size: 14px; font-weight: 600; color: var(--text);
-    transition: transform 0.3s var(--spring), background 0.2s;
+  /* One row of section names that scrolls sideways, as in Apple News and
+     the App Store: plain labels, no outlines, fading out at the edge to say
+     there is more. */
+  .issue-index { padding: 20px 0 2px; }
+  .issue-index-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.9px; text-transform: uppercase; color: var(--sub); margin: 0 20px 4px; }
+  .issue-index-list {
+    display: flex; gap: 24px; overflow-x: auto; scrollbar-width: none;
+    padding: 6px 20px 8px; scroll-padding-inline: 20px; scroll-snap-type: x proximity;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 36px), transparent);
+            mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 36px), transparent);
   }
-  .issue-chip:active { transform: scale(0.94); background: var(--droplet); }
-  .issue-chip span { font-family: var(--mono); font-size: 10.5px; font-weight: 400; color: var(--sub); }
+  .issue-index-list::-webkit-scrollbar { display: none; }
+  .issue-chip {
+    flex: none; scroll-snap-align: start; cursor: pointer;
+    padding: 4px 0; border: 0; background: none;
+    font-family: var(--ui); font-size: 17px; font-weight: 600; letter-spacing: -0.2px; color: var(--text);
+    transition: opacity 0.15s;
+  }
+  .issue-chip:active { opacity: 0.4; }
 
   .section-more {
     display: flex; align-items: center; gap: 8px; width: 100%;
@@ -2855,7 +2868,7 @@ function renderFeed(catMap) {
   const used = new Set(top);
 
   const now = new Date();
-  const dateStr = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  const dateStr = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   let html = `
   <header class="masthead">
     <h1 class="masthead-title">Daylight</h1>
@@ -2919,7 +2932,7 @@ function renderFeed(catMap) {
   html += `<nav class="issue-index" aria-label="Sections in this issue">
     <div class="issue-index-label">In this issue</div>
     <div class="issue-index-list">${sections.map(s =>
-      `<button class="issue-chip" type="button" data-jump="sec-${s.id}">${escHtml(s.cat)}<span>${s.list.length}</span></button>`).join("")}</div>
+      `<button class="issue-chip" type="button" data-jump="sec-${s.id}">${escHtml(s.cat)}</button>`).join("")}</div>
   </nav>`;
 
   sections.forEach(({ cat, list, id }) => {
@@ -3858,8 +3871,8 @@ function showFeedAge(at) {
     head.after(el);
   }
   const mins = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
-  el.textContent = mins < 2 ? "Just updated" : mins < 60 ? `Updated ${mins} min ago`
-    : `Updated ${Math.round(mins / 60)} h ago`;
+  el.textContent = mins < 2 ? "Just updated" : mins < 60 ? `Updated ${mins}m ago`
+    : `Updated ${Math.round(mins / 60)}h ago`;
   el.title = new Date(at).toLocaleString();
   FEED_AT = at;
 }
