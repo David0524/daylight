@@ -651,9 +651,16 @@
   }
   .issue-chip:active { opacity: 0.4; }
 
+  .section-more-row { display: flex; align-items: center; gap: 16px; margin: 2px 0 6px; border-top: 1px solid var(--border); }
+  .section-more-row [hidden] { display: none !important; }
+  .section-less {
+    margin-left: auto; padding: 12px 0; background: none; border: none; cursor: pointer;
+    font-family: var(--ui); font-size: var(--fs-15); font-weight: 600; color: var(--tint);
+  }
+  .section-less:active { opacity: 0.6; }
   .section-more {
-    display: flex; align-items: center; gap: 8px; width: 100%;
-    margin: 2px 0 6px; padding: 12px 0; background: none; border: none; border-top: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px; flex: 1;
+    padding: 12px 0; background: none; border: none;
     font-family: var(--ui); font-size: var(--fs-15); font-weight: 600; color: var(--tint); cursor: pointer; text-align: left;
   }
   .section-more::after {
@@ -2475,6 +2482,7 @@ const ARTICLE_REGISTRY = [];
 
 // ── Per-category infinite scroll state ────────────────────────────────────────
 const CAT_PAGE = {};
+const CAT_FIRST = {};
 const CAT_ITEMS = {};
 
 // ── Market data ──────────────────────────────────────────────────────────────
@@ -2931,7 +2939,7 @@ function renderFeed(catMap) {
   // Top Stories: the next strongest, from any section.
   if (rest.length) {
     html += `<section class="news-section top-stories" aria-labelledby="sec-top">
-      <h2 class="section-head" id="sec-top">Top Stories<span class="section-head-note">From every section</span></h2>
+      <h2 class="section-head" id="sec-top">Top Stories</h2>
       <div class="section-list">`;
     rest.forEach(c => {
       const idx = ARTICLE_REGISTRY.length;
@@ -2974,9 +2982,13 @@ function renderFeed(catMap) {
     });
     html += `</div>`;
     CAT_PAGE[cat] = shown.length;
+    CAT_FIRST[cat] = shown.length;
     if (list.length > shown.length) {
-      html += `<button class="section-more" type="button" data-more-cat="${escHtml(cat)}">
-        More ${escHtml(cat)} <span class="section-more-count">${list.length - shown.length}</span></button>`;
+      html += `<div class="section-more-row">
+        <button class="section-more" type="button" data-more-cat="${escHtml(cat)}">
+          More ${escHtml(cat)} <span class="section-more-count">${list.length - shown.length}</span></button>
+        <button class="section-less" type="button" data-less-cat="${escHtml(cat)}" hidden>Show fewer</button>
+      </div>`;
     }
     html += `</section>`;
   });
@@ -3000,11 +3012,29 @@ function loadMoreCategory(cat, button) {
     ARTICLE_REGISTRY.push(c.rep);
     html += storyHtml(c.rep, idx, "row") + coverageHtml(c, c.rep);
   });
+  const before = el.children.length;
   el.insertAdjacentHTML("beforeend", html);
+  [...el.children].slice(before).forEach(n => n.classList.add("more-added"));
   CAT_PAGE[cat] = Math.min(list.length, start + SECTION_STEP);
-  const left = list.length - CAT_PAGE[cat];
-  if (left <= 0) button.remove();
-  else button.querySelector(".section-more-count").textContent = left;
+  syncMoreRow(cat, button.closest(".section-more-row"));
+}
+
+// "Show fewer" folds the section back to the stories it opened with,
+// keeping its heading in view.
+function showFewer(cat, button) {
+  const section = button.closest("section");
+  section.querySelectorAll(".more-added").forEach(n => n.remove());
+  CAT_PAGE[cat] = CAT_FIRST[cat] || 0;
+  syncMoreRow(cat, button.closest(".section-more-row"));
+  if (section.getBoundingClientRect().top < 0) section.scrollIntoView({ block: "start" });
+}
+
+function syncMoreRow(cat, row) {
+  const left = CAT_ITEMS[cat].length - CAT_PAGE[cat];
+  const more = row.querySelector(".section-more"), less = row.querySelector(".section-less");
+  more.hidden = left <= 0;
+  more.querySelector(".section-more-count").textContent = left;
+  less.hidden = CAT_PAGE[cat] <= (CAT_FIRST[cat] || 0);
 }
 
 (function initFeedEvents() {
@@ -3023,6 +3053,8 @@ function loadMoreCategory(cat, button) {
     }
     const more = e.target.closest("[data-more-cat]");
     if (more) { loadMoreCategory(more.dataset.moreCat, more); return; }
+    const less = e.target.closest("[data-less-cat]");
+    if (less) { showFewer(less.dataset.lessCat, less); return; }
     const card = e.target.closest("[data-idx]");
     if (card) open(card);
   });
