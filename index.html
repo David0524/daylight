@@ -904,6 +904,8 @@
   .search-input::placeholder { color: var(--sub); }
   .search-input::-webkit-search-cancel-button { opacity: 0.5; }
   .search-results { padding: 0 20px 16px; }
+  .search-group-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.9px; text-transform: uppercase; color: var(--sub); padding: 18px 4px 6px; }
+  .search-status { padding-top: 14px; }
   .search-empty { text-align: center; padding: 36px 24px; color: var(--sub); font-family: var(--text-serif); font-size: 15px; line-height: 1.5; }
   .open-link {
     width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; cursor: pointer;
@@ -2878,7 +2880,9 @@ function coverageHtml(cluster, shown) {
     <div class="coverage-list">${rows}</div></details>`;
 }
 
+let LAST_CATMAP = null;
 function renderFeed(catMap) {
+  LAST_CATMAP = catMap;
   const wrap = document.getElementById("feedContent");
   const catOrder = ["World","AI","Technology","Finance","Sports","Politics","Business","Science","Ideas"];
   const allCats = catOrder.filter(c => catMap[c]?.length);
@@ -6552,8 +6556,7 @@ function looksLikeUrl(q) {
       results.querySelector(".open-link").addEventListener("click", () => startRead(q));
       return;
     }
-    results.innerHTML = `<div class="search-empty">Searching…</div>`;
-    searchTimer = setTimeout(() => runSearch(q), 400);
+    searchTimer = setTimeout(() => runSearch(q), 150);
   });
   input.addEventListener("keydown", e => {
     const q = input.value.trim();
@@ -6564,12 +6567,78 @@ function looksLikeUrl(q) {
   });
 })();
 
-async function runSearch(query) {
-  const resultsEl = document.getElementById("searchResults");
-  resultsEl.innerHTML = `<div class="search-empty">Searching…</div>`;
+// Search answers at once from the stories already loaded -- today's feed,
+// the papers and Deep, several hundred headlines -- and then looks through
+// the live feeds in the background, adding what they have that the loaded
+// stories don't as each one answers. It used to wait for every live feed,
+// fetched through slow public proxies, before showing anything: up to half
+// a minute.
+let SEARCH_RUN = 0;
+const LIVE_SEARCH_MS = 6000;
 
-  // All feeds go through proxies — direct fetch fails CORS for most sources.
-  // allorigins first (reliable), corsproxy as fallback.
+function searchWords(query) {
+  return query.toLowerCase().split(/\s+/).filter(w => w.length > 2 || /\d/.test(w));
+}
+function searchScore(words, title, desc) {
+  const t = String(title || "").toLowerCase(), d = String(desc || "").toLowerCase();
+  let score = 0, hits = 0;
+  for (const w of words) {
+    const inT = t.includes(w), inD = d.includes(w);
+    if (inT || inD) hits++;
+    score += (inT ? 2 : 0) + (inD ? 1 : 0);
+  }
+  // Every word must appear somewhere; a one-word query needs only that word.
+  return hits === words.length ? score : 0;
+}
+
+function loadedStories() {
+  const out = [];
+  for (const list of Object.values(LAST_CATMAP || {})) for (const i of list || []) out.push(i);
+  for (const p of Object.values(PREBUILT_PAPERS || {})) for (const i of p.items || []) out.push(i);
+  for (const sec of PREBUILT_DEEP || []) for (const d of sec.items || []) out.push({ ...d, link: d.url || d.link });
+  return out;
+}
+
+function searchResultHtml(item) {
+  const age = item.pub ? timeAgo(new Date(item.pub).toISOString()) : "";
+  const domain = item.source || (() => { try { return new URL(item.link).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+  return `<div class="panel-item" data-link="${escHtml(item.link)}">
+    <img class="panel-item-favicon" src="https://www.google.com/s2/favicons?domain=${escHtml(domain)}&sz=32"
+      onerror="this.style.display='none'" alt="">
+    <div class="panel-item-body">
+      <div class="panel-item-title">${escHtml(item.title)}</div>
+      <div class="panel-item-meta">${escHtml(domain)}${age ? " · " + age : ""}</div>
+    </div>
+  </div>`;
+}
+
+async function runSearch(query) {
+  const run = ++SEARCH_RUN;
+  const resultsEl = document.getElementById("searchResults");
+  const words = searchWords(query);
+  if (!words.length) return;
+  const seen = new Set();
+  const byScore = (a, b) => b.score - a.score || (Date.parse(b.pub) || 0) - (Date.parse(a.pub) || 0);
+
+  // 1. What's already here, at once.
+  const local = loadedStories().map(i => ({
+    title: i.title, link: i.link, source: i.source, pub: i.pubDate || i.pub, score: searchScore(words, i.title, i.desc),
+  })).filter(i => i.score && i.link && i.title)
+    .filter(i => { const k = canonicalUrl(i.link); if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort(byScore).slice(0, 25);
+
+  resultsEl.innerHTML = `<div class="search-group" id="searchLocal">${local.map(searchResultHtml).join("")}</div>
+    <div class="search-group" id="searchLive"></div>
+    <div class="search-empty search-status" id="searchStatus">${local.length ? "Checking live feeds…" : "Searching live feeds…"}</div>`;
+  if (!resultsEl.dataset.wired) {
+    resultsEl.dataset.wired = "1";
+    resultsEl.addEventListener("click", e => {
+      const row = e.target.closest("[data-link]");
+      if (row) startRead(row.dataset.link, true);
+    });
+  }
+
+  // 2. The live feeds, in the background, each added as it answers.
   const SEARCH_FEEDS = [
     // Wire / broadcast
     { url: "https://feeds.bbci.co.uk/news/rss.xml",                                source: "bbc.co.uk" },
@@ -6584,7 +6653,6 @@ async function runSearch(query) {
     { url: "https://feeds.washingtonpost.com/rss/national",                         source: "washingtonpost.com" },
     { url: "https://feeds.washingtonpost.com/rss/world",                            source: "washingtonpost.com" },
     { url: "https://www.theguardian.com/world/rss",                                 source: "theguardian.com" },
-    { url: "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",                source: "nytimes.com" },
     { url: "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",             source: "nytimes.com" },
     { url: "https://feeds.washingtonpost.com/rss/politics",                         source: "washingtonpost.com" },
     { url: "https://feeds.content.dowjones.io/public/rss/RSSWorldNews",                           source: "wsj.com" },
@@ -6597,109 +6665,44 @@ async function runSearch(query) {
     { url: "https://www.cnbc.com/id/100003114/device/rss/rss.html",                source: "cnbc.com" },
     { url: "https://www.cnbc.com/id/10000664/device/rss/rss.html",                 source: "cnbc.com" },
     { url: "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",    source: "marketwatch.com" },
-    { url: "https://feeds.content.dowjones.io/public/rss/mw_topstories",           source: "marketwatch.com" },
     // Tech
     { url: "https://techcrunch.com/feed/",                                          source: "techcrunch.com" },
     { url: "https://www.engadget.com/rss.xml",                                      source: "engadget.com" },
     { url: "https://www.technologyreview.com/feed/",                                source: "technologyreview.com" },
     // Politics / policy
-    { url: "https://rss.politico.com/politics-news.xml",                             source: "politico.com" },
     { url: "https://api.axios.com/feed/",                                           source: "axios.com" },
     // Science
     { url: "https://www.sciencedaily.com/rss/all.xml",                             source: "sciencedaily.com" },
-    { url: "https://www.ft.com/world?format=rss",                              source: "cnn.com" },
+    { url: "https://www.ft.com/world?format=rss",                              source: "ft.com" },
     { url: "https://abcnews.go.com/abcnews/topstories",                              source: "abcnews.go.com" },
     { url: "https://feeds.nbcnews.com/nbcnews/public/news",                          source: "nbcnews.com" },
     { url: "https://aljazeera.com/xml/rss/all.xml",                                  source: "aljazeera.com" },
   ];
 
-  const q = query.toLowerCase();
-  const words = q.split(/\s+/).filter(w => w.length > 2);
-
+  const live = [];
+  const liveEl = document.getElementById("searchLive");
   const fetchFeed = async ({ url, source }) => {
-    // Feed XML via the worker (or a public proxy). Previously rss2json, whose
-    // shared key now 429s, so essentially every source here was failing.
     try {
-      const text = await proxyText(url, { route: "rss", timeout: 10000 });
-      const scored = parseFeedXml(text, 30).map(item => {
-        const titleLower = item.title.toLowerCase();
-        const desc = (item.desc || "").toLowerCase();
-        const score = words.reduce((n, w) =>
-          n + (titleLower.includes(w) ? 2 : 0) + (desc.includes(w) ? 1 : 0), 0);
-        if (score === 0) return null;
-        return { title: item.title, link: item.link, source, pub: item.pubDate, score };
-      }).filter(Boolean);
-      if (scored.length) return scored;
+      const text = await proxyText(url, { route: "rss", timeout: LIVE_SEARCH_MS });
+      if (run !== SEARCH_RUN) return;
+      const found = parseFeedXml(text, 30).map(item => ({
+        title: item.title, link: item.link, source, pub: item.pubDate, score: searchScore(words, item.title, item.desc),
+      })).filter(i => i.score && i.link)
+        .filter(i => { const k = canonicalUrl(i.link); if (seen.has(k)) return false; seen.add(k); return true; });
+      if (!found.length) return;
+      live.push(...found);
+      live.sort(byScore);
+      liveEl.innerHTML = `<div class="search-group-label">More from live feeds</div>` + live.slice(0, 20).map(searchResultHtml).join("");
     } catch {}
-
-    // Fallback: raw-XML via proxy chain — kept in case codetabs/allorigins
-    // ever recover, but currently never succeeds on its own.
-    for (const proxyFn of [
-      u => rawProxy(u),
-      u => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`,
-    ]) {
-      try {
-        const r = await Promise.race([
-          fetch(proxyFn(url)),
-          new Promise((_,rej) => setTimeout(rej, 8000))
-        ]);
-        if (!r.ok) continue;
-        let text;
-        if (proxyFn(url).includes("allorigins")) {
-          const j = await r.json(); text = j.contents || "";
-        } else {
-          text = await r.text();
-        }
-        if (!text.includes("<item") && !text.includes("<entry")) continue;
-        const xml = new DOMParser().parseFromString(text, "text/xml");
-        const items = [...xml.querySelectorAll("item,entry")].map(item => {
-          const title = (item.querySelector("title")?.textContent || "").replace(/<!\[CDATA\[|\]\]>/g,"").trim();
-          const link  = item.querySelector("link")?.getAttribute("href") || item.querySelector("link")?.textContent?.trim() || "";
-          const pub   = item.querySelector("pubDate,published,updated")?.textContent?.trim() || "";
-          if (!title || !link) return null;
-          const desc       = (item.querySelector("description")?.textContent || "").toLowerCase();
-          const titleLower = title.toLowerCase();
-          const score = words.reduce((s,w) => s + (titleLower.includes(w) ? 2 : 0) + (desc.includes(w) ? 1 : 0), 0);
-          if (score === 0) return null;
-          return { title, link, source, pub, score };
-        }).filter(Boolean);
-        return items; // success — don't try next proxy
-      } catch {}
-    }
-    return [];
   };
-
-  try {
-    const results = await Promise.allSettled(SEARCH_FEEDS.map(fetchFeed));
-    const allItems = results.flatMap(r => r.status === "fulfilled" ? r.value : []);
-
-    const seen = new Set();
-    const unique = allItems
-      .filter(i => { if (seen.has(i.link)) return false; seen.add(i.link); return true; })
-      .sort((a,b) => b.score - a.score || (b.pub > a.pub ? 1 : -1))
-      .slice(0, 25);
-
-    if (!unique.length) {
-      resultsEl.innerHTML = `<div class="search-empty">No results for "${escHtml(query)}"</div>`;
-      return;
-    }
-
-    resultsEl.innerHTML = unique.map(item => {
-      const age    = item.pub ? timeAgo(new Date(item.pub).toISOString()) : "";
-      const domain = item.source || (() => { try { return new URL(item.link).hostname.replace(/^www\./,""); } catch { return ""; } })();
-      return `<div class="panel-item" onclick="startRead('${escHtml(item.link)}', true)">
-        <img class="panel-item-favicon"
-          src="https://www.google.com/s2/favicons?domain=${escHtml(domain)}&sz=32"
-          onerror="this.style.display='none'" alt="">
-        <div class="panel-item-body">
-          <div class="panel-item-title">${escHtml(item.title)}</div>
-          <div class="panel-item-meta">${escHtml(domain)}${age ? " · " + age : ""}</div>
-        </div>
-      </div>`;
-    }).join("");
-  } catch {
-    resultsEl.innerHTML = `<div class="search-empty">Search failed</div>`;
-  }
+  await Promise.race([
+    Promise.allSettled(SEARCH_FEEDS.map(fetchFeed)),
+    new Promise(r => setTimeout(r, LIVE_SEARCH_MS + 500)),
+  ]);
+  if (run !== SEARCH_RUN) return;
+  const status = document.getElementById("searchStatus");
+  if (local.length || live.length) status?.remove();
+  else if (status) status.textContent = `No results for "${query}"`;
 }
 
 // ── Reader font picker ────────────────────────────────────────────────────────
