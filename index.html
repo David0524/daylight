@@ -594,6 +594,8 @@
   .section-head-note { font-family: var(--mono); font-size: 10px; font-weight: 400; letter-spacing: 0.9px; text-transform: uppercase; color: var(--sub); margin-left: 8px; }
   .section-list > .story { border-bottom: 1px solid var(--border); }
   .section-list > .story:last-child { border-bottom: none; }
+  /* A story and its "Also reported by" line read as one: no rule between them. */
+  .section-list > .story:has(+ .coverage) { border-bottom: none; padding-bottom: 8px; }
   .section-list > .coverage { border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 0; }
 
   .story-feature { padding: 12px 0 14px; }
