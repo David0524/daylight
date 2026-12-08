@@ -18,6 +18,17 @@
 <link rel="manifest" href="manifest.webmanifest">
 
 <title>Daylight</title>
+<!-- The preview for a link to the app itself. A shared story previews as
+     itself through the share worker (share/). -->
+<meta name="description" content="The day's news from the major papers, to read in full.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Daylight">
+<meta property="og:title" content="Daylight">
+<meta property="og:description" content="The day's news from the major papers, to read in full.">
+<meta property="og:image" content="https://david0524.github.io/daylight/icons/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/michelangelus-regular.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/michelangelus-bold.woff2">
@@ -6148,8 +6159,17 @@ async function startRead(rawUrl, addToHistory = true, opts = {}) {
 // A shared story is a link to Daylight itself (…/daylight/?read=<article URL>)
 // that opens the story in the reader, so whoever receives it reads it here.
 
+//
+// With the share worker deployed (share/), the link goes through it instead,
+// so that Messages, Slack, WhatsApp and the rest preview the story itself --
+// its photo and headline with the Daylight mark -- rather than the app. The
+// worker sends whoever taps it on to the same ?read= link.
+const SHARE_BASE = "";   // e.g. "https://daylight-share.<account>.workers.dev"
+
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/, "");
-const appLinkFor = (url) => `${APP_URL}?read=${encodeURIComponent(url)}`;
+const appLinkFor = (url) => SHARE_BASE
+  ? `${SHARE_BASE}/${articleId(canonicalUrl(url))}?u=${encodeURIComponent(url)}`
+  : `${APP_URL}?read=${encodeURIComponent(url)}`;
 const isStandalone = () =>
   window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
 

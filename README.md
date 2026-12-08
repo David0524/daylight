@@ -81,6 +81,21 @@ The share button (↗ in the reader) sends a link to Daylight itself --
 that link reads the story in Daylight; someone who opened it in a browser
 rather than from the Home Screen is shown, once, how to add Daylight to theirs.
 
+**Link previews.** Messages, Slack, WhatsApp and the rest preview a link from
+its `og:` tags without running scripts, so a link to the static app always
+previewed as the app. Each build renders a 1200×630 card per story -- its
+photo, its headline and the Daylight mark in the corner, or the headline on
+Daylight's paper when there is no usable photo (`scripts/cards.mjs`, published
+to `data` as `card/<id>.jpg` and `s/<id>.json`). The share worker (`share/`)
+answers a shared link with that story's tags and card and forwards whoever
+taps it to the `?read=` link. To turn it on:
+
+1. Cloudflare → Workers & Pages → Import a repository, root directory
+   `share` (as for `cron/`).
+2. Put its URL in `SHARE_BASE` in `index.html`.
+
+Until then, shares use the plain `?read=` link and preview as the app.
+
 ## Fallbacks
 
 The page degrades in order:

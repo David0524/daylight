@@ -1,0 +1,14 @@
+# Deployed by Cloudflare from this folder (Workers & Pages -> Import a
+# repository, root directory "share"), like cron/. See index.js.
+name = "daylight-share"
+main = "index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Where a shared link sends the person who taps it.
+APP_URL = "https://david0524.github.io/daylight/"
+# Where the build publishes cards and story details (the data branch).
+DATA_URL = "https://raw.githubusercontent.com/David0524/daylight/data"
+
+[observability]
+enabled = true

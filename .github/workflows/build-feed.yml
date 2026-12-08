@@ -55,6 +55,17 @@ jobs:
           NODE_OPTIONS: --max-http-header-size=131072
         run: node scripts/build-feed.mjs dist
 
+      # Link-preview cards for shared stories (scripts/cards.mjs, share/).
+      # Uses the Chrome the runner already has; a failure here costs the
+      # previews, never the feed.
+      - name: Render share cards
+        continue-on-error: true
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          npm i --no-save playwright-core@1.63
+          node scripts/cards.mjs dist
+
       - name: Publish to the data branch
         run: |
           set -euo pipefail
