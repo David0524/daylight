@@ -21,12 +21,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/michelangelus-regular.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/michelangelus-bold.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/michelangelus-bolditalic.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/paper-mono.woff2">
 <link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,500;1,8..60,400&family=DM+Mono:wght@400;500&display=swap">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,500;1,8..60,400&family=DM+Mono:wght@400;500&display=swap"></noscript>
 <style>
-  /* Michelangelus — the app's main serif (headlines and UI text) and a reader
-     font option. Self-hosted; regular and bold are preloaded since the first
-     screen uses them, italics load on demand. */
+  /* Michelangelus — the display face (masthead, headlines, section heads) and
+     a reader font option. Self-hosted; regular, bold and bold italic (the
+     masthead) are preloaded since the first screen uses them. */
   @font-face {
     font-family: 'Michelangelus';
     src: url('fonts/michelangelus-regular.woff2') format('woff2');
@@ -57,8 +59,8 @@
   }
 
   /* Paper Mono — bundled and self-hosted (SIL OFL 1.1, see fonts/PaperMono-OFL.txt).
-     One variable file covers weights 100–800; a reader font option, so it loads
-     only when chosen rather than being preloaded. */
+     One variable file covers weights 100–800. The typewriter of the app:
+     source names, times, dates and figures. Preloaded. */
   @font-face {
     font-family: 'Paper Mono';
     src: url('fonts/paper-mono.woff2') format('woff2');
@@ -70,38 +72,63 @@
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   /* ── Design tokens ──────────────────────────────────────────────────────
-     Four papers: Day (newsprint, the default), Light, Dim and Dark. Ink and
-     paper colours are the content layer; --glass-* is the control layer that
-     floats above it. --ink-accent is the gold darkened until small type on
-     paper passes WCAG AA; --gold stays for fills. */
-  :root {
-    --bg: #F5EFE0;
-    --text: #1C1917;
-    --sub: #6F6862;
-    --border: #DDD0B8;
-    --rule: #1C1917;
-    --card: #FBF6EC;
-    --input-bg: #EDE3CC;
-    --gold: #C9974A;
-    --gold2: #E2B96F;
-    --ink-accent: #8A5A12;
-    --shell: #E0D5BE;
-    --red: #C0504A;
-    --green: #4F8A5E;
-    --fg: var(--text); --line: var(--border); --accent: var(--gold);
+     Daylight is a reader's notebook. Its palette is the notebook's own:
+       paper       60%  warm cream, grained (white in Light)
+       ink         30%  warm graphite, never pure black
+       pen blue    the one interactive colour: links, the selected tab,
+                   source names. Blue sits opposite the paper's yellow on
+                   the colour wheel, so it reads clearly without shouting.
+       margin red  used sparingly: the saved ribbon, a falling market,
+                   the reader's first letter
+       highlighter selection and reading progress
+     Colours are written in OKLCH so each theme is the same hues at a
+     different lightness. Every text colour passes WCAG AA (4.5:1) on its
+     paper.
 
-    --glass-bg: rgba(251, 246, 236, 0.58);
-    --glass-strong: rgba(251, 246, 236, 0.82);
+     Type: Michelangelus (display, headlines 17px and up; its bold italic
+     with swash capitals sets the masthead, as on the app icon); Source
+     Serif 4 (decks and reading, with a larger x-height that holds up at
+     small sizes); Paper Mono (the typewriter for labels, times and
+     figures); the system font for controls, as Apple's own apps do. */
+  :root {
+    --bg: oklch(95.5% 0.024 86);
+    --text: oklch(23.5% 0.014 60);
+    --sub: oklch(47% 0.018 65);
+    --rule: oklch(23.5% 0.014 60);
+    --border: oklch(74% 0.055 245 / 0.42);
+    --card: oklch(97.6% 0.018 88);
+    --input-bg: oklch(91.5% 0.026 84);
+    --tint: oklch(45% 0.13 258);
+    --ink-accent: var(--tint);
+    --red: oklch(52% 0.165 29);
+    --green: oklch(48% 0.11 150);
+    --highlight: oklch(91% 0.13 98 / 0.75);
+    --margin-line: oklch(62% 0.15 25 / 0.45);
+    --gold: oklch(72% 0.12 75);
+    --gold2: oklch(80% 0.11 82);
+    --shell: oklch(88% 0.03 80);
+    --fg: var(--text); --line: var(--border); --accent: var(--tint);
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .24 0 0 0 0 .14 0 0 0 -1.6 1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E");
+    --mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .22 0 0 0 1.1 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)' opacity='.16'/%3E%3C/svg%3E");
+
+    --glass-bg: oklch(97% 0.02 86 / 0.58);
+    --glass-strong: oklch(97% 0.02 86 / 0.86);
     --glass-rim: rgba(255, 255, 255, 0.85);
     --glass-rim-dim: rgba(255, 255, 255, 0.25);
-    --glass-edge: rgba(60, 45, 20, 0.10);
-    --glass-shadow: 0 10px 30px rgba(60, 45, 20, 0.16), 0 2px 6px rgba(60, 45, 20, 0.08);
-    --droplet: rgba(28, 25, 23, 0.08);
-    --tint: #8A5A12;
+    --glass-edge: oklch(35% 0.04 70 / 0.12);
+    --glass-shadow: 0 10px 30px oklch(35% 0.04 70 / 0.16), 0 2px 6px oklch(35% 0.04 70 / 0.08);
+    --droplet: oklch(23.5% 0.014 60 / 0.08);
 
-    --serif: 'Michelangelus', Georgia, 'Times New Roman', serif;
-    --mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    --display: 'Michelangelus', Georgia, 'Times New Roman', serif;
+    --serif: var(--display);
+    --text-serif: 'Source Serif 4', Georgia, serif;
+    --mono: 'Paper Mono', ui-monospace, 'SF Mono', Menlo, monospace;
     --ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif;
+
+    /* Type scale: a minor third (x1.2) on Apple's 17pt body size. */
+    --fs-11: 11px; --fs-13: 13px; --fs-15: 15px; --fs-17: 17px; --fs-20: 20px;
+    --fs-24: 24px; --fs-29: 29px; --fs-34: 34px; --fs-41: 41px; --fs-50: 50px;
+
     --spring: cubic-bezier(.32, 1.32, .5, 1);
     --ease: cubic-bezier(.25, .8, .25, 1);
     --safe-top: env(safe-area-inset-top, 0px);
@@ -109,61 +136,90 @@
     --top-h: 56px;
   }
   body.light {
-    --bg: #FFFFFF;
-    --text: #111111;
-    --sub: #5E5E5E;
-    --border: #E4E4E4;
-    --rule: #111111;
-    --card: #F7F7F7;
-    --input-bg: #F0F0F0;
-    --ink-accent: #8A5A12;
-    --shell: #E4E4E4;
-    --glass-bg: rgba(255, 255, 255, 0.6);
-    --glass-strong: rgba(255, 255, 255, 0.85);
-    --glass-edge: rgba(0, 0, 0, 0.08);
-    --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
-    --droplet: rgba(0, 0, 0, 0.07);
+    --bg: oklch(99.5% 0.003 90);
+    --text: oklch(20% 0.01 60);
+    --sub: oklch(46% 0.012 65);
+    --rule: oklch(20% 0.01 60);
+    --border: oklch(80% 0.05 245 / 0.45);
+    --card: oklch(97.5% 0.004 90);
+    --input-bg: oklch(95% 0.005 90);
+    --tint: oklch(47% 0.15 258);
+    --red: oklch(53% 0.18 29);
+    --green: oklch(49% 0.12 150);
+    --shell: oklch(91% 0.005 90);
+    /* Light is the clean sheet: no grain, no mottling. */
+    --grain: none;
+    --mottle: none;
+    --glass-bg: oklch(100% 0 0 / 0.6);
+    --glass-strong: oklch(100% 0 0 / 0.86);
+    --glass-edge: oklch(0% 0 0 / 0.08);
+    --glass-shadow: 0 10px 30px oklch(0% 0 0 / 0.12), 0 2px 6px oklch(0% 0 0 / 0.06);
+    --droplet: oklch(0% 0 0 / 0.06);
   }
+  /* Dim: a blue-black notebook. Its accent turns warm, the complement of
+     the blue paper, so the pen colour still stands apart from the page. */
   body.dim {
-    --bg: #15202B;
-    --text: #F2F5F7;
-    --sub: #93A1AE;
-    --border: #2A3B4C;
-    --rule: #F2F5F7;
-    --card: #1C2A38;
-    --input-bg: #223344;
-    --ink-accent: #E2B96F;
-    --shell: #0D1821;
-    --glass-bg: rgba(28, 42, 56, 0.55);
-    --glass-strong: rgba(28, 42, 56, 0.85);
+    --bg: oklch(25.5% 0.035 250);
+    --text: oklch(95% 0.01 240);
+    --sub: oklch(74% 0.03 245);
+    --rule: oklch(95% 0.01 240);
+    --border: oklch(45% 0.05 245 / 0.7);
+    --card: oklch(29% 0.035 250);
+    --input-bg: oklch(32% 0.035 250);
+    --tint: oklch(80% 0.1 240);
+    --red: oklch(74% 0.13 30);
+    --green: oklch(78% 0.12 150);
+    --highlight: oklch(55% 0.1 95 / 0.55);
+    --margin-line: oklch(70% 0.12 28 / 0.4);
+    --shell: oklch(18% 0.03 250);
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .97 0 0 0 0 .9 0 0 0 -1.6 1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E");
+    --mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 1.1 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)' opacity='.06'/%3E%3C/svg%3E");
+    --glass-bg: oklch(30% 0.035 250 / 0.55);
+    --glass-strong: oklch(30% 0.035 250 / 0.88);
     --glass-rim: rgba(255, 255, 255, 0.30);
     --glass-rim-dim: rgba(255, 255, 255, 0.08);
     --glass-edge: rgba(255, 255, 255, 0.08);
     --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
     --droplet: rgba(255, 255, 255, 0.12);
-    --tint: #E2B96F;
   }
   body.dark {
-    --bg: #161615;
-    --text: #EDE8DF;
-    --sub: #A39B92;
-    --border: #2E2D2A;
-    --rule: #EDE8DF;
-    --card: #1F1F1D;
-    --input-bg: #262624;
-    --ink-accent: #E2B96F;
-    --shell: #0B0B0A;
-    --glass-bg: rgba(38, 38, 36, 0.55);
-    --glass-strong: rgba(38, 38, 36, 0.85);
+    --bg: oklch(18.5% 0.006 70);
+    --text: oklch(92% 0.014 85);
+    --sub: oklch(72% 0.014 75);
+    --rule: oklch(92% 0.014 85);
+    --border: oklch(38% 0.03 245 / 0.8);
+    --card: oklch(22% 0.006 70);
+    --input-bg: oklch(25% 0.007 70);
+    --tint: oklch(78% 0.1 250);
+    --red: oklch(72% 0.14 30);
+    --green: oklch(76% 0.12 150);
+    --highlight: oklch(52% 0.1 92 / 0.55);
+    --margin-line: oklch(68% 0.12 28 / 0.38);
+    --shell: oklch(12% 0.004 70);
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .97 0 0 0 0 .9 0 0 0 -1.6 1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E");
+    --mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 1.1 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)' opacity='.06'/%3E%3C/svg%3E");
+    --glass-bg: oklch(26% 0.006 70 / 0.55);
+    --glass-strong: oklch(26% 0.006 70 / 0.88);
     --glass-rim: rgba(255, 255, 255, 0.28);
     --glass-rim-dim: rgba(255, 255, 255, 0.07);
     --glass-edge: rgba(255, 255, 255, 0.07);
     --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
     --droplet: rgba(255, 255, 255, 0.12);
-    --tint: #E2B96F;
   }
 
   html, body { height: 100%; background-color: var(--shell); }
+  ::selection { background: var(--highlight); color: inherit; }
+
+  /* A pen-drawn rule: one stroke, thicker in places, with round ends. Used as
+     a mask so it takes the ink colour of whichever theme is showing. */
+  :root {
+    --pen-rule: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 8' preserveAspectRatio='none'%3E%3Cpath d='M3 4.4C3 3 4.6 2.7 7 2.6 70 2.2 150 3.4 240 2.5S410 3.3 505 2.4 588 2.8 594 3.1C597.5 3.3 598 5.3 594.5 5.6 560 6 470 5.1 380 5.8S220 5 140 6 45 5.3 7 6.1C4.6 6.2 3 5.8 3 4.4Z'/%3E%3C/svg%3E");
+    --pen-rule-thin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.2C2 3.5 3 3.3 5 3.3 90 3 170 3.7 270 3.2S430 3.6 520 3.1 590 3.4 595 3.5C598 3.6 598 4.8 595 4.9 540 5.1 450 4.6 350 5S190 4.5 110 5 30 4.8 5 5.1C3 5.1 2 4.9 2 4.2Z'/%3E%3C/svg%3E");
+  }
+  .pen-rule, .section-head::before, .feed-end::before {
+    content: ""; display: block; height: 5px; background: var(--rule);
+    -webkit-mask: var(--pen-rule) center / 100% 100% no-repeat; mask: var(--pen-rule) center / 100% 100% no-repeat;
+  }
 
   body {
     font-family: var(--serif);
@@ -191,7 +247,12 @@
     position: relative;
     isolation: isolate;
     box-shadow: 0 50px 100px rgba(0,0,0,0.28), 0 0 0 1px rgba(0,0,0,0.08);
-    background: var(--bg);
+    /* Paper: fine grain for tooth, and a very soft, large mottling so the
+       sheet is never flat. Both are SVG noise rendered once into an image
+       tile -- no live filters, so scrolling costs nothing. */
+    background-color: var(--bg);
+    background-image: var(--grain), var(--mottle);
+    background-size: 240px 240px, 640px 640px;
     color: var(--text);
     transition: background 0.3s;
   }
@@ -297,6 +358,7 @@
     .scroll-edge { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   }
   @media (prefers-contrast: more) {
+    .phone, .group, .scroll-edge { background-image: none !important; }
     .glass { background: var(--card); box-shadow: inset 0 0 0 1px var(--text), var(--glass-shadow); }
   }
 
@@ -309,13 +371,15 @@
   }
   .scroll-edge-top {
     top: 0; height: calc(var(--safe-top) + var(--top-h) + 22px);
-    background: linear-gradient(var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 50%, transparent);
+    background: var(--grain), linear-gradient(var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 50%, transparent);
+    background-size: 240px 240px, auto;
     -webkit-mask-image: linear-gradient(#000 55%, transparent);
     mask-image: linear-gradient(#000 55%, transparent);
   }
   .scroll-edge-bottom {
     bottom: 0; height: calc(var(--safe-bottom) + 96px);
-    background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 75%, transparent) 60%, var(--bg));
+    background: var(--grain), linear-gradient(transparent, color-mix(in srgb, var(--bg) 75%, transparent) 60%, var(--bg));
+    background-size: 240px 240px, auto;
     -webkit-mask-image: linear-gradient(transparent, #000 45%);
     mask-image: linear-gradient(transparent, #000 45%);
   }
@@ -424,7 +488,7 @@
   .ptr-indicator {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     height: 0; overflow: hidden; transition: height 0.2s ease;
-    font-family: 'DM Mono', monospace; font-size: 11px; color: var(--sub);
+    font-family: var(--mono); font-size: 11px; color: var(--sub);
   }
   .ptr-indicator.visible { height: 48px; }
   .ptr-spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--gold); border-radius: 50%; }
@@ -432,20 +496,23 @@
   @keyframes spin { to { transform: rotate(360deg); } }
 
   /* ── Today ──────────────────────────────────────────────────────────────
-     A front page: masthead between rules, a lead story, then sections
-     headed by a heavy rule, each a column of full headlines. Headlines are
-     never cut short; a thumbnail appears only for a publisher's own picture. */
+     A front page: the masthead, the lead, Top Stories drawn from every
+     section, an index of the sections, then each section as a column of
+     full headlines. Headlines are never cut short; a thumbnail appears only
+     for a publisher's own picture. */
   .feed-wrap { padding: 0 0 24px; animation: fadeUp 0.4s var(--ease); }
-  .masthead { padding: 8px 20px 0; text-align: center; }
+  .masthead { padding: 4px 20px 0; text-align: center; }
   .masthead-title {
-    font-family: var(--serif); font-weight: 700;
-    font-size: 46px; line-height: 1; letter-spacing: -0.5px;
-    padding: 6px 0 10px; color: var(--text);
+    /* The bold italic's swash capital, as on the app icon. */
+    font-family: var(--display); font-weight: 700; font-style: italic;
+    font-feature-settings: "init", "kern", "liga";
+    font-size: var(--fs-50); line-height: 1; letter-spacing: -0.6px;
+    padding: 8px 0 12px; color: var(--text);
   }
   .masthead-line {
     display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 10px;
     padding: 7px 0; border-top: 1px solid var(--rule); border-bottom: 3px double var(--rule);
-    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.9px; text-transform: uppercase; color: var(--text);
+    font-family: var(--mono); font-size: 10.5px; font-weight: 450; letter-spacing: 0.9px; text-transform: uppercase; color: var(--text);
   }
   .feed-age { color: var(--sub); }
   .feed-age::before { content: "·"; margin-right: 10px; color: var(--sub); }
@@ -467,45 +534,87 @@
     font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 0.9px;
     text-transform: uppercase; color: var(--ink-accent); margin-bottom: 5px;
   }
-  .story-title { font-family: var(--serif); font-weight: 700; color: var(--text); text-wrap: pretty; }
+  .story-title { font-family: var(--display); font-weight: 700; color: var(--text); text-wrap: pretty; font-feature-settings: "kern", "liga"; }
   .story-deck {
-    font-family: var(--serif); font-size: 15px; line-height: 1.45; color: var(--sub); margin-top: 8px;
+    font-family: var(--text-serif); font-optical-sizing: auto;
+    font-size: var(--fs-15); line-height: 1.45; color: var(--sub); margin-top: 8px;
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
-  .story-meta { font-family: var(--mono); font-size: 10.5px; color: var(--sub); margin-top: 7px; }
+  .story-meta { font-family: var(--mono); font-size: 10.5px; color: var(--sub); margin-top: 7px; font-variant-numeric: tabular-nums; }
   .story-media { overflow: hidden; background: var(--input-bg); }
   .story-media img, .story-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* On paper, photographs are printed into the sheet: the page's tone and
+     grain show through their lightest parts. */
+  body:not(.dim):not(.dark) .story-media img, body:not(.dim):not(.dark) .story-thumb img,
+  body:not(.dim):not(.dark) .paper-article-thumb { mix-blend-mode: multiply; }
 
   .lead-wrap { padding: 16px 20px 6px; }
-  .story-lead .story-media { aspect-ratio: 3 / 2; border-radius: 4px; margin-bottom: 14px; }
-  .story-lead .story-title { font-size: 29px; line-height: 1.08; letter-spacing: -0.3px; }
-  .story-lead.no-img .story-title { font-size: 34px; }
+  .story-lead .story-media { aspect-ratio: 3 / 2; border-radius: 6px; margin-bottom: 14px; }
+  .story-lead .story-title { font-size: var(--fs-29); line-height: 1.08; letter-spacing: -0.3px; }
+  .story-lead.no-img .story-title { font-size: var(--fs-34); }
   .story-lead.no-img { padding: 8px 0 4px; }
 
-  .news-section { padding: 18px 20px 4px; }
-  .section-head {
-    font-family: var(--serif); font-size: 22px; font-weight: 700; letter-spacing: -0.2px;
-    color: var(--text); padding-top: 9px; border-top: 3px solid var(--rule); margin-bottom: 2px;
+  /* "Also reported by": one line under a story that several outlets carry,
+     opening to the other versions. One event, one place on the page. */
+  .coverage { margin: -4px 0 12px; }
+  .coverage > summary {
+    list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--ui); font-size: var(--fs-13); font-weight: 500; color: var(--tint);
   }
+  .coverage > summary::-webkit-details-marker { display: none; }
+  .coverage > summary::after {
+    content: ""; width: 6px; height: 6px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
+    transform: rotate(45deg) translateY(-2px); transition: transform 0.25s var(--spring);
+  }
+  .coverage[open] > summary::after { transform: rotate(225deg) translateY(-1px); }
+  .coverage-list { margin-top: 6px; padding-left: 12px; border-left: 2px solid var(--margin-line); }
+  .coverage-list .story-row { padding: 9px 0; }
+  .coverage-list .story-row .story-title { font-size: var(--fs-15); font-weight: 400; line-height: 1.3; }
+  .coverage-list .story-row + .story-row { border-top: 1px solid var(--border); }
+  .lead-wrap .coverage { margin-top: 10px; }
+  .coverage-list .story-thumb { display: none; }
+
+  .news-section { padding: 18px 20px 4px; scroll-margin-top: calc(var(--safe-top) + var(--top-h) + 8px); }
+  .section-head {
+    font-family: var(--display); font-size: var(--fs-24); font-weight: 700; letter-spacing: -0.2px;
+    color: var(--text); margin-bottom: 2px;
+  }
+  .section-head::before { margin-bottom: 8px; }
+  .section-head-note { font-family: var(--mono); font-size: 10px; font-weight: 400; letter-spacing: 0.9px; text-transform: uppercase; color: var(--sub); margin-left: 8px; }
   .section-list > .story { border-bottom: 1px solid var(--border); }
   .section-list > .story:last-child { border-bottom: none; }
+  .section-list > .coverage { border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 0; }
 
   .story-feature { padding: 12px 0 14px; }
-  .story-feature .story-media { aspect-ratio: 16 / 9; border-radius: 4px; margin-bottom: 12px; }
-  .story-feature .story-title { font-size: 21px; line-height: 1.15; }
+  .story-feature .story-media { aspect-ratio: 16 / 9; border-radius: 6px; margin-bottom: 12px; }
+  .story-feature .story-title { font-size: var(--fs-20); line-height: 1.15; }
 
   .story-row { display: flex; gap: 14px; align-items: flex-start; padding: 13px 0; }
   .story-row .story-body { flex: 1; min-width: 0; }
-  .story-row .story-title { font-size: 17px; line-height: 1.25; }
+  .story-row .story-title { font-size: var(--fs-17); line-height: 1.25; }
   .story-thumb {
-    width: 84px; height: 84px; flex-shrink: 0; border-radius: 4px; overflow: hidden;
+    width: 84px; height: 84px; flex-shrink: 0; border-radius: 6px; overflow: hidden;
     background: var(--input-bg); margin-top: 2px;
   }
+
+  /* In this issue: every section one tap away, so the last ones are never
+     buried under the first. */
+  .issue-index { padding: 20px 20px 2px; }
+  .issue-index-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.9px; text-transform: uppercase; color: var(--sub); margin-bottom: 8px; }
+  .issue-index-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .issue-chip {
+    display: inline-flex; align-items: baseline; gap: 6px; cursor: pointer;
+    padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border); background: transparent;
+    font-family: var(--ui); font-size: 14px; font-weight: 600; color: var(--text);
+    transition: transform 0.3s var(--spring), background 0.2s;
+  }
+  .issue-chip:active { transform: scale(0.94); background: var(--droplet); }
+  .issue-chip span { font-family: var(--mono); font-size: 10.5px; font-weight: 400; color: var(--sub); }
 
   .section-more {
     display: flex; align-items: center; gap: 8px; width: 100%;
     margin: 2px 0 6px; padding: 12px 0; background: none; border: none; border-top: 1px solid var(--border);
-    font-family: var(--ui); font-size: 15px; font-weight: 600; color: var(--tint); cursor: pointer; text-align: left;
+    font-family: var(--ui); font-size: var(--fs-15); font-weight: 600; color: var(--tint); cursor: pointer; text-align: left;
   }
   .section-more::after {
     content: ""; width: 7px; height: 7px; margin-left: auto; margin-right: 4px;
@@ -517,16 +626,17 @@
   }
   .section-more:active { opacity: 0.6; }
   .feed-end {
-    margin: 22px 20px 0; padding-top: 14px; border-top: 3px double var(--rule);
-    text-align: center; font-family: var(--serif); font-style: italic; font-size: 15px; color: var(--sub);
+    margin: 26px 20px 0;
+    text-align: center; font-family: var(--display); font-style: italic; font-size: var(--fs-17); color: var(--sub);
   }
+  .feed-end::before { margin-bottom: 14px; }
 
   /* Large titles for the other tabs, as in iOS. */
   .large-title {
-    font-family: var(--serif); font-weight: 700; font-size: 36px; line-height: 1.05;
-    letter-spacing: -0.4px; color: var(--text); padding: 8px 20px 10px;
+    font-family: var(--display); font-weight: 700; font-size: var(--fs-41); line-height: 1.02;
+    letter-spacing: -0.5px; color: var(--text); padding: 6px 20px 10px;
   }
-  .large-title-sub { font-family: var(--serif); font-size: 15px; line-height: 1.45; color: var(--sub); padding: 0 20px 6px; }
+  .large-title-sub { font-family: var(--text-serif); font-size: var(--fs-15); line-height: 1.45; color: var(--sub); padding: 0 20px 6px; }
 
   /* Index tiles: a ticker strip ruled like a paper's market box. */
   .market-row {
@@ -552,7 +662,7 @@
   .skel-img { height: 180px; }
   .skel-line { height: 14px; margin: 10px 16px 6px; }
   .skel-line.short { width: 60%; }
-  .feed-empty { padding: 40px 20px; text-align: center; font-family: 'DM Mono', monospace; font-size: 12px; color: var(--sub); line-height: 1.8; }
+  .feed-empty { padding: 40px 20px; text-align: center; font-family: var(--mono); font-size: 12px; color: var(--sub); line-height: 1.8; }
 
   /* Loading */
   .loading-wrap { padding: 64px 26px; text-align: center; animation: fadeUp 0.3s ease; }
@@ -565,12 +675,12 @@
     animation: spin 0.7s linear infinite;
   }
   .loading-title { font-family: 'Michelangelus', Georgia, serif; font-size: 17px; color: var(--text); margin-bottom: 6px; }
-  .loading-sub { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--sub); }
+  .loading-sub { font-family: var(--mono); font-size: 11px; color: var(--sub); }
   .method-log { margin-top: 22px; text-align: left; }
   .method-row {
     display: flex; gap: 10px; padding: 7px 0;
     border-bottom: 1px solid var(--border);
-    font-family: 'DM Mono', monospace; font-size: 11px;
+    font-family: var(--mono); font-size: 11px;
     align-items: baseline;
   }
   .method-name { color: var(--text); flex-shrink: 0; min-width: 90px; }
@@ -587,16 +697,16 @@
   .error-title { font-family: 'Michelangelus', Georgia, serif; font-size: 20px; font-weight: 700; text-align: center; color: var(--text); margin-bottom: 8px; }
   .error-sub { color: var(--sub); font-size: 13px; text-align: center; line-height: 1.6; margin-bottom: 24px; }
   .error-log { background: var(--input-bg); border-radius: 14px; padding: 16px; margin-bottom: 20px; border: 1px solid var(--border); }
-  .error-log-title { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--sub); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+  .error-log-title { font-family: var(--mono); font-size: 10px; color: var(--sub); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
   .error-row { display: grid; grid-template-columns: 14px 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
   .error-row:last-child { border-bottom: none; padding-bottom: 0; }
-  .error-method { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text); font-weight: 500; }
-  .error-reason { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--sub); margin-top: 2px; }
+  .error-method { font-family: var(--mono); font-size: 11px; color: var(--text); font-weight: 500; }
+  .error-reason { font-family: var(--mono); font-size: 10px; color: var(--sub); margin-top: 2px; }
   .reset-btn {
     width: 100%; background: linear-gradient(135deg, var(--gold), var(--gold2));
     border: none; border-radius: 13px; padding: 14px;
     color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
-    font-family: 'DM Mono', monospace; letter-spacing: 0.5px;
+    font-family: var(--mono); letter-spacing: 0.5px;
     transition: transform 0.15s;
   }
   .reset-btn:hover { transform: scale(1.01); }
@@ -613,7 +723,7 @@
     display: inline-flex; align-items: center; gap: 6px;
     padding: 3px 10px; border-radius: 20px;
     background: var(--input-bg); border: 1px solid var(--border);
-    font-family: 'DM Mono', monospace; font-size: 10px; color: var(--sub);
+    font-family: var(--mono); font-size: 10px; color: var(--sub);
     margin-bottom: 16px;
   }
   .reader-headline {
@@ -627,8 +737,8 @@
     margin-bottom: 22px;
   }
   .reader-author { font-size: 13px; color: var(--gold); font-style: italic; }
-  .reader-date { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--sub); }
-  .reader-readtime { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--sub); }
+  .reader-date { font-family: var(--mono); font-size: 11px; color: var(--sub); }
+  .reader-readtime { font-family: var(--mono); font-size: 11px; color: var(--sub); }
   .reader-p { line-height: 1.85; color: var(--text); margin-bottom: 20px; }
   .reader-h2 {
     font-family: 'Michelangelus', Georgia, serif;
@@ -644,7 +754,7 @@
     border-top: 1px solid var(--border);
   }
   .source-link {
-    font-family: 'DM Mono', monospace; font-size: 11px;
+    font-family: var(--mono); font-size: 11px;
     color: var(--gold); text-decoration: none;
     display: flex; align-items: center; gap: 6px;
   }
@@ -655,7 +765,7 @@
   .font-btn {
     background: none; border: 1px solid var(--border);
     border-radius: 7px; cursor: pointer; color: var(--text);
-    padding: 3px 8px; font-family: 'DM Mono', monospace;
+    padding: 3px 8px; font-family: var(--mono);
     transition: border-color 0.15s;
   }
   .font-btn:hover { border-color: var(--gold); }
@@ -665,7 +775,7 @@
     background: #FFF8E6; border: 1px solid #E2B96F;
     border-radius: 10px; padding: 10px 14px;
     margin: 0 22px 16px;
-    font-family: 'DM Mono', monospace; font-size: 11px;
+    font-family: var(--mono); font-size: 11px;
     color: #8A6020; line-height: 1.5;
   }
   body.dark .warn-banner { background: #2A2410; border-color: #5A4010; color: #C9974A; }
@@ -703,13 +813,13 @@
     cursor: pointer; transition: opacity 0.15s; align-items: flex-start;
   }
   .paper-article:active { opacity: 0.6; }
-  .paper-article-num {
-    font-family: var(--serif); font-size: 28px; font-weight: 700;
-    color: var(--ink-accent); opacity: 0.55; line-height: 0.95; flex-shrink: 0; width: 34px; font-variant-numeric: tabular-nums;
-  }
   .paper-article-body { flex: 1; min-width: 0; }
+  .paper-lead { display: block; padding: 6px 0 16px; }
+  .paper-lead .story-media { aspect-ratio: 3 / 2; border-radius: 6px; margin-bottom: 12px; }
+  .paper-lead .paper-article-title { font-size: var(--fs-24); line-height: 1.12; letter-spacing: -0.2px; }
+  .paper-lead .story-deck { margin: 0 0 6px; }
   .paper-article-title {
-    font-family: var(--serif); font-size: 17px; font-weight: 700;
+    font-family: var(--display); font-size: 17px; font-weight: 700;
     line-height: 1.25; color: var(--text); margin-bottom: 6px; text-wrap: pretty;
   }
   .paper-article-meta { font-family: var(--mono); font-size: 10.5px; color: var(--sub); }
@@ -737,7 +847,7 @@
   .search-input::placeholder { color: var(--sub); }
   .search-input::-webkit-search-cancel-button { opacity: 0.5; }
   .search-results { padding: 0 20px 16px; }
-  .search-empty { text-align: center; padding: 36px 24px; color: var(--sub); font-family: var(--serif); font-size: 15px; line-height: 1.5; }
+  .search-empty { text-align: center; padding: 36px 24px; color: var(--sub); font-family: var(--text-serif); font-size: 15px; line-height: 1.5; }
   .open-link {
     width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; cursor: pointer;
     margin-top: 8px; padding: 14px 16px; border-radius: 16px; border: none;
@@ -761,7 +871,11 @@
     color: var(--sub); margin: 0 4px 8px; display: flex; justify-content: space-between; align-items: center;
   }
   .panel-clear { font-family: var(--ui); font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--tint); cursor: pointer; background: none; border: none; padding: 0; }
-  .group { background: var(--card); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
+  /* Saved lists are cards of a lighter stock, with the same grain. */
+  .group {
+    background-color: var(--card); background-image: var(--grain); background-size: 240px 240px;
+    border-radius: 14px; box-shadow: inset 0 0 0 1px var(--border); overflow: hidden;
+  }
   .group-pad { padding: 14px 16px; }
   .group .panel-item { padding: 12px 16px; }
   .group .panel-item + .panel-item { box-shadow: inset 0 1px 0 var(--border); }
@@ -771,9 +885,9 @@
   .panel-item:active { opacity: 0.6; }
   .panel-item-favicon { width: 18px; height: 18px; border-radius: 4px; flex-shrink: 0; margin-top: 2px; }
   .panel-item-body { flex: 1; min-width: 0; }
-  .panel-item-title { font-family: var(--serif); font-size: 16px; font-weight: 700; line-height: 1.28; color: var(--text); margin-bottom: 4px; text-wrap: pretty; }
+  .panel-item-title { font-family: var(--display); font-size: 17px; font-weight: 700; line-height: 1.28; color: var(--text); margin-bottom: 4px; text-wrap: pretty; }
   .panel-item-meta { font-family: var(--mono); font-size: 10.5px; color: var(--sub); }
-  .panel-empty { text-align: center; padding: 22px 16px; color: var(--sub); font-family: var(--serif); font-style: italic; font-size: 15px; }
+  .panel-empty { text-align: center; padding: 22px 16px; color: var(--sub); font-family: var(--text-serif); font-style: italic; font-size: 15px; }
   .settings > summary { cursor: pointer; list-style: none; }
   .settings > summary::-webkit-details-marker { display: none; }
   .settings > summary::after {
@@ -819,7 +933,7 @@
 
   /* -- Save button in reader -- */
   .save-btn { background:none; border:1px solid var(--border); border-radius:8px;
-    padding:8px 14px; font-family:'DM Mono',monospace; font-size:11px; color:var(--sub);
+    padding:8px 14px; font-family:var(--mono); font-size:11px; color:var(--sub);
     cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s; }
   .save-btn:hover { border-color:var(--gold); color:var(--gold); }
   .save-btn.saved { border-color:var(--gold); color:var(--gold); }
@@ -857,7 +971,7 @@
   .deep-card-featured-pub { font-family: var(--mono); font-size: 11px; color: color-mix(in srgb, var(--bg) 70%, transparent); text-transform: uppercase; letter-spacing: 0.9px; }
   .deep-card-featured-body { padding: 12px 20px 20px; }
   .deep-card-featured-title { font-family: var(--serif); font-size: 27px; font-weight: 700; line-height: 1.1; letter-spacing: -0.3px; margin-bottom: 10px; text-wrap: pretty; }
-  .deep-card-featured-desc { font-family: var(--serif); font-size: 15px; line-height: 1.45; color: color-mix(in srgb, var(--bg) 78%, transparent); margin-bottom: 14px; }
+  .deep-card-featured-desc { font-family: var(--text-serif); font-size: 15px; line-height: 1.45; color: color-mix(in srgb, var(--bg) 78%, transparent); margin-bottom: 14px; }
   .deep-card-featured-meta {
     display: inline-block; font-family: var(--ui); font-size: 13px; font-weight: 600;
     padding: 7px 14px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 16%, transparent); color: var(--bg);
@@ -872,7 +986,7 @@
   .deep-card-body { display: flex; flex-direction: column; gap: 5px; }
   .deep-card-pub { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.9px; color: var(--ink-accent); }
   .deep-card-title { font-family: var(--serif); font-size: 19px; font-weight: 700; line-height: 1.2; color: var(--text); text-wrap: pretty; }
-  .deep-card-desc { font-family: var(--serif); font-size: 15px; color: var(--sub); line-height: 1.45; }
+  .deep-card-desc { font-family: var(--text-serif); font-size: 15px; color: var(--sub); line-height: 1.45; }
   .deep-card-meta { margin-top: 2px; }
   .deep-card-readtime { font-family: var(--mono); font-size: 10.5px; color: var(--sub); }
 
@@ -905,6 +1019,11 @@
   .reader-blockquote { border-left: 3px solid var(--gold); }
   .source-link { color: var(--ink-accent); }
   .save-btn { font-family: var(--ui); font-size: 14px; font-weight: 600; border-radius: 999px; padding: 9px 16px; }
+
+  .reader-body { position: relative; }
+  .reader-p { font-family: var(--text-serif); font-optical-sizing: auto; }
+  /* Rubrication: the first letter in margin red, as in a manuscript. */
+  .reader-body > .reader-p:first-of-type::first-letter { color: var(--red); }
 
   /* Loading and error pages sit under the top bar like any other page. */
   #viewLoading, #viewError { padding-top: 4px; }
@@ -1013,7 +1132,7 @@
         <div class="error-sub" id="errorHint">All fetch methods failed. The site may block proxies or require a subscription.</div>
         <div id="errorOpenLink" style="margin:12px 0 4px;display:none">
           <a id="errorDirectLink" href="#" target="_blank" rel="noreferrer"
-            style="font-family:'DM Mono',monospace;font-size:11px;color:var(--gold);word-break:break-all;text-decoration:none">
+            style="font-family:var(--mono);font-size:11px;color:var(--gold);word-break:break-all;text-decoration:none">
             ↗ Open article directly
           </a>
         </div>
@@ -1416,6 +1535,10 @@ darkToggle.addEventListener("click", () => {
 });
 // Apply initial theme
 applyTheme(state.theme);
+
+// Ruled paper in the reader: off unless chosen under Aa. Lines behind
+// long-form text add visual noise and cost contrast, so they are an option
+// for those who like the notebook look, not a default.
 
 // ── Font size ────────────────────────────────────────────────────────────────
 
@@ -2511,6 +2634,125 @@ async function fetchMarketData() {
   } catch { hideMarketRow(); }
 }
 
+// ── Front page: one event, one place ────────────────────────────────────────
+// The feed arrives as nine sections, and on a busy day one event fills them
+// all: a measured build carried the same Nvidia-smuggling story nine times
+// across six sections, while a strong story in Science sat eight screens
+// down. So the front page first groups the reports of each event, then
+// ranks the events across every section for Top Stories, and each event
+// appears once, with the other outlets' versions folded beneath it.
+
+const STORY_STOPWORDS = new Set(("that this with from have will after over into about says said more " +
+  "than their they what when where which while would could should been being were your there them " +
+  "then just also amid like most some year years first last week weeks month months today report " +
+  "reports news time times people other these those only made make back still even well much many " +
+  "take takes here live update updates against under between before during through without across " +
+  "around because might second three four five " +
+  // Words that name a kind of story, not an event: "scientists" links a
+  // drinking pill to a neutrino detector.
+  "scientist researcher research study studie expert official new change issue region leader party").split(" "));
+
+function storyTerms(text) {
+  const words = String(text || "").replace(/[’']s\b/g, "").toLowerCase()
+    .match(/[a-z][a-z0-9]+(?:-[a-z0-9]+)*/g) || [];
+  // Fold simple plurals so "chip" meets "chips" and "executive" "executives".
+  return new Set(words
+    .map(w => (w.length > 4 && w.endsWith("s") && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w))
+    .filter(w => w.length >= 4 && !STORY_STOPWORDS.has(w)));
+}
+
+// Two reports are of one event when they share at least two distinctive
+// words -- weighted by how rare each is in today's feed, with at least one
+// in a headline. Rarity is measured against the size of the feed (a word in
+// 5 of 16 stories is as telling as one in 40 of 140), so the same rule holds
+// for the full published feed and a thin live one.
+function clusterStories(items, threshold = 1.8) {
+  const n = items.length;
+  const terms = items.map(i => storyTerms(`${i.title} ${String(i.desc || "").slice(0, 200)}`));
+  const heads = items.map(i => storyTerms(i.title));
+  const df = new Map();
+  terms.forEach(t => t.forEach(w => df.set(w, (df.get(w) || 0) + 1)));
+  const common = Math.max(6, Math.round(n * 0.07));
+  const norm = Math.log(Math.max(n, 3));
+  const sim = (i, j) => {
+    let score = 0, shared = 0, inHead = 0, bothHeads = 0;
+    for (const w of terms[i]) {
+      if (!terms[j].has(w) || df.get(w) > common) continue;
+      score += Math.log(n / df.get(w)) / norm; shared++;
+      if (heads[i].has(w) || heads[j].has(w)) inHead++;
+      if (heads[i].has(w) && heads[j].has(w)) bothHeads++;
+    }
+    // Two headlines sharing four uncommon words describe one event even when
+    // each word is only moderately rare (a small feed, where all look common).
+    if (bothHeads >= 4) score = Math.max(score, threshold);
+    return shared >= 2 && inHead >= 1 ? score : 0;
+  };
+  const clusters = [];
+  items.forEach((item, i) => {
+    let best = null, bestScore = 0;
+    for (const c of clusters) {
+      // Join an event by matching its first report, or at least half its
+      // reports: enough to take a differently worded version, not so loose
+      // that A~B and B~C chains an unrelated C onto A.
+      const scores = c.idx.map(j => sim(i, j));
+      const hits = scores.filter(x => x >= threshold).length;
+      const sc = Math.max(...scores);
+      if ((scores[0] >= threshold || hits * 2 >= scores.length) && sc > bestScore) { best = c; bestScore = sc; }
+    }
+    if (best) { best.items.push(item); best.idx.push(i); }
+    else clusters.push({ seed: i, idx: [i], items: [item] });
+  });
+  clusters.forEach(c => {
+    c.sources = new Set(c.items.map(i => i.source || sourceDomain(i.link)));
+    c.rep = c.items.reduce((a, b) => (repScore(b) > repScore(a) ? b : a));
+  });
+  return clusters;
+}
+
+// A story the build read in full, from a quality source, with a picture.
+const storyReadable = (i) => Boolean(i.a) && !i.am;
+function repScore(i) {
+  return (storyReadable(i) ? 30 : 0) + (isQualitySource(i.link) ? 10 : 0)
+    + (i.image ? 6 : 0) + rankScore(i) * 0.2;
+}
+
+// An event's weight: how many outlets carry it, how fresh and well-sourced
+// its best report is, and whether that report opens in full -- a lead that
+// opens to a summary is a poor front page.
+function topStoryScore(c) {
+  return 16 * Math.log2(c.sources.size) + rankScore(c.rep)
+    + (storyReadable(c.rep) ? 10 : -15) + (c.rep.image ? 4 : 0);
+}
+
+// Top Stories: the strongest events, no more than two from one section, so
+// a busy section cannot fill the list on its own.
+function pickTopStories(clusters, count = 5, perSection = 2) {
+  const picked = [], perCat = {};
+  [...clusters].sort((a, b) => topStoryScore(b) - topStoryScore(a)).forEach(c => {
+    if (picked.length >= count) return;
+    const cat = c.rep._cat || "";
+    if ((perCat[cat] || 0) >= perSection) return;
+    perCat[cat] = (perCat[cat] || 0) + 1;
+    picked.push(c);
+  });
+  return picked;
+}
+
+const PUBLISHER_NAMES = {
+  "nytimes.com": "NYT", "bbc.co.uk": "BBC", "bbc.com": "BBC", "washingtonpost.com": "Washington Post",
+  "wsj.com": "WSJ", "cnbc.com": "CNBC", "theguardian.com": "Guardian", "npr.org": "NPR",
+  "cbsnews.com": "CBS", "fortune.com": "Fortune", "engadget.com": "Engadget", "marketwatch.com": "MarketWatch",
+  "bloomberg.com": "Bloomberg", "ft.com": "FT", "techcrunch.com": "TechCrunch", "aljazeera.com": "Al Jazeera",
+  "latimes.com": "LA Times", "politico.com": "Politico", "theatlantic.com": "The Atlantic",
+  "thehill.com": "The Hill", "independent.co.uk": "Independent", "newyorker.com": "New Yorker",
+  "technologyreview.com": "MIT Tech Review", "economist.com": "Economist",
+};
+function publisherName(source) {
+  const host = String(source || "").replace(/^www\./, "");
+  return PUBLISHER_NAMES[host] || host;
+}
+// ── end front page ──────────────────────────────────────────────────────────
+
 // ── Today: the front page ───────────────────────────────────────────────────
 // Laid out like a paper's front page rather than a row of app cards: a
 // masthead, one lead story, then each section as a column of full headlines.
@@ -2533,7 +2775,9 @@ function storyImage(item) {
 function storyHtml(item, idx, kind = "row") {
   const img = storyImage(item);
   const kicker = `<div class="story-kicker">${escHtml(item.source || "")}</div>`;
-  const meta = item.age ? `<div class="story-meta">${escHtml(item.age)}</div>` : "";
+  // A story the build could not read opens to its summary; say so up front.
+  const metaText = [item.age, item.am ? "Summary only" : ""].filter(Boolean).join(" · ");
+  const meta = metaText ? `<div class="story-meta">${escHtml(metaText)}</div>` : "";
   const title = `<h3 class="story-title" id="title-${idx}">${escHtml(item.title)}</h3>`;
   if (kind === "lead" || kind === "feature") {
     const deck = item.desc ? `<p class="story-deck">${escHtml(item.desc)}</p>` : "";
@@ -2550,6 +2794,26 @@ function storyHtml(item, idx, kind = "row") {
     </article>`;
 }
 
+// "Also reported by NYT, BBC and 6 more", opening to the other versions.
+let CLUSTER_OF = new Map();
+function coverageHtml(cluster, shown) {
+  if (!cluster) return "";
+  const seen = new Set([shown.source]);
+  const others = cluster.items.filter(i => i !== shown && !seen.has(i.source) && seen.add(i.source));
+  if (!others.length) return "";
+  const names = others.map(i => publisherName(i.source));
+  const label = names.length <= 2 ? names.join(" and ")
+    : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  let rows = "";
+  others.forEach(o => {
+    const idx = ARTICLE_REGISTRY.length;
+    ARTICLE_REGISTRY.push(o);
+    rows += storyHtml(o, idx, "row");
+  });
+  return `<details class="coverage"><summary>Also reported by ${escHtml(label)}</summary>
+    <div class="coverage-list">${rows}</div></details>`;
+}
+
 function renderFeed(catMap) {
   const wrap = document.getElementById("feedContent");
   const catOrder = ["World","AI","Technology","Finance","Sports","Politics","Business","Science","Ideas"];
@@ -2561,6 +2825,21 @@ function renderFeed(catMap) {
   }
 
   ARTICLE_REGISTRY.length = 0;
+
+  // Every story once, tagged with its section, then grouped by event.
+  const seenUrl = new Set(), all = [];
+  allCats.forEach(cat => catMap[cat].forEach(item => {
+    const key = canonicalUrl(item.link);
+    if (seenUrl.has(key)) return;
+    seenUrl.add(key);
+    item._cat = cat;
+    all.push(item);
+  }));
+  const clusters = clusterStories(all);
+  CLUSTER_OF = new Map();
+  clusters.forEach(c => c.items.forEach(i => CLUSTER_OF.set(i, c)));
+  const top = pickTopStories(clusters, 5);
+  const used = new Set(top);
 
   const now = new Date();
   const dateStr = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
@@ -2590,35 +2869,62 @@ function renderFeed(catMap) {
     </div>
   </div>`;
 
-  // The lead: the first section's best-sourced story, preferring one with a
-  // picture, since the top of the page is where a photograph earns its room.
-  const firstItems = catMap[allCats[0]];
-  const lead = firstItems.find(i => isQualitySource(i.link) && storyImage(i))
-    || firstItems.find(i => isQualitySource(i.link)) || firstItems[0];
+  // The lead: the day's strongest event, in its best-read version.
+  const [leadCluster, ...rest] = top;
+  const lead = leadCluster.rep;
   const leadIdx = ARTICLE_REGISTRY.length;
   ARTICLE_REGISTRY.push(lead);
-  html += `<div class="lead-wrap">${storyHtml(lead, leadIdx, "lead")}</div>`;
+  html += `<div class="lead-wrap">${storyHtml(lead, leadIdx, "lead")}${coverageHtml(leadCluster, lead)}</div>`;
 
-  allCats.forEach(cat => {
-    const items = catMap[cat].filter(i => i !== lead);
-    CAT_ITEMS[cat] = items;
-    CAT_PAGE[cat] = 0;
-    if (!items.length) return;
-    const shown = items.slice(0, SECTION_FIRST);
-    const catId = cat.replace(/[^a-z0-9]+/gi, "-");
-    html += `<section class="news-section" aria-labelledby="sec-${catId}">
-      <h2 class="section-head" id="sec-${catId}">${escHtml(cat)}</h2>
-      <div class="section-list" id="list-${catId}">`;
-    shown.forEach((item, i) => {
+  // Top Stories: the next strongest, from any section.
+  if (rest.length) {
+    html += `<section class="news-section top-stories" aria-labelledby="sec-top">
+      <h2 class="section-head" id="sec-top">Top Stories<span class="section-head-note">From every section</span></h2>
+      <div class="section-list">`;
+    rest.forEach(c => {
       const idx = ARTICLE_REGISTRY.length;
-      ARTICLE_REGISTRY.push(item);
-      html += storyHtml(item, idx, i === 0 && storyImage(item) ? "feature" : "row");
+      ARTICLE_REGISTRY.push(c.rep);
+      html += storyHtml(c.rep, idx, "row") + coverageHtml(c, c.rep);
+    });
+    html += `</div></section>`;
+  }
+
+  // Each section lists its events once, in the feed's order, without those
+  // already on the front.
+  const sections = allCats.map(cat => {
+    const list = [];
+    catMap[cat].forEach(item => {
+      const c = CLUSTER_OF.get(item);
+      if (!c || used.has(c)) return;
+      used.add(c);
+      list.push(c);
+    });
+    return { cat, list, id: cat.replace(/[^a-z0-9]+/gi, "-") };
+  }).filter(s => s.list.length);
+
+  // In this issue: every section one tap away.
+  html += `<nav class="issue-index" aria-label="Sections in this issue">
+    <div class="issue-index-label">In this issue</div>
+    <div class="issue-index-list">${sections.map(s =>
+      `<button class="issue-chip" type="button" data-jump="sec-${s.id}">${escHtml(s.cat)}<span>${s.list.length}</span></button>`).join("")}</div>
+  </nav>`;
+
+  sections.forEach(({ cat, list, id }) => {
+    CAT_ITEMS[cat] = list;
+    const shown = list.slice(0, SECTION_FIRST);
+    html += `<section class="news-section" aria-labelledby="sec-${id}">
+      <h2 class="section-head" id="sec-${id}">${escHtml(cat)}</h2>
+      <div class="section-list" id="list-${id}">`;
+    shown.forEach((c, i) => {
+      const idx = ARTICLE_REGISTRY.length;
+      ARTICLE_REGISTRY.push(c.rep);
+      html += storyHtml(c.rep, idx, i === 0 && storyImage(c.rep) ? "feature" : "row") + coverageHtml(c, c.rep);
     });
     html += `</div>`;
     CAT_PAGE[cat] = shown.length;
-    if (items.length > shown.length) {
+    if (list.length > shown.length) {
       html += `<button class="section-more" type="button" data-more-cat="${escHtml(cat)}">
-        More ${escHtml(cat)} <span class="section-more-count">${items.length - shown.length}</span></button>`;
+        More ${escHtml(cat)} <span class="section-more-count">${list.length - shown.length}</span></button>`;
     }
     html += `</section>`;
   });
@@ -2629,22 +2935,22 @@ function renderFeed(catMap) {
   fetchWeather();
 }
 
-// "More World" sets the next few headlines into the section in place.
+// "More World" sets the next few events into the section in place.
 function loadMoreCategory(cat, button) {
-  const items = CAT_ITEMS[cat];
-  if (!items) return;
-  const start = CAT_PAGE[cat] || 0;
-  const list = document.getElementById(`list-${cat.replace(/[^a-z0-9]+/gi, "-")}`);
+  const list = CAT_ITEMS[cat];
   if (!list) return;
+  const start = CAT_PAGE[cat] || 0;
+  const el = document.getElementById(`list-${cat.replace(/[^a-z0-9]+/gi, "-")}`);
+  if (!el) return;
   let html = "";
-  items.slice(start, start + SECTION_STEP).forEach(item => {
+  list.slice(start, start + SECTION_STEP).forEach(c => {
     const idx = ARTICLE_REGISTRY.length;
-    ARTICLE_REGISTRY.push(item);
-    html += storyHtml(item, idx, "row");
+    ARTICLE_REGISTRY.push(c.rep);
+    html += storyHtml(c.rep, idx, "row") + coverageHtml(c, c.rep);
   });
-  list.insertAdjacentHTML("beforeend", html);
-  CAT_PAGE[cat] = Math.min(items.length, start + SECTION_STEP);
-  const left = items.length - CAT_PAGE[cat];
+  el.insertAdjacentHTML("beforeend", html);
+  CAT_PAGE[cat] = Math.min(list.length, start + SECTION_STEP);
+  const left = list.length - CAT_PAGE[cat];
   if (left <= 0) button.remove();
   else button.querySelector(".section-more-count").textContent = left;
 }
@@ -2658,6 +2964,11 @@ function loadMoreCategory(cat, button) {
     startRead(item.link);
   };
   feed.addEventListener("click", e => {
+    const jump = e.target.closest("[data-jump]");
+    if (jump) {
+      document.getElementById(jump.dataset.jump)?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     const more = e.target.closest("[data-more-cat]");
     if (more) { loadMoreCategory(more.dataset.moreCat, more); return; }
     const card = e.target.closest("[data-idx]");
@@ -3134,25 +3445,44 @@ function selectPaper(id) {
   }
 }
 
+// One paper's story. The first is set as that paper's lead, with its picture
+// and standfirst; the rest are headlines with the time, and a note when the
+// story opens to its summary only. (These used to carry 01, 02, 03... --
+// numbers that ranked nothing, since the order is the paper's own feed.)
+function paperStoryHtml(item, idx, lead = false) {
+  const pending = isGoogleUrl(item.link) || item._gnResolve;
+  const img = storyImage(item);
+  const metaText = [item.age, item.am ? "Summary only" : ""].filter(Boolean).join(" · ");
+  const cls = `paper-article${lead ? " paper-lead" : ""}${pending ? " paper-pending" : ""}${img ? "" : " no-img"}`;
+  if (lead) {
+    return `
+      <div class="${cls}" data-idx="${idx}" role="link" tabindex="0">
+        ${img ? `<div class="story-media"><img src="${escHtml(img)}" alt="" decoding="async"></div>` : ""}
+        <div class="paper-article-body">
+          <div class="paper-article-title">${escHtml(item.title)}</div>
+          ${item.desc ? `<p class="story-deck">${escHtml(item.desc)}</p>` : ""}
+          <div class="paper-article-meta">${escHtml(metaText)}</div>
+        </div>
+      </div>`;
+  }
+  return `
+    <div class="${cls}" data-idx="${idx}" role="link" tabindex="0">
+      <div class="paper-article-body">
+        <div class="paper-article-title">${escHtml(item.title)}</div>
+        <div class="paper-article-meta">${escHtml(metaText)}</div>
+      </div>
+      ${img ? `<img class="paper-article-thumb" src="${escHtml(img)}" alt="" loading="lazy" decoding="async">` : ""}
+    </div>`;
+}
+
 function renderPaperContent(id) {
   const ps = PAPER_STATE[id];
   const content = document.getElementById("paperContent");
   let html = `<div class="paper-content" id="paper-list-${id}">`;
-  let renderNum = 0;
-  ps.items.forEach((item) => {
-    const pending = isGoogleUrl(item.link) || item._gnResolve;
+  ps.items.forEach((item, i) => {
     const idx = ARTICLE_REGISTRY.length;
     ARTICLE_REGISTRY.push(item);
-    renderNum++;
-    html += `
-      <div class="paper-article${pending ? " paper-pending" : ""}" data-idx="${idx}" style="cursor:${pending ? "default" : "pointer"}">
-        <div class="paper-article-num">${String(renderNum).padStart(2,"0")}</div>
-        <div class="paper-article-body">
-          <div class="paper-article-title">${escHtml(item.title)}</div>
-          <div class="paper-article-meta">${escHtml(item.source || "loading…")} · ${escHtml(item.age)}</div>
-        </div>
-        ${item.image?`<img class="paper-article-thumb" src="${escHtml(item.image)}" alt="" onerror="this.style.display='none'">`:""}
-      </div>`;
+    html += paperStoryHtml(item, idx, i === 0);
   });
   if (!ps.exhausted) html += `<div class="feed-sentinel" id="paper-sentinel-${id}"><div class="feed-sentinel-spinner" id="paper-spinner-${id}"></div></div>`;
   html += `</div>`;
@@ -3282,19 +3612,12 @@ async function loadMorePaper(id) {
     else {
       const list = document.getElementById(`paper-list-${id}`);
       const sentinel = document.getElementById(`paper-sentinel-${id}`);
-      const startNum = ps.items.length;
-      newItems.forEach((item, i) => {
+      newItems.forEach((item) => {
         const idx = ARTICLE_REGISTRY.length;
         ARTICLE_REGISTRY.push(item);
-        const el = document.createElement("div");
-        el.className = "paper-article"; el.dataset.idx = idx; el.style.cursor = "pointer";
-        el.innerHTML = `
-          <div class="paper-article-num">${String(startNum+i+1).padStart(2,"0")}</div>
-          <div class="paper-article-body">
-            <div class="paper-article-title">${escHtml(item.title)}</div>
-            <div class="paper-article-meta">${escHtml(item.source)} · ${escHtml(item.age)}</div>
-          </div>
-          ${item.image?`<img class="paper-article-thumb" src="${escHtml(item.image)}" alt="" onerror="this.style.display='none'">`:""}`;
+        const holder = document.createElement("div");
+        holder.innerHTML = paperStoryHtml(item, idx);
+        const el = holder.firstElementChild;
         el.addEventListener("click", () => { const it=ARTICLE_REGISTRY[idx]; if(it){urlInput.value=it.link;startRead(it.link);} });
         if (sentinel) list.insertBefore(el, sentinel); else list.appendChild(el);
         ps.items.push(item);
@@ -3719,16 +4042,16 @@ function renderReader(article) {
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
             <img src="https://www.google.com/s2/favicons?domain=${escHtml(siteHost)}&sz=32"
               style="width:18px;height:18px;border-radius:4px;opacity:0.8" onerror="this.style.display='none'">
-            <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--sub);letter-spacing:0.04em;text-transform:uppercase">${escHtml(siteName)}</span>
-            <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--sub);opacity:0.4">· Subscription required</span>
+            <span style="font-family:var(--mono);font-size:11px;color:var(--sub);letter-spacing:0.04em;text-transform:uppercase">${escHtml(siteName)}</span>
+            <span style="font-family:var(--mono);font-size:11px;color:var(--sub);opacity:0.4">· Subscription required</span>
           </div>
-          ${article.desc ? `<p style="font-size:${Math.round(state.fontSize * 0.95)}px;color:var(--sub);line-height:1.6;margin:0 0 18px;font-family:'Source Serif 4',serif">${escHtml(article.desc)}</p>` : ""}
+          ${article.desc ? `<p style="font-size:${Math.round(state.fontSize * 0.95)}px;color:var(--sub);line-height:1.6;margin:0 0 18px;font-family:var(--text-serif)">${escHtml(article.desc)}</p>` : ""}
           <a href="${escHtml(article.url)}" target="_blank" rel="noreferrer"
-            style="display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#1C1917;font-family:'DM Mono',monospace;font-size:12px;font-weight:700;padding:12px 20px;border-radius:9px;text-decoration:none;letter-spacing:0.02em">
+            style="display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#1C1917;font-family:var(--mono);font-size:12px;font-weight:700;padding:12px 20px;border-radius:9px;text-decoration:none;letter-spacing:0.02em">
             <span>↗</span>
             <span>Read on ${escHtml(siteName)}</span>
           </a>
-          <div style="margin-top:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;font-family:'DM Mono',monospace;font-size:10px">
+          <div style="margin-top:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;font-family:var(--mono);font-size:10px">
             ${state.buildMiss ? `<a href="#" data-live-retry="${escHtml(article.url)}" style="color:var(--sub);text-decoration:none">↻ Try a live fetch</a>` : ""}
             <a href="https://archive.ph/newest/${escHtml(article.url)}" target="_blank" rel="noreferrer"
               style="color:var(--sub);text-decoration:none">🗄 Archived copy</a>
@@ -5696,7 +6019,8 @@ function feedEntryFor(url) {
   const want = canonicalUrl(url);
   const pools = [
     ARTICLE_REGISTRY,
-    ...Object.values(CAT_ITEMS || {}),
+    // Sections hold events; each event, every outlet's version of it.
+    ...Object.values(CAT_ITEMS || {}).map(list => list.flatMap(c => c.items || [c])),
     ...Object.values(PREBUILT_PAPERS || {}).map(p => p.items || []),
     (PREBUILT_DEEP || []).flatMap(s => s.items).map(d => ({ ...d, link: d.url })),
   ];
