@@ -411,6 +411,8 @@
     -webkit-mask-image: linear-gradient(transparent, #000 45%);
     mask-image: linear-gradient(transparent, #000 45%);
   }
+  /* No fade at the very top of any page: nothing is under the bar yet. */
+  .phone.at-top .scroll-edge-top,
   .phone[data-view="reader"]:not(.scrolled) .scroll-edge-top,
   .phone[data-view="idle"]:not(.scrolled) .scroll-edge-top { opacity: 0; visibility: hidden; }
   /* visibility as well as opacity: Safari keeps drawing a backdrop blur on a
@@ -1116,7 +1118,7 @@
 </head>
 <body>
 
-<div class="phone" id="phone" data-view="idle" data-tab="feed">
+<div class="phone at-top" id="phone" data-view="idle" data-tab="feed">
   <!-- Scroll edge effects: content fades and softens under the floating bars,
        the way iOS 26 treats content beneath Liquid Glass. -->
   <div class="scroll-edge scroll-edge-top" aria-hidden="true"></div>
@@ -1568,6 +1570,7 @@ scrollArea.addEventListener("scroll", () => {
   const pct = scrollHeight > clientHeight ? (scrollTop / (scrollHeight - clientHeight)) * 100 : 0;
   progressFill.style.width = pct + "%";
   phone.classList.toggle("scrolled", scrollTop > 56);
+  phone.classList.toggle("at-top", scrollTop <= 1);
   const dy = scrollTop - lastScrollTop;
   if (scrollTop < 40 || dy < -6) phone.classList.remove("bar-min");
   else if (dy > 6 && scrollTop > 160) phone.classList.add("bar-min");
@@ -1631,6 +1634,7 @@ function showView(name) {
   phone.dataset.view = name;
   phone.classList.toggle("in-story", ["reader", "loading", "error"].includes(name));
   phone.classList.remove("bar-min", "scrolled");
+  requestAnimationFrame(() => phone.classList.toggle("at-top", scrollArea.scrollTop <= 1));
   setTopTitle();
   scrollArea.scrollTop = 0;
   progressFill.style.width = "0%";
