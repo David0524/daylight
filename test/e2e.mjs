@@ -22,8 +22,8 @@ await page.waitForTimeout(22000);  // stagger is 300ms x 18 sources + a 10s per-
 const report = await page.evaluate(() => {
   const cards = [...document.querySelectorAll("#feedContent [data-idx]")];
   const read = (c) => ({
-    t: (c.querySelector(".card-hero-title, .card-mini-title")?.textContent || "").trim().slice(0, 58),
-    meta: (c.querySelector(".card-hero-meta, .card-mini-meta")?.textContent || "").trim().replace(/\s+/g, " ").slice(0, 34),
+    t: (c.querySelector(".story-title")?.textContent || "").trim().slice(0, 58),
+    meta: (c.querySelector(".story-meta")?.textContent || "").trim().replace(/\s+/g, " ").slice(0, 34),
     img: Boolean(c.querySelector("img[src^='http']")),
   });
   const cats = [...document.querySelectorAll("#feedContent .cat-title, #feedContent .feed-cat-title, #feedContent h2, #feedContent .section-title")]
