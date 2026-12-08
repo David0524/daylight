@@ -110,7 +110,6 @@
     --card: oklch(97.6% 0.018 88);
     --input-bg: oklch(91.5% 0.026 84);
     --tint: oklch(45% 0.13 258);
-    --ink-accent: var(--tint);
     --red: oklch(52% 0.165 29);
     --green: oklch(48% 0.11 150);
     --highlight: oklch(91% 0.13 98 / 0.75);
@@ -118,7 +117,6 @@
     --gold: oklch(72% 0.12 75);
     --gold2: oklch(80% 0.11 82);
     --shell: oklch(88% 0.03 80);
-    --fg: var(--text); --line: var(--border); --accent: var(--tint);
     --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .24 0 0 0 0 .14 0 0 0 -1.6 1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E");
     --mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .22 0 0 0 1.1 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)' opacity='.16'/%3E%3C/svg%3E");
 
@@ -146,6 +144,10 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --top-h: 56px;
   }
+  /* Names for theme colours, declared on body so they follow the theme: set
+     on :root they were worked out once, from the Day colours, and the
+     source names stayed dark blue on the Dim and Dark backgrounds. */
+  body { --ink-accent: var(--tint); --accent: var(--tint); --fg: var(--text); --line: var(--border); }
   body.light {
     --bg: oklch(99.5% 0.003 90);
     --text: oklch(20% 0.01 60);
