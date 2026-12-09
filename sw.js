@@ -20,8 +20,8 @@ const SHELL_FILES = [
   "./fonts/michelangelus-regular.woff2", "./fonts/michelangelus-bold.woff2",
   "./fonts/michelangelus-italic.woff2", "./fonts/michelangelus-bolditalic.woff2",
   "./icons/icon-180.png", "./icons/icon-192.png", "./icons/favicon-32.png",
-  "./textures/paper-grain.png", "./textures/paper-fibers.png",
-  "./textures/night-grain.png", "./textures/night-fibers.png",
+  "./textures/paper-grain.png?v=2", "./textures/paper-fibers.png?v=2",
+  "./textures/night-grain.png?v=2", "./textures/night-fibers.png?v=2",
 ];
 
 self.addEventListener("install", (event) => {

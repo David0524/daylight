@@ -11,7 +11,7 @@
 //
 // Both tile seamlessly. Each comes in two inks: "paper" (the cream sheet)
 // and "night" (dim and dark). The pixels are stored as a small palette of
-// tints, so a tile of noise stays a few tens of KB.
+// tints, so a tile of noise stays small.
 //
 //   node scripts/paper-texture.mjs        writes textures/*.png
 import { chromium } from "playwright";
@@ -27,20 +27,18 @@ const DRAW = {
   grain: { size: 384, fn: `(W) => {
     // Seeded so a rebuild draws the same sheet.
     let s = 12345; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
-    const c = new OffscreenCanvas(W, W), g = c.getContext("2d");
-    // Mid grey is "no change"; noise either side of it, softened a touch so
-    // the specks clump to a CSS pixel or so, as the tooth of paper does.
-    const img = g.createImageData(W, W);
-    for (let i = 0; i < W * W; i++) { const v = 128 + (rnd() - 0.5) * 2 * 120; img.data.set([v, v, v, 255], i * 4); }
-    g.putImageData(img, 0, 0);
-    // Blur with wrap-around so the tile still meets itself at the edges.
-    const big = new OffscreenCanvas(W * 3, W * 3), b = big.getContext("2d");
-    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) b.drawImage(c, x * W, y * W);
-    const out = new OffscreenCanvas(W, W), o = out.getContext("2d");
-    o.filter = "blur(0.9px)"; o.drawImage(big, -W, -W);
-    const d = o.getImageData(0, 0, W, W).data, tone = new Float32Array(W * W);
-    for (let i = 0; i < W * W; i++) tone[i] = (d[i * 4] - 128) / 128;
-    return Array.from(tone);
+    // Every device pixel its own speck, as the tooth of paper is far finer
+    // than a screen pixel: noise that is clumped or softened reads as a
+    // low-resolution picture blown up. The sum of three draws bunches the
+    // values towards "no change", so most pixels are faint and a few strong.
+    const tone = new Float32Array(W * W);
+    for (let i = 0; i < W * W; i++) tone[i] = ((rnd() + rnd() + rnd()) / 3 - 0.5) * 2.6;
+    // Here and there a darker fleck one or two device pixels across.
+    for (let i = 0; i < W * W / 90; i++) {
+      const x = Math.floor(rnd() * W), y = Math.floor(rnd() * W), v = -0.6 - rnd() * 0.4;
+      tone[y * W + x] = v; if (rnd() < 0.35) tone[y * W + (x + 1) % W] = v * 0.7;
+    }
+    return Array.from(tone, t => Math.max(-1, Math.min(1, t)));
   }` },
   fibers: { size: 1080, fn: `(W) => {
     let s = 987; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
@@ -79,10 +77,10 @@ const DRAW = {
 // highlights a little brighter than the sheet; at night the sheet is dark,
 // so shadows are near black and the lights are a warm white, kept fainter.
 const INKS = {
-  paper: { dark: [82, 62, 36], light: [255, 252, 244], grain: [0.16, 0.22], fibers: [0.11, 0.16] },
+  paper: { dark: [82, 62, 36], light: [255, 252, 244], grain: [0.16, 0.22], fibers: [0.15, 0.18] },
   night: { dark: [0, 0, 0],    light: [255, 244, 222], grain: [0.26, 0.08], fibers: [0.18, 0.06] },
 };
-const LEVELS = 7;  // tints on each side of "no change"
+const LEVELS = 15;  // tints on each side of "no change"
 
 function png(W, idx, palette) {
   const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
@@ -92,12 +90,9 @@ function png(W, idx, palette) {
     const td = Buffer.concat([Buffer.from(type), data]), c = Buffer.alloc(4); c.writeUInt32BE(crc(td));
     return Buffer.concat([len, td, c]);
   };
-  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(W, 4); ihdr.set([4, 3, 0, 0, 0], 8);
-  const row = Math.ceil(W / 2), raw = Buffer.alloc((row + 1) * W);
-  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
-    const o = y * (row + 1) + 1 + (x >> 1);
-    raw[o] |= x & 1 ? idx[y * W + x] : idx[y * W + x] << 4;
-  }
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(W, 4); ihdr.set([8, 3, 0, 0, 0], 8);
+  const raw = Buffer.alloc((W + 1) * W);
+  for (let y = 0; y < W; y++) raw.set(idx.subarray(y * W, y * W + W), y * (W + 1) + 1);
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr),
     chunk("PLTE", Buffer.from(palette.flatMap(p => p.slice(0, 3)))), chunk("tRNS", Buffer.from(palette.map(p => p[3]))),
     chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
