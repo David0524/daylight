@@ -274,10 +274,10 @@
        let the page itself shift -- after the keyboard closed, or a bounce
        at the top -- and stay there, pushing the bars and their blur down
        the screen. Pinned, the frame always fills the screen exactly. */
-    html, body { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+    html, body { height: var(--app-h, 100dvh); overflow: hidden; overscroll-behavior: none; }
     /* Sized to the screen itself: inset: 0 measured a shorter box on iOS
        and left a bare band under the tab bar. */
-    .phone { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; }
+    .phone { position: fixed; top: 0; left: 0; width: 100vw; height: var(--app-h, 100dvh); }
   }
   @media (min-width: 769px) {
     .phone { --safe-top: 12px; }
@@ -472,7 +472,7 @@
     pointer-events: none;
   }
   @media (max-width: 768px), (display-mode: standalone) {
-    .tab-dock { bottom: max(10px, calc(var(--safe-bottom) - 6px)); }
+    .tab-dock { bottom: max(var(--dock-min, 10px), calc(var(--safe-bottom) - 6px)); }
   }
   .tab-dock > * { pointer-events: auto; }
   .tab-bar {
@@ -1561,6 +1561,28 @@ const views = {
 // Scrolling down minimizes the tab bar to its icons; scrolling back up, or
 // reaching the top, restores it -- iOS 26's tab bar behaviour.
 // And should the page under the frame move anyway, put it back.
+// From the Home Screen, iOS can report a viewport shorter than the screen
+// (by about the height of the home-indicator area), and the frame sized to
+// it stopped short, leaving a bare band under the tab bar. There, the frame
+// takes the screen's own height; the tab bar keeps clear of the home
+// indicator whatever the safe-area inset says.
+function fitScreen() {
+  const root = document.documentElement.style;
+  const standalone = navigator.standalone === true || window.matchMedia?.("(display-mode: standalone)").matches;
+  const portrait = window.innerHeight > window.innerWidth;
+  const short = standalone && portrait ? screen.height - window.innerHeight : 0;
+  if (short > 0 && short < 160) {
+    root.setProperty("--app-h", screen.height + "px");
+    root.setProperty("--dock-min", "26px");
+  } else {
+    root.removeProperty("--app-h");
+    root.removeProperty("--dock-min");
+  }
+}
+fitScreen();
+window.addEventListener("resize", fitScreen);
+window.addEventListener("orientationchange", () => setTimeout(fitScreen, 200));
+
 const unshiftPage = () => { if (window.scrollY || window.scrollX) window.scrollTo(0, 0); };
 window.addEventListener("scroll", unshiftPage, { passive: true });
 window.visualViewport?.addEventListener("resize", unshiftPage);
