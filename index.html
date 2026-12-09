@@ -117,7 +117,8 @@
     --gold: oklch(72% 0.12 75);
     --gold2: oklch(80% 0.11 82);
     --shell: oklch(88% 0.03 80);
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='720'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.3' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .24 0 0 0 0 .14 0 0 0 -1.6 1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E");
+    --grain: url("textures/paper-grain.png");
+    --fibers: url("textures/paper-fibers.png");
     --mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .22 0 0 0 1.1 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)' opacity='.16'/%3E%3C/svg%3E");
 
     --glass-bg: oklch(97% 0.02 86 / 0.58);
@@ -162,6 +163,7 @@
     --shell: oklch(91% 0.005 90);
     /* Light is the clean sheet: no grain, no mottling. */
     --grain: none;
+    --fibers: none;
     --mottle: none;
     --glass-bg: oklch(100% 0 0 / 0.6);
     --glass-strong: oklch(100% 0 0 / 0.86);
@@ -185,7 +187,8 @@
     --highlight: oklch(55% 0.1 95 / 0.55);
     --margin-line: oklch(70% 0.12 28 / 0.4);
     --shell: oklch(18% 0.03 250);
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='720'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.3' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .97 0 0 0 0 .9 0 0 0 -1.6 1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E");
+    --grain: url("textures/night-grain.png");
+    --fibers: url("textures/night-fibers.png");
     --mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 1.1 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)' opacity='.06'/%3E%3C/svg%3E");
     --glass-bg: oklch(30% 0.035 250 / 0.55);
     --glass-strong: oklch(30% 0.035 250 / 0.88);
@@ -209,7 +212,8 @@
     --highlight: oklch(52% 0.1 92 / 0.55);
     --margin-line: oklch(68% 0.12 28 / 0.38);
     --shell: oklch(12% 0.004 70);
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='720'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.3' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .97 0 0 0 0 .9 0 0 0 -1.6 1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E");
+    --grain: url("textures/night-grain.png");
+    --fibers: url("textures/night-fibers.png");
     --mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 1.1 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)' opacity='.06'/%3E%3C/svg%3E");
     --glass-bg: oklch(26% 0.006 70 / 0.55);
     --glass-strong: oklch(26% 0.006 70 / 0.88);
@@ -287,12 +291,13 @@
      underneath them and is padded clear at both ends. */
   .scroll-area {
     position: absolute; inset: 0;
-    /* The paper moves with the stories, as a page would. The grain tile is
-       drawn at three times the size it is shown, so it stays sharp on a
-       Retina screen instead of being a 1x picture blown up. */
-    background-image: var(--grain), var(--mottle);
-    background-size: 240px 240px, 640px 640px;
-    background-attachment: local, local;
+    /* The paper moves with the stories, as a page would. Grain and fibres
+       are pictures drawn at three device pixels to the point (see
+       scripts/paper-texture.mjs), so they are sharp on a Retina screen;
+       the broad mottling is soft by nature and stays an SVG. */
+    background-image: var(--fibers), var(--grain), var(--mottle);
+    background-size: 360px 360px, 128px 128px, 640px 640px;
+    background-attachment: local, local, local;
     overflow-y: auto; overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
@@ -544,26 +549,22 @@
     font-family: var(--display); font-weight: 700; font-style: italic;
     font-feature-settings: "init", "kern", "liga";
     font-size: var(--fs-50); line-height: 1; letter-spacing: -0.6px;
-    padding: 4px 0 10px; color: var(--text);
+    padding: 4px 0 12px; color: var(--text);
   }
+  /* The dateline, centred between two hairlines as on a broadsheet: the
+     date, when the stories were gathered, and the weather. */
   .masthead-line {
-    display: flex; align-items: center; gap: 10px; white-space: nowrap;
-    padding: 7px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
-    font-family: var(--mono); font-size: 10.5px; font-weight: 450; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text);
+    display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap;
+    padding: 6px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+    font-family: var(--text-serif); font-style: italic; font-size: 14px; line-height: 1.35; color: var(--text);
   }
-  /* Date on the left; when it was updated and the weather on the right. */
-  .masthead-date { margin-right: auto; }
-  @media (max-width: 374px) { .feed-age-word { display: none; } .masthead-line { letter-spacing: 0.3px; } }
-  .feed-age { color: var(--sub); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .weather-widget {
-    display: flex; align-items: center; gap: 4px;
-    font-family: var(--mono); font-size: 10.5px; color: var(--text); letter-spacing: 0;
-    opacity: 0; transition: opacity 0.4s;
-  }
-  .weather-widget.loaded { opacity: 1; }
-  .weather-widget.loaded::before { content: "·"; margin-right: 6px; color: var(--sub); }
-  .weather-icon { font-size: 12px; line-height: 1; }
-  .weather-temp { font-size: 10.5px; font-weight: 500; }
+  .masthead-line > * { white-space: nowrap; }
+  .feed-age { color: var(--sub); }
+  .feed-age::before, .weather-widget.loaded::before { content: "·"; font-style: normal; color: var(--sub); margin: 0 7px; }
+  @media (max-width: 374px) { .feed-age-word { display: none; } .masthead-line { font-size: 13px; } }
+  .weather-widget { display: none; align-items: baseline; gap: 3px; }
+  .weather-widget.loaded { display: inline-flex; }
+  .weather-icon { font-style: normal; font-size: 12px; }
 
   /* Stories */
   .story { cursor: pointer; outline: none; transition: opacity 0.15s; }
@@ -694,25 +695,17 @@
   }
   .large-title-sub { font-family: var(--text-serif); font-size: var(--fs-15); line-height: 1.45; color: var(--sub); padding: 0 20px 6px; }
 
-  /* Index tiles: a ticker strip ruled like a paper's market box. */
+  /* Index quotes: one quiet ticker line under the dateline. */
   .market-row {
-    display: flex; margin: 0 20px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: center; flex-wrap: wrap; column-gap: 14px; row-gap: 2px;
+    margin: 0 20px; padding: 8px 0 2px;
+    font-family: var(--mono); font-size: 10.5px; font-variant-numeric: tabular-nums;
   }
-  .market-tile {
-    flex: 1; min-width: 0; padding: 9px 0 9px 12px; display: grid;
-    grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; row-gap: 1px;
-    border-left: 1px solid var(--border);
-  }
-  .market-tile:first-child { border-left: none; padding-left: 0; }
-  /* Too narrow for price and change side by side (iPhone SE): the change
-     goes under the price rather than cutting the price short. */
-  @media (max-width: 374px) {
-    .market-tile { grid-template-columns: 1fr; padding-left: 10px; }
-    .market-tile-change { align-self: start; }
-  }
-  .market-tile-name { grid-column: 1 / -1; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sub); }
-  .market-tile-price { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--text); white-space: nowrap; }
-  .market-tile-change { font-family: var(--mono); font-size: 10.5px; font-weight: 500; white-space: nowrap; align-self: center; }
+  .market-tile { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+  @media (max-width: 389px) { .market-row { column-gap: 10px; font-size: 10px; } }
+  .market-tile-name { color: var(--sub); }
+  .market-tile-price { font-weight: 500; color: var(--text); }
+  .market-tile-change { font-weight: 500; }
   .market-up { color: var(--green); }
   .market-down { color: var(--red); }
   .market-tile.loading .market-tile-price { color: var(--sub); }
@@ -937,7 +930,7 @@
   .panel-clear { font-family: var(--ui); font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--tint); cursor: pointer; background: none; border: none; padding: 0; }
   /* Saved lists are cards of a lighter stock, with the same grain. */
   .group {
-    background-color: var(--card); background-image: var(--grain); background-size: 240px 240px;
+    background-color: var(--card); background-image: var(--grain); background-size: 128px 128px;
     border-radius: 14px; box-shadow: inset 0 0 0 1px var(--border); overflow: hidden;
   }
   .group-pad { padding: 14px 16px; }
@@ -2655,7 +2648,7 @@ function applyMarketTiles(tiles) {
     priceEl.textContent = price >= 10000
       ? price.toLocaleString("en-US", {maximumFractionDigits:0})
       : price.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
-    changeEl.textContent = `${up?"▲":"▼"} ${Math.abs(pct).toFixed(2)}%`;
+    changeEl.textContent = `${up?"+":"−"}${Math.abs(pct).toFixed(2)}%`;
     changeEl.className = `market-tile-change ${up?"market-up":"market-down"}`;
     if (tile) tile.classList.remove("loading");
   });
