@@ -448,6 +448,7 @@
   .phone:not(.in-story) .top-title { font-family: var(--serif); font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; }
   .top-actions { grid-column: 3; justify-self: end; display: flex; gap: 8px; align-items: center; }
 
+  .phone.swiping .scroll-area { overflow-x: hidden; touch-action: none; }
   #homeBtn, #readerActions { display: none; }
   .phone.in-story #homeBtn { display: inline-flex; }
   .phone[data-view="reader"] #readerActions { display: inline-flex; }
@@ -1816,6 +1817,59 @@ homeBtn.addEventListener("click", () => {
   urlInput.value = "";
   scrollArea.scrollTop = 0;
 });
+
+// ── Swipe back ───────────────────────────────────────────────────────────────
+// In a story, a swipe to the right drags the page with the finger, as on iOS;
+// let go past a third of the screen, or flick, and it slides off to Today.
+// A mostly vertical move is left to scrolling, and anything that scrolls
+// sideways itself (a wide table, code) keeps its own swipe.
+(function() {
+  let x0 = 0, y0 = 0, t0 = 0, dx = 0, mode = null, page = null;
+  const scrollsSideways = el => {
+    for (; el && el !== scrollArea; el = el.parentElement)
+      if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+    return false;
+  };
+  scrollArea.addEventListener("touchstart", e => {
+    mode = null;
+    if (!phone.classList.contains("in-story") || e.touches.length > 1 || scrollsSideways(e.target)) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; dx = 0;
+    page = document.getElementById("view" + state.view.charAt(0).toUpperCase() + state.view.slice(1));
+    mode = "wait";
+  }, { passive: true });
+  scrollArea.addEventListener("touchmove", e => {
+    if (!mode || mode === "no") return;
+    const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+    if (mode === "wait") {
+      if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+      mode = mx > 0 && Math.abs(mx) > Math.abs(my) * 1.5 ? "drag" : "no";
+      if (mode !== "drag") return;
+      page.style.transition = "none";
+      phone.classList.add("swiping");
+    }
+    e.preventDefault();
+    dx = Math.max(0, mx);
+    page.style.transform = `translateX(${dx}px)`;
+    page.style.opacity = String(1 - Math.min(dx / innerWidth, 1) * 0.35);
+  }, { passive: false });
+  const end = e => {
+    if (mode !== "drag") { mode = null; return; }
+    mode = null;
+    const v = dx / Math.max(1, e.timeStamp - t0);
+    const go = dx > innerWidth / 3 || (v > 0.5 && dx > 40);
+    const el = page;
+    el.style.transition = "transform .24s cubic-bezier(.2,.8,.2,1), opacity .24s";
+    el.style.transform = go ? `translateX(${innerWidth}px)` : "";
+    el.style.opacity = go ? "0" : "";
+    setTimeout(() => {
+      el.style.transition = el.style.transform = el.style.opacity = "";
+      phone.classList.remove("swiping");
+      if (go) homeBtn.click();
+    }, 240);
+  };
+  scrollArea.addEventListener("touchend", end, { passive: true });
+  scrollArea.addEventListener("touchcancel", end, { passive: true });
+})();
 
 // ── Reset ─────────────────────────────────────────────────────────────────────
 
