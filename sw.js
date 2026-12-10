@@ -22,6 +22,7 @@ const SHELL_FILES = [
   "./icons/icon-180.png", "./icons/icon-192.png", "./icons/favicon-32.png",
   "./textures/paper-grain.png?v=2", "./textures/paper-fibers.png?v=2",
   "./textures/night-grain.png?v=2", "./textures/night-fibers.png?v=2",
+  "./textures/etch-grain.png?v=1",
 ];
 
 self.addEventListener("install", (event) => {
