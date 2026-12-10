@@ -229,7 +229,8 @@
 
   /* ── Matte ──────────────────────────────────────────────────────────────
      A Kindle or matte glass, as near as a glossy OLED screen can come. It
-     sits over whichever paper is chosen:
+     is the finish of the Day paper (the second choice of the theme button)
+     and of no other:
        · lower contrast: the page never pure white or black, the ink never
          full black or white (about 12:1 rather than 18:1);
        · muted colour: links, markets and photos desaturated, as if printed;
@@ -252,45 +253,6 @@
     --veil: oklch(92% 0.02 85 / 0.05);
     --etch-opacity: 0.9;
   }
-  body.matte.light {
-    --bg: oklch(94.5% 0.004 90);
-    --text: oklch(28% 0.008 60);
-    --sub: oklch(48% 0.01 65);
-    --rule: oklch(30% 0.008 60);
-    --card: oklch(96% 0.004 90);
-    --input-bg: oklch(91% 0.005 90);
-    --tint: oklch(47% 0.08 258);
-    --shell: oklch(88% 0.005 90);
-    --veil: oklch(94% 0.004 90 / 0.05);
-  }
-  body.matte.dim {
-    --bg: oklch(29% 0.026 250);
-    --text: oklch(87% 0.01 240);
-    --sub: oklch(69% 0.022 245);
-    --rule: oklch(84% 0.01 240);
-    --card: oklch(31.5% 0.026 250);
-    --input-bg: oklch(34% 0.026 250);
-    --tint: oklch(76% 0.06 240);
-    --red: oklch(72% 0.08 30);
-    --green: oklch(75% 0.07 150);
-    --shell: oklch(22% 0.022 250);
-    --veil: oklch(60% 0.01 250 / 0.06);
-    --etch-opacity: 1;
-  }
-  body.matte.dark {
-    --bg: oklch(23.5% 0.006 70);
-    --text: oklch(85% 0.012 85);
-    --sub: oklch(67% 0.012 75);
-    --rule: oklch(82% 0.012 85);
-    --card: oklch(26% 0.006 70);
-    --input-bg: oklch(28.5% 0.007 70);
-    --tint: oklch(75% 0.06 250);
-    --red: oklch(70% 0.08 30);
-    --green: oklch(73% 0.07 150);
-    --shell: oklch(17% 0.005 70);
-    --veil: oklch(60% 0.005 70 / 0.06);
-    --etch-opacity: 1;
-  }
   /* The etched surface: fixed over everything, never moving, never taking
      a touch. A plain translucent layer, not a blend, so it costs the
      scrolling nothing. */
@@ -302,7 +264,6 @@
   }
   body.matte .phone { text-shadow: 0 0 0.5px color-mix(in srgb, currentColor 45%, transparent); }
   body.matte img { filter: saturate(0.72) contrast(0.9) brightness(1.02); }
-  body.matte.dim img, body.matte.dark img { filter: saturate(0.7) contrast(0.86) brightness(0.92); }
   body.matte .glass {
     background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none;
     box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--text) 22%, transparent), 0 1px 3px oklch(0% 0 0 / 0.08);
@@ -1185,12 +1146,6 @@
   .font-popup-opt { padding: 10px 14px; border-radius: 12px; border: none; background: none; color: var(--text); cursor: pointer; text-align: left; font-size: 16px; white-space: nowrap; }
   .font-popup-opt:hover { background: var(--droplet); }
   .font-popup-opt.active { color: var(--tint); background: var(--droplet); }
-  .font-popup-sep { height: 0.5px; margin: 4px 10px; background: color-mix(in srgb, var(--text) 18%, transparent); }
-  .font-popup-switch { display: flex; align-items: center; justify-content: space-between; gap: 18px; font-family: var(--ui); }
-  .mini-switch { width: 38px; height: 23px; border-radius: 999px; background: color-mix(in srgb, var(--text) 16%, transparent); position: relative; transition: background 0.2s; flex-shrink: 0; }
-  .mini-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 19px; height: 19px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: transform 0.25s var(--spring); }
-  .font-popup-switch.on .mini-switch { background: var(--green); }
-  .font-popup-switch.on .mini-switch::after { transform: translateX(15px); }
   @keyframes popIn { from { opacity: 0; transform: translateX(-50%) translateY(8px) scale(0.92); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
 
   .ptr-indicator { font-family: var(--mono); }
@@ -1599,7 +1554,6 @@ const rawProxy = (u) => u;
 let state = {
   view: "idle",       // idle | loading | reader | error | papers | search | panel
   theme: DB.get("theme", "light"),
-  matte: DB.get("matte", false),
   fontSize: DB.get("fontSize", 18),
   // Source Serif by default. Stored under a new key so a font picked before it
   // became the default does not keep overriding it; a pick made now sticks.
@@ -1702,6 +1656,8 @@ const THEME_NAMES = { day: "Day", light: "Light", dim: "Dim", dark: "Dark" };
 function applyTheme(t) {
   document.body.classList.remove("light", "dim", "dark");
   if (t !== "day") document.body.classList.add(t);
+  // Day is the matte paper (see body.matte); every other theme is glossy.
+  document.body.classList.toggle("matte", t === "day");
   darkToggle.innerHTML = THEME_ICONS[t];
   darkToggle.setAttribute("aria-label", `Theme: ${THEME_NAMES[t]}. Change theme`);
   const bg = getComputedStyle(document.body).getPropertyValue("--bg").trim();
@@ -1713,15 +1669,8 @@ darkToggle.addEventListener("click", () => {
   applyTheme(state.theme);
   DB.set("theme", state.theme);
 });
-// Matte: a finish over whichever paper is chosen (see body.matte).
-function applyMatte(on) {
-  document.body.classList.toggle("matte", on);
-  applyTheme(state.theme);   // the page colour, and so the status bar's, changes
-}
-function setMatte(on) { state.matte = on; DB.set("matte", on); applyMatte(on); }
 // Apply initial theme
 applyTheme(state.theme);
-applyMatte(state.matte);
 
 // Ruled paper in the reader: off unless chosen under Aa. Lines behind
 // long-form text add visual noise and cost contrast, so they are an option
@@ -6571,21 +6520,6 @@ document.getElementById("copyBtn").addEventListener("click", copyHeadlineLink);
       });
       popup.appendChild(opt);
     });
-    const sep = document.createElement("div");
-    sep.className = "font-popup-sep";
-    popup.appendChild(sep);
-    const matte = document.createElement("button");
-    matte.className = "font-popup-opt font-popup-switch" + (state.matte ? " on" : "");
-    matte.setAttribute("role", "switch");
-    matte.setAttribute("aria-checked", String(state.matte));
-    matte.innerHTML = `<span>Matte</span><span class="mini-switch" aria-hidden="true"></span>`;
-    matte.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      setMatte(!state.matte);
-      matte.classList.toggle("on", state.matte);
-      matte.setAttribute("aria-checked", String(state.matte));
-    });
-    popup.appendChild(matte);
     btn.appendChild(popup);
   });
   document.addEventListener("click", closePopup);
