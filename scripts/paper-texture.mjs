@@ -79,6 +79,10 @@ const DRAW = {
 const INKS = {
   paper: { dark: [82, 62, 36], light: [255, 252, 244], grain: [0.16, 0.22], fibers: [0.15, 0.18] },
   night: { dark: [0, 0, 0],    light: [255, 244, 222], grain: [0.26, 0.08], fibers: [0.18, 0.06] },
+  // Matte mode's etched glass: the same per-pixel tooth in neutral grey,
+  // laid over the whole screen and held still while the page scrolls under
+  // it, as the anti-glare etch of a Kindle or nano-texture glass is.
+  etch:  { dark: [0, 0, 0],    light: [255, 255, 255], grain: [0.07, 0.09] },
 };
 const LEVELS = 15;  // tints on each side of "no change"
 
@@ -103,6 +107,7 @@ const page = await browser.newPage();
 for (const [name, { size, fn }] of Object.entries(DRAW)) {
   const tone = await page.evaluate(`(${fn})(${size})`);
   for (const [ink, spec] of Object.entries(INKS)) {
+    if (!spec[name]) continue;
     const [maxDark, maxLight] = spec[name];
     // Palette: 0 is clear, then LEVELS darkening tints, then LEVELS lightening.
     const palette = [[0, 0, 0, 0]];
