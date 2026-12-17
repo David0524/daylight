@@ -57,11 +57,34 @@ way that actually works from a GitHub runner, measured with
 | A partner's syndicated copy, found through Google News and credit-checked | Bloomberg, FT |
 | Jina Reader | last resort for anything else |
 
-News categories keep stories for two days. Slower ones set `maxAgeDays` in
-`sources.json`: Space keeps two weeks, History and Ideas a month, since a dig
-report or a mission profile reads as well next week and those outlets post a few
-times a week rather than hourly. A category's `exclude` lists URL patterns its
-feeds mix in that are not stories (Space.com's shopping deals).
+### What makes the cut
+
+Each build gathers every candidate its feeds offer, then decides what to show
+(`scripts/editorial.mjs`, tested in `test/editorial.test.mjs`):
+
+- **Not stories are dropped**: live streams, "how to watch" and betting
+  previews, TV listings, podcasts, newsletter digests, puzzles, shopping
+  deals, photo-of-the-day posts, link roundups, staff notices, and anything a
+  feed itself labels Sponsored or Press Release. Feeds are read three times
+  deeper than they contribute, so what is dropped is replaced, not lost.
+- **Broad feeds are held to their category's topic.** A feed entry written
+  `{ "url": …, "topic": true }` contributes only items matching the
+  category's `topic` (The Atlantic's everything-feed in AI, CNBC's top news in
+  Finance).
+- **Coverage counts.** How many outlets report an event, measured over all
+  ~400 candidates, lifts it. That works only once: further reports of an event
+  that this or an earlier section already holds sink below other stories,
+  since the page shows an event once and would otherwise hide them.
+- **Freshness follows shelf life.** News categories keep stories two days
+  and halve their freshness every six hours. Slower ones set `maxAgeDays`:
+  Space keeps two weeks, History and Ideas a month, with the half-life
+  stretched to match (`halfLife` in `feed.json`). A category's `exclude`
+  lists URL patterns its feeds mix in that are not stories (Space.com's
+  deals).
+- **On the page**, each section leads with its most widely reported events,
+  puts what opens in full ahead of what opens to a summary, and does not let
+  one outlet take the first places in a row. Top Stories takes each event
+  once, using the build's grouping (`ev` on each item).
 
 The Deep tab's long reads (listed in `sources.json` under `deep`) are read the
 same way, once, and kept for good. A few are walled now but were free when

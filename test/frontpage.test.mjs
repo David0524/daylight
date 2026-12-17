@@ -18,9 +18,9 @@ const src = [
   slice("const WIRE_SERVICES", "function sourceDomain(url) {"),
   "function sourceDomain(u) { try { return new URL(u).hostname.replace(/^www\\./, ''); } catch { return ''; } }",
   slice("// ── Front page: one event, one place", "// ── end front page"),
-  "export { clusterStories, pickTopStories, publisherName };",
+  "export { clusterStories, pickTopStories, publisherName, orderSection };",
 ].join("\n");
-const { clusterStories, pickTopStories, publisherName } =
+const { clusterStories, pickTopStories, publisherName, orderSection } =
   await import("data:text/javascript;base64," + Buffer.from(src).toString("base64"));
 
 let pass = 0, fail = 0;
@@ -72,6 +72,21 @@ const perCat = top.reduce((m, c) => (m[c.rep._cat] = (m[c.rep._cat] || 0) + 1, m
 check("no section supplies more than two Top Stories", Object.values(perCat).every(v => v <= 2));
 check("a lone story from the last section can still make Top Stories when nothing outranks it",
   pickTopStories([{ items: [items[15]], sources: new Set(["longreads.com"]), rep: items[15] }], 5).length === 1);
+
+console.log("\nsection order:");
+const one = (item, sources = [item.source]) => ({ items: [item], sources: new Set(sources), rep: item });
+const odds = one(story("Sports", "cbssports.com", "A minute-old preview", { pubDate: ago(0) }));
+const feature = one(story("Sports", "washingtonpost.com", "The day's best feature", { pubDate: ago(5), image: "https://x/y.jpg" }));
+const shut = one(story("Sports", "nytimes.com", "Opens to a summary only", { pubDate: ago(0), a: undefined, am: 1 }));
+const wide = one(story("Sports", "bbc.co.uk", "Widely reported", { pubDate: ago(6), cv: 5 }));
+const order = orderSection([odds, shut, feature, wide], "Sports");
+check("the most widely reported event leads its section", order[0] === wide);
+check("a story that opens to a summary goes below ones that open in full", order.indexOf(shut) === 3);
+check("nothing is dropped", order.length === 4);
+const sameOutlet = [1, 2, 3].map(k => one(story("World", "bbc.co.uk", `BBC story ${k}`, { pubDate: ago(k * 0.1) })));
+const other = one(story("World", "npr.org", "NPR story", { pubDate: ago(1.5) }));
+const mixed = orderSection([...sameOutlet, other], "World");
+check("one outlet does not take the first three places", mixed.slice(0, 3).includes(other));
 
 console.log("\npublisher names:");
 check("known outlets get their short names", publisherName("nytimes.com") === "NYT" && publisherName("www.bbc.co.uk") === "BBC");

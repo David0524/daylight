@@ -27,6 +27,7 @@ import { resolveArticle } from "./resolve.mjs";
 import { createJina } from "./jina.mjs";
 import { refreshIndex, licensedRule, headlineOverlap, slugify } from "./licensed.mjs";
 import { refreshListings, partnerFeed } from "./partners.mjs";
+import { isJunk, TOPICS, onTopic, eventGroups, pickDiverse, editorialScore, halfLifeHours } from "./editorial.mjs";
 
 const OUT_DIR = process.argv[2] || "dist";
 const SOURCES = JSON.parse(readFileSync(new URL("../sources.json", import.meta.url), "utf8"));
@@ -116,6 +117,10 @@ function parseFeed(xml, limit) {
     // Some publishers put the whole article in the feed. Kept in memory for
     // the article step and never written to feed.json.
     const content = tag(b, "content:encoded") || (/<content[^>]+type=["'](html|xhtml)/i.test(b) ? tag(b, "content") : "");
+    // The feed's own labels: "Sponsored", "Press Release", "Podcast" mark items
+    // that are not reporting (see editorial.mjs).
+    const tags = [...b.matchAll(/<category(?:\s[^>]*?term=["']([^"']*)["'][^>]*)?(?:\/>|>([\s\S]*?)<\/category>)/gi)]
+      .map(m => decodeEntities(strip(m[1] || m[2] || "")).trim()).filter(Boolean);
     const author = decodeEntities(tag(b, "dc:creator") || tag(b, "name")).replace(/<[^>]+>/g, "").replace(/^by\s+/i, "").trim();
     const image =
       (b.match(/<enclosure[^>]+type=["']image[^"']*["'][^>]+url=["']([^"']+)["']/i) || [])[1] ||
@@ -133,6 +138,7 @@ function parseFeed(xml, limit) {
       // CDATA content is already HTML; escaped content needs decoding once.
       ...(content.length > 1500 ? { _content: /<[a-z]/i.test(content) ? content : decodeEntities(content) } : {}),
       ...(author && author.length < 80 ? { _author: author } : {}),
+      ...(tags.length ? { _tags: tags } : {}),
     });
   }
   return out;
@@ -168,20 +174,10 @@ function isArticleUrl(link) {
 }
 const isQuality = (h) => QUALITY.has(h) || [...QUALITY].some(d => h.endsWith("." + d));
 
-function rankScore(item) {
-  const t = new Date(item.pubDate).getTime();
-  const hours = Number.isFinite(t) ? Math.max(0, (Date.now() - t) / 3600000) : Infinity;
-  const recency = Number.isFinite(hours) ? 55 * Math.pow(0.5, hours / 6) : 0;
-
-  // A partner's copy ranks as the original it is (Bloomberg's story on Yahoo).
-  const h = item.origin || hostOf(item.link);
-  const quality = (isQuality(h) ? 18 : 0) + (WIRES.has(h) ? 7 : 0);
-
-  const raw = Number(item.engagement) || 0;
-  const engagement = raw > 0 ? Math.min(20, (Math.log10(raw + 1) / 3) * 20) : 0;
-
-  return recency + quality + engagement;
-}
+// Freshness, masthead, engagement, and how many outlets carry the event, with
+// the half-life set by the category's shelf life -- see editorial.mjs.
+const rankScore = (item, halfLife = 6) =>
+  editorialScore(item, { halfLife, isQuality, isWire: (h) => WIRES.has(h), hostOf });
 
 function canonicalUrl(link) {
   try {
@@ -217,9 +213,9 @@ const isRecent = (pubDate, maxDays) => {
 
 // ── Hacker News ─────────────────────────────────────────────────────────────
 
-const AI_WORDS = ["ai","llm","gpt","claude","gemini","openai","anthropic","model","neural","machine learning","deep learning","transformer","diffusion","agent","inference","llama","mistral","chatbot","rag","embedding"];
-
-async function hackerNews(limit, aiOnly) {
+// Hacker News's front page mixes reporting with repos, product pages and
+// satire; a points floor keeps the stories the community actually rallied to.
+async function hackerNews(limit, topic, minPoints) {
   try {
     const ids = await withTimeout(fetch("https://hacker-news.firebaseio.com/v0/topstories.json").then(r => r.json()), 15000, "hn");
     const stories = await Promise.all(ids.slice(0, 40).map(id =>
@@ -227,7 +223,7 @@ async function hackerNews(limit, aiOnly) {
     ));
     return stories
       .filter(s => s?.url && s.title && isArticleUrl(s.url) && isRecent(new Date(s.time * 1000).toISOString(), 2))
-      .filter(s => !aiOnly || AI_WORDS.some(w => s.title.toLowerCase().includes(w)))
+      .filter(s => (s.score || 0) >= minPoints && onTopic(s, topic) && !isJunk({ title: s.title, link: s.url }))
       .slice(0, limit)
       .map(s => ({
         title: s.title, link: s.url,
@@ -430,39 +426,53 @@ function readPartnerFeed(name) {
 }
 const partnerName = (u) => u.startsWith("partner:") ? u.slice(8) : null;
 
-async function buildCategory(name, cfg) {
+// A feed is a URL, or { "url", "topic": true } for one that covers more than
+// its category (The Atlantic's everything-feed in AI): its items must then
+// match the category's topic in TOPICS.
+const feedUrl = (f) => typeof f === "string" ? f : f.url;
+
+// Every candidate a category's feeds offer: recent, not junk, on topic. The
+// cut is made later, once coverage across all categories is known.
+async function gatherCategory(name, cfg) {
   const maxAge = cfg.maxAgeDays || 2;
+  const topic = cfg.topic ? TOPICS[cfg.topic] : null;
   // Patterns for links a feed mixes in that are not stories for this
   // category: Space.com's catch-all feed carries shopping deals and TV news.
   const exclude = (cfg.exclude || []).map(p => new RegExp(p, "i"));
-  const wanted = (i) => isRecent(i.pubDate, maxAge) && !exclude.some(re => re.test(i.link));
-  const results = await Promise.all(cfg.feeds.map(async (u) => {
+  const wanted = (i) => isRecent(i.pubDate, maxAge) && !isJunk(i) && !exclude.some(re => re.test(i.link));
+  const results = await Promise.all(cfg.feeds.map(async (f) => {
+    const u = feedUrl(f), gated = typeof f === "object" && f.topic;
+    const keep = (i) => wanted(i) && (!gated || onTopic(i, topic));
     if (partnerName(u)) {
-      return (await readPartnerFeed(partnerName(u))).filter(wanted).slice(0, cfg.perFeed || 8);
+      return (await readPartnerFeed(partnerName(u))).filter(keep).slice(0, cfg.perFeed || 8);
     }
     const xml = await fetchFeed(u);
     if (!xml) { log(`    miss  ${u}`); return []; }
-    const items = parseFeed(xml, cfg.perFeed || 8).filter(wanted);
-    log(`    ${String(items.length).padStart(3)}  ${u}`);
+    // Read deeper than perFeed, so what the filters remove is replaced by the
+    // feed's next stories rather than leaving the category short.
+    const recent = parseFeed(xml, (cfg.perFeed || 8) * 3).filter(i => isRecent(i.pubDate, maxAge));
+    const kept = recent.filter(keep);
+    const items = kept.slice(0, cfg.perFeed || 8);
+    log(`    ${String(items.length).padStart(3)}  ${u}${recent.length > kept.length ? `  (${recent.length - kept.length} filtered)` : ""}`);
     return items;
   }));
 
   let items = results.flat();
-  if (name === "Technology") items = items.concat(await hackerNews(5, false));   // supplement the mastheads, do not flood them
-  if (name === "AI")         items = items.concat(await hackerNews(5, true));
+  // Hacker News supplements the mastheads; it does not flood them.
+  if (cfg.hackerNews) items = items.concat(await hackerNews(cfg.hackerNews.limit || 5, topic, cfg.hackerNews.minPoints || 150));
+  return dedupe(items);
+}
 
-  // Cap any single outlet so one prolific feed cannot own a category.
-  const counts = {};
-  items = dedupe(items)
-    .sort((a, b) => rankScore(b) - rankScore(a))
-    .filter(i => {
-      const h = i.origin || hostOf(i.link);
-      counts[h] = (counts[h] || 0) + 1;
-      return counts[h] <= 3;
-    })
-    .slice(0, cfg.cap || 24);
-
-  return items;
+// The cut: ranked with the category's own half-life, no outlet more than
+// three times, one event not filling the section (see pickDiverse).
+function selectCategory(cfg, items, taken) {
+  const halfLife = halfLifeHours(cfg.maxAgeDays || 2);
+  return pickDiverse(items, (i) => rankScore(i, halfLife), {
+    cap: cfg.cap || 24,
+    outletOf: (i) => i.origin || hostOf(i.link),
+    sameEvent: (i) => i._same || [],
+    taken,
+  });
 }
 
 async function main() {
@@ -474,10 +484,35 @@ async function main() {
   partnerIndex = await refreshListings(await published("partner-index.json") || [], log);
   log(`    ${partnerIndex.length} partner copies listed`);
 
+  const pools = {};
   for (const [name, cfg] of Object.entries(SOURCES.categories)) {
     log(`  ${name}`);
-    categories[name] = await buildCategory(name, cfg);
+    pools[name] = await gatherCategory(name, cfg);
   }
+  // Coverage is counted over every candidate, so a story five papers carry is
+  // known as such even where only one of those papers makes the cut.
+  const pool = Object.values(pools).flat();
+  eventGroups(pool, hostOf).forEach((g, k) => {
+    const n = new Set(g.map(j => pool[j].origin || hostOf(pool[j].link))).size;
+    if (n > 1) pool[k].cv = n;
+    if (g.length > 1) pool[k]._same = g.map(j => pool[j]);
+  });
+  // Sections in the page's order, each passing on what it took.
+  const taken = new Set();
+  const pickOrder = [...SOURCES.categoryOrder.filter(c => pools[c]),
+                     ...Object.keys(pools).filter(c => !SOURCES.categoryOrder.includes(c))];
+  for (const name of pickOrder) categories[name] = selectCategory(SOURCES.categories[name], pools[name], taken);
+  // Each published report lists the published reports of its event (short
+  // ids, itself included), so the page's Top Stories can take an event once
+  // even where its own grouping, which sees only the published items, keeps
+  // two angles on it apart -- "How every member voted" and "Trump vetoes the
+  // bill" were three Top Stories on one vote.
+  const published = new Map(Object.values(categories).flat().map((i, k) => [i, k.toString(36)]));
+  for (const [i, id] of published) {
+    const ev = (i._same || []).filter(o => published.has(o)).map(o => published.get(o));
+    if (ev.length > 1) i.ev = ev;
+  }
+  for (const i of pool) delete i._same;   // object references: never serialised
 
   // Cross-category dedupe, in display order, so a wire story stays in the most
   // relevant category rather than appearing three times.
@@ -642,7 +677,7 @@ async function main() {
   mkdirSync(join(OUT_DIR, "a"), { recursive: true });
   for (const i of everything) {
     const key = canonicalUrl(i.link), e = articles[key];
-    delete i._content; delete i._author;
+    delete i._content; delete i._author; delete i._tags;
     // Tried this build or recently and nothing could read it: the page goes
     // straight to the summary instead of spending half a minute finding out.
     if (e?.miss) i.am = 1;
@@ -673,6 +708,9 @@ async function main() {
   const feed = {
     generatedAt: new Date().toISOString(),
     categoryOrder: SOURCES.categoryOrder,
+    // Each category's freshness half-life in hours, so the page ranks a
+    // month-long category the way the build did.
+    halfLife: Object.fromEntries(Object.entries(SOURCES.categories).map(([n, c]) => [n, halfLifeHours(c.maxAgeDays || 2)])),
     categories, papers, markets, deep,
     counts: {
       categories: Object.keys(categories).length,

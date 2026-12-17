@@ -47,7 +47,11 @@
         "https://www.sciencedaily.com/rss/all.xml",
         "https://phys.org/rss-feed/",
         "https://www.livescience.com/feeds/all",
-        "https://feeds.npr.org/1007/rss.xml"
+        "https://feeds.npr.org/1007/rss.xml",
+        "https://www.sciencenews.org/feed",
+        "https://www.scientificamerican.com/platform/syndication/rss/",
+        "https://arstechnica.com/science/feed/",
+        "https://www.quantamagazine.org/feed/"
       ],
       "perFeed": 8,
       "cap": 24
@@ -59,38 +63,72 @@
         "https://www.latimes.com/business/technology/rss2.0.xml",
         "https://techcrunch.com/feed/",
         "https://www.engadget.com/rss.xml",
-        "https://www.cnbc.com/id/19854910/device/rss/rss.html"
+        "https://www.cnbc.com/id/19854910/device/rss/rss.html",
+        "https://www.theverge.com/rss/index.xml",
+        "https://feeds.arstechnica.com/arstechnica/index",
+        "https://www.wired.com/feed/rss",
+        "https://www.404media.co/rss/"
       ],
       "perFeed": 8,
-      "cap": 24
+      "cap": 24,
+      "hackerNews": {
+        "limit": 5,
+        "minPoints": 200
+      }
     },
     "AI": {
       "feeds": [
-        "https://www.technologyreview.com/feed/",
-        "https://www.economist.com/science-and-technology/rss.xml",
-        "https://www.theatlantic.com/feed/all/"
+        "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+        "https://techcrunch.com/category/artificial-intelligence/feed/",
+        "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+        "https://arstechnica.com/ai/feed/",
+        "https://www.wired.com/feed/tag/ai/latest/rss",
+        {
+          "url": "https://www.economist.com/science-and-technology/rss.xml",
+          "topic": true
+        },
+        {
+          "url": "https://www.theatlantic.com/feed/all/",
+          "topic": true
+        }
       ],
-      "perFeed": 8,
-      "cap": 20
+      "perFeed": 6,
+      "cap": 20,
+      "maxAgeDays": 3,
+      "topic": "ai",
+      "hackerNews": {
+        "limit": 5,
+        "minPoints": 100
+      }
     },
     "Finance": {
       "feeds": [
         "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
         "partner:yahoo-bloomberg",
-        "https://www.ft.com/world?format=rss",
-        "https://www.cnbc.com/id/100003114/device/rss/rss.html",
-        "https://feeds.content.dowjones.io/public/rss/mw_topstories"
+        "https://www.ft.com/markets?format=rss",
+        "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml",
+        "https://www.economist.com/finance-and-economics/rss.xml",
+        {
+          "url": "https://www.cnbc.com/id/100003114/device/rss/rss.html",
+          "topic": true
+        },
+        {
+          "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+          "topic": true
+        }
       ],
       "perFeed": 8,
-      "cap": 24
+      "cap": 24,
+      "topic": "finance"
     },
     "Sports": {
       "feeds": [
+        "https://www.nytimes.com/athletic/rss/news/",
         "https://feeds.washingtonpost.com/rss/sports",
         "https://feeds.bbci.co.uk/sport/rss.xml",
-        "https://sports.yahoo.com/rss/",
-        "https://www.cbssports.com/rss/headlines/",
-        "https://sports.yahoo.com/nfl/rss/"
+        "https://feeds.npr.org/1055/rss.xml",
+        "https://www.theguardian.com/sport/rss",
+        "https://www.cbssports.com/rss/headlines/"
       ],
       "perFeed": 8,
       "cap": 24
@@ -124,7 +162,10 @@
       "perFeed": 8,
       "cap": 18,
       "maxAgeDays": 14,
-      "exclude": ["space\\.com/stargazing/skywatching-kit/", "space\\.com/entertainment/"]
+      "exclude": [
+        "space\\.com/stargazing/skywatching-kit/",
+        "space\\.com/entertainment/"
+      ]
     },
     "History": {
       "feeds": [
