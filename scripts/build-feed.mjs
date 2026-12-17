@@ -324,14 +324,24 @@ function articleId(key) {
   return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
 }
 
+// Walled publishers whose unreadable stories may be shown through another
+// outlet's report of the same news, labelled as such (see coverage.mjs).
+const COVERED = { "wsj.com": "WSJ", "barrons.com": "Barron's", "marketwatch.com": "MarketWatch", "ft.com": "the FT" };
+const coveredName = (link) => {
+  const h = hostOf(link);
+  const k = Object.keys(COVERED).find(d => h === d || h.endsWith("." + d));
+  return k ? COVERED[k] : null;
+};
+
 /** An item's articles.json entry, or a miss record when nothing was read. */
 async function resolveItem(item, ctx) {
   const entry = await resolveArticle(item, ctx).catch(() => null);
   // Another outlet's article on the same story is not the original's
   // reporting and was never asked for, so it stays off unless enabled.
-  if (!entry && licensedRule(item.link) && process.env.SAME_STORY_COVERAGE === "1") {
+  const of = coveredName(item.link);
+  if (!entry && of && process.env.SAME_STORY_COVERAGE === "1") {
     const other = await findCoverage(item).catch(() => null);
-    if (other) return other;
+    if (other) return { ...other, of };
   }
   if (entry) return { ...entry, at: Date.now(), av: ARTICLE_VERSION, ...(entry.source ? { sv: SOURCE_VERSION } : {}) };
   // Jina's anonymous blocks last an hour or so, and NYT is read through Jina
@@ -693,6 +703,9 @@ async function main() {
     // rather than trying the live routes.
     i.a = articleId(key);
     if (e.partial) i.ap = 1;
+    // Another outlet's piece on the topic, not this story: it opens, but it
+    // is not the story, so the page does not rank it as readable.
+    if (e.relation === "related") i.ar = 1;
   }
   for (const [key, e] of Object.entries(articles)) {
     if (!e?.paragraphs) continue;

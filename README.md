@@ -192,6 +192,12 @@ npm run e2e              # drive it in Chromium and report what rendered
   Finance stories almost never have a copy (none of 79 on a measured day) and
   show their summary. Sites that repost FT stories without a licence carry
   its copyright line too, so FT copies are taken from licensees only.
+  With `SAME_STORY_COVERAGE=1` in the build's environment, an FT or WSJ story
+  nothing could read is shown through another outlet's report of the same
+  news, labelled "Same story, reported by …" (or "Related coverage from …"
+  when only the topic matches). On a measured day that found a report for 3
+  of 12 FT markets stories; most of that feed is analysis only the FT writes.
+  It is off unless set.
 - **Bloomberg** refuses every route, and so does Yahoo's search, so
   their stories are readable only where a partner republishes them openly --
   Yahoo Finance and Transport Topics for Bloomberg's wire, measured -- and

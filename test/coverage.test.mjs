@@ -36,7 +36,10 @@ check("drops newsletter furniture", !tags.paras.some(p => /newsletter/i.test(p))
 console.log("\nthe entry the reader parses:");
 const e = asEntry({ headline: "H", paras: ["One.", "Two."] }, "https://x.com/a", "X News", "same");
 check("carries its source, outlet and relation", e.source === "https://x.com/a" && e.via === "X News" && e.relation === "same");
-check("is in the reader's markdown shape", /^Title: H\n/.test(e.text) && e.text.includes("# H\n\nOne.\n\nTwo."));
+// The build publishes only entries with paragraphs, which the markdown shape
+// this used to take did not have.
+check("has the paragraphs the build publishes and the reader shows",
+  e.headline === "H" && e.paragraphs.map(p => p.text).join("|") === "One.|Two." && e.paragraphs.every(p => p.tag === "p"));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

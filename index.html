@@ -2939,7 +2939,7 @@ function clusterStories(items, threshold = 1.8) {
 }
 
 // A story the build read in full, from a quality source, with a picture.
-const storyReadable = (i) => Boolean(i.a) && !i.am;
+const storyReadable = (i) => Boolean(i.a) && !i.am && !i.ar;
 function repScore(i) {
   return (storyReadable(i) ? 30 : 0) + (isQualitySource(i.link) ? 10 : 0)
     + (i.image ? 6 : 0) + rankScore(i) * 0.2;
@@ -4124,6 +4124,9 @@ function articleFromEntry(entry, url) {
     author: entry.author || "", date: entry.date || "", heroImage: entry.image || "",
     paragraphs, wordCount, readTime: Math.max(1, Math.round(wordCount / 230)),
     url, via: entry.via || "", partial: !!entry.partial, archived: entry.archived || "",
+    // Another outlet's report in place of a walled original: whose, and how
+    // close (see scripts/coverage.mjs).
+    relation: entry.relation || "", of: entry.of || "WSJ",
   };
 }
 
@@ -4281,12 +4284,14 @@ function renderReader(article) {
     `;
   }
 
-  // Another outlet's article is never presented as WSJ's own: the label says
-  // whose it is, and whether it reports the same story or only the topic.
+  // Another outlet's article is never presented as the original's own: the
+  // label says whose it is, and whether it reports the same story or only the
+  // topic. (The reader dropped `relation`, so these labels never showed and
+  // such a copy would have been called a licensed one.)
   const pill = article.via && article.relation === "same"
-    ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">Same story, reported by ${escHtml(article.via)} · WSJ's version isn't free</div>`
+    ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">Same story, reported by ${escHtml(article.via)} · ${escHtml(article.of)}'s version isn't free</div>`
     : article.via && article.relation === "related"
-    ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">Related coverage from ${escHtml(article.via)} · WSJ's piece isn't free</div>`
+    ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">Related coverage from ${escHtml(article.via)} · ${escHtml(article.of)}'s piece isn't free</div>`
     : article.via
     ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Licensed copy via ${escHtml(article.via)}</div>`
     : article.archived && !article.partial

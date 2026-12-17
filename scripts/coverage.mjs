@@ -151,11 +151,15 @@ export async function readPage(url) {
   return null;
 }
 
-/** An articles.json entry, in the markdown shape the reader already parses. */
+/**
+ * An articles.json entry. Written as paragraphs, like every other entry: the
+ * markdown shape it used to take had none, and the build publishes only
+ * entries with paragraphs, so no same-story copy ever reached the reader.
+ */
 export function asEntry(page, url, via, relation) {
   const headline = page.headline || "";
-  const text = `Title: ${headline}\nURL Source: ${url}\n\nMarkdown Content:\n\n# ${headline}\n\n${page.paras.join("\n\n")}\n`;
-  return { type: "markdown", text, source: url, via, relation };
+  return { type: "article", headline, paragraphs: page.paras.map(text => ({ tag: "p", text })),
+           words: page.words, source: url, via, relation };
 }
 
 // ── The search ──────────────────────────────────────────────────────────────
@@ -189,7 +193,7 @@ export async function findCoverage(item) {
   cands.sort((a, b) => b.score - a.score);
   stats.candidates += Math.min(cands.length, 5);
 
-  // WSJ's summary carries the specifics ("a delegation of corporate
+  // The original's summary carries the specifics ("a delegation of corporate
   // executives") that a headline on the same topic does not, so the body has
   // to contain most of its key terms to count as the same story.
   const D = salient(item.desc || "");
