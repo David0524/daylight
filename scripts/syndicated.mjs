@@ -32,8 +32,12 @@ export const PUBLISHERS = {
     marks: [/^\(bloomberg\)\s*[-—–]/i, /bloomberg l\.p\./i, /^[-—–]+\s*with assistance from\b/i],
     stamps: [/\(Bloomberg\)\s*(--|—|–)/],
   },
+  // FT copies are taken only from its known licensees. Sites that repost FT
+  // stories without a licence carry its copyright line too, so a credit
+  // alone does not show a copy is licensed.
   "ft.com": {
     name: "FT",
+    only: /(^|\.)arstechnica\.com$/,
     credit: /financial times/i,
     marks: [/©\s*the financial times limited/i, /copyright the financial times/i],
     stamps: [/©\s*The Financial Times Limited/],
@@ -174,6 +178,7 @@ export async function syndicatedCopy(item, { log } = {}) {
       const h = hostOf(r.sourceUrl);
       // A digest lists many stories and quotes this headline among them.
       if (!h || DENY.test(h) || DIGEST.test(r.title) || seen.has(r.link)) continue;
+      if (pub.only && !pub.only.test(h)) continue;
       seen.add(r.link);
       const score = headlineOverlap(title, r.title);
       if (score >= 0.8 || (byKeys && score >= 0.4)) cands.push({ ...r, host: h, score, byKeys: score < 0.8 });
@@ -186,6 +191,7 @@ export async function syndicatedCopy(item, { log } = {}) {
   for (const c of cands.slice(0, 3)) {
     const url = await resolveNewsLink(c.link).catch(() => null);
     if (!url || DENY.test(hostOf(url))) { log?.(`    ${c.host}: ${url ? "walled" : "unresolved"}`); continue; }
+    if (pub.only && !pub.only.test(hostOf(url))) { log?.(`    ${c.host}: not a licensee`); continue; }
     // Dow Jones' own licensees are read the way the index reads them, which
     // copes with Morningstar's bot control and its split stories.
     if (/(^|\.)(morningstar\.com|kanebridgenews\.com|kanebridgenewsme\.com)$/.test(hostOf(url))) {

@@ -4,13 +4,20 @@
  * Searching for a partner's copy of a story goes through Google News, whose
  * index misses many copies and whose link resolver throttles a runner; a
  * partner that keeps a page listing what it republishes can be read directly.
- * Two do, measured from a runner:
+ * Three do, measured from a runner:
  *
  *   Mint      livemint.com/wsj -- WSJ stories, under WSJ's own headlines.
  *             Most are for Mint's subscribers (marked isAccessibleForFree:
  *             false); only the free ones are read.
  *   Yahoo     finance.yahoo.com/topic/bloomberg -- Bloomberg's wire as Yahoo
  *             Finance runs it, including stories Google News never shows.
+ *   Ars       arstechnica.com/author/financialtimes -- FT stories Ars
+ *             Technica runs under licence, about two a week, mostly tech and
+ *             business. Google News indexes FT only at ft.com, so this list
+ *             is the one way to a free FT copy. Each page names its original
+ *             (`syndication_url`), so a copy is matched to its FT story by
+ *             the FT's own id rather than by headline, which Ars often
+ *             rewrites.
  *
  * Each list holds only the newest couple of dozen, so every build merges what
  * it sees into an index carried forward between builds. Entries are matched
@@ -33,8 +40,28 @@ export const LISTINGS = [
   { list: "kanebridge-wsj", page: "https://kanebridgenews.com/", original: /(^|\.)wsj\.com$/, via: "Kanebridge News (WSJ)",
     link: /https:\/\/kanebridgenews\.com\/([a-z0-9]+(?:-[a-z0-9]+){3,})\/?(?=["'<\s])/g,
     url: (m) => `https://kanebridgenews.com/${m[1]}/` },
+  { list: "ars-ft", page: "https://arstechnica.com/author/financialtimes/feed/", original: /(^|\.)ft\.com$/,
+    via: "Ars Technica (FT)",
+    link: /<link>(https:\/\/arstechnica\.com\/[a-z-]+\/\d{4}\/\d{2}\/([a-z0-9-]+)\/)<\/link>/g,
+    url: (m) => m[1], slug: (m) => m[2], originalId: true },
 ];
+
+// The FT's id for a story: the UUID in ft.com/content/<id>.
+export const ftId = (url) => (String(url || "").match(/ft\.com\/content\/([0-9a-f-]{36})/i) || [])[1]?.toLowerCase() || "";
+
+// The original a partner's page says it republishes. Ars Technica writes it
+// into the page's data as syndication_url.
+async function originalOf(url) {
+  const got = await fetchHtml(url, "browser", 20000).catch(() => ({}));
+  if (!got.html) return null;
+  const m = got.html.match(/"syndication_url"\s*:\s*"([^"]+)"/);
+  // null: the page did not answer, ask again; "": it names no FT original.
+  return m ? ftId(m[1].replace(/\\\//g, "/")) : "";
+}
 const INDEX_DAYS = 4;
+// Ars runs FT stories days after the FT does, and a story stays in a
+// month-long category for weeks; its entries are kept long enough to match.
+const KEEP_DAYS = { "ars-ft": 30 };
 
 const slugWords = (slug) => slug.split("-").filter(Boolean);
 const words = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "")
@@ -46,7 +73,7 @@ async function listing(spec) {
   const out = new Map();
   for (const m of got.html.matchAll(spec.link)) {
     const url = spec.url(m);
-    const slug = spec.list === "mint-wsj" ? m[2] : m[1];
+    const slug = spec.slug ? spec.slug(m) : spec.list === "mint-wsj" ? m[2] : m[1];
     if (spec.list === "kanebridge-wsj" && /^(advertise|about|contact|privacy|terms|subscribe|category|tag|author)/.test(slug)) continue;
     if (!out.has(url)) out.set(url, { list: spec.list, url, words: slugWords(slug), at: new Date().toISOString() });
   }
@@ -62,11 +89,21 @@ export async function refreshListings(prev = [], log = () => {}) {
       // An entry keeps the time it was first seen, which is about when the
       // partner published it.
       got.forEach(e => { if (!byUrl.has(e.url)) byUrl.set(e.url, e); });
-      log(`    ${String(got.length).padStart(3)}  ${spec.list}`);
+      // Where the partner names its original, each new entry is read once
+      // for it; an entry whose page did not answer is asked again next build.
+      let named = 0;
+      if (spec.originalId) {
+        for (const e of byUrl.values()) {
+          if (e.list !== spec.list || e.orig !== undefined) continue;
+          const id = await originalOf(e.url);
+          if (id !== null) { e.orig = id; if (id) named++; }
+        }
+      }
+      log(`    ${String(got.length).padStart(3)}  ${spec.list}${spec.originalId ? ` (${named} newly matched to their originals)` : ""}`);
     } catch (e) { log(`    miss  ${spec.list} (${e.message})`); }
   }
-  const cutoff = Date.now() - INDEX_DAYS * 864e5;
-  return [...byUrl.values()].filter(e => (Date.parse(e.at) || 0) > cutoff);
+  return [...byUrl.values()].filter(e =>
+    (Date.parse(e.at) || 0) > Date.now() - (KEEP_DAYS[e.list] || INDEX_DAYS) * 864e5);
 }
 
 /**
@@ -82,8 +119,12 @@ export function findListed(item, index) {
   const title = String(item.title || "").replace(/^opinion\s*\|\s*/i, "");
   const T = new Set(words(title));
   const pub = Date.parse(item.pubDate || "") || Date.now();
+  // A copy that names its original is matched on that alone.
+  const id = ftId(item.link);
+  const exact = id ? index.filter(e => specs.includes(e.list) && e.orig === id) : [];
+  if (exact.length) return exact.slice(0, 1);
   return index
-    .filter(e => specs.includes(e.list) && e.words.length >= 3)
+    .filter(e => specs.includes(e.list) && e.words.length >= 3 && e.orig === undefined)
     .filter(e => Math.abs((Date.parse(e.at) || pub) - pub) < 3 * 864e5)
     .map(e => ({ e, cover: e.words.filter(w => T.has(w)).length / e.words.length }))
     .filter(x => x.cover >= 0.8)
@@ -103,7 +144,8 @@ export async function listedCopy(item, { index = [], log = () => {} } = {}) {
     if (subscriberOnly(got.html)) { log(`listed:${e.list}:subscriber-only`); continue; }
     const art = extractFromHtml(got.html, got.url || e.url);
     if (!art || art.partial || art.words < 150) { log(`listed:${e.list}:${art ? art.words + "w" : "unreadable"}`); continue; }
-    if (headlineOverlap(title, art.headline || "") < 0.6) { log(`listed:${e.list}:another story`); continue; }
+    // A copy matched by the original's own id may carry the partner's headline.
+    if (!e.orig && headlineOverlap(title, art.headline || "") < 0.6) { log(`listed:${e.list}:another story`); continue; }
     if (!credits(got.html, art, pub, got.url || e.url)) { log(`listed:${e.list}:uncredited`); continue; }
     log(`listed:${e.list}:${art.words}w`);
     return { type: "article", ...art, source: got.url || e.url, via: spec.via };

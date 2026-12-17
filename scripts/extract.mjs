@@ -129,9 +129,10 @@ export const SITES = {
     drop: [".hardwall", "figure", "aside", ".article__related"],
   },
   // Bloomberg and the FT refuse every route; their stories are read from
-  // partners that carry them under licence.
+  // partners that carry them under licence -- for the FT, Ars Technica's
+  // listed copies first (see partners.mjs).
   "bloomberg.com": { routes: ["listed", "syndicated", "jina"], ua: ["browser"] },
-  "ft.com": { routes: ["syndicated"], ua: ["browser"] },
+  "ft.com": { routes: ["listed", "syndicated"], ua: ["browser"] },
   // Transport Topics carries Bloomberg's wire, wrapped in its own summary.
   "ttnews.com": {
     ua: ["browser"],

@@ -128,13 +128,20 @@ function parseFeed(xml, limit) {
       (b.match(/<media:(?:thumbnail|content)[^>]+url=["']([^"']+)["']/i) || [])[1] ||
       (descRaw.match(/<img[^>]+src=["']([^"']+)["']/i) || [])[1] || "";
 
+    // Ars Technica runs FT stories under licence, bylined "Financial Times":
+    // the FT's reporting, credited to the FT as Yahoo's copies are to
+    // Bloomberg, and read from Ars, where it is free.
+    const host = (() => { try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+    const licensedFrom = host === "arstechnica.com" && /\bfinancial times\b/i.test(author) ? "ft.com" : null;
+
     out.push({
       title,
       link,
       desc: decodeEntities(descRaw.replace(/<[^>]+>/g, "")).trim().slice(0, 300),
       image: image.startsWith("http") ? decodeEntities(image) : "",
       pubDate: new Date(ts).toISOString(),
-      source: (() => { try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return ""; } })(),
+      source: licensedFrom || host,
+      ...(licensedFrom ? { origin: licensedFrom } : {}),
       // CDATA content is already HTML; escaped content needs decoding once.
       ...(content.length > 1500 ? { _content: /<[a-z]/i.test(content) ? content : decodeEntities(content) } : {}),
       ...(author && author.length < 80 ? { _author: author } : {}),

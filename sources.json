@@ -58,6 +58,7 @@
     },
     "Technology": {
       "feeds": [
+        "https://arstechnica.com/author/financialtimes/feed/",
         "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml",
         "https://feeds.content.dowjones.io/public/rss/RSSWSJD",
         "https://www.latimes.com/business/technology/rss2.0.xml",
@@ -78,6 +79,10 @@
     },
     "AI": {
       "feeds": [
+        {
+          "url": "https://arstechnica.com/author/financialtimes/feed/",
+          "topic": true
+        },
         "https://www.technologyreview.com/topic/artificial-intelligence/feed",
         "https://techcrunch.com/category/artificial-intelligence/feed/",
         "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",

@@ -52,7 +52,7 @@ way that actually works from a GitHub runner, measured with
 | The publisher's own page, parsed with Readability | most sites; WaPo answers Bing's crawler, The Hill Facebook's |
 | The publisher's feed (`content:encoded`) | Politico, The Atlantic, Fortune, Tech Review, Substack-style newsletters |
 | Licensed copies (Morningstar, Kanebridge, Livemint), free ones only | WSJ, MarketWatch, Barron's |
-| Partners' own lists of what they republish (Yahoo Finance, Mint) | Bloomberg, WSJ |
+| Partners' own lists of what they republish (Yahoo Finance, Mint, Ars Technica) | Bloomberg, WSJ, FT |
 | Jina Reader, as Discord's link crawler | NYT (see Known gaps) |
 | A partner's syndicated copy, found through Google News and credit-checked | Bloomberg, FT |
 | Jina Reader | last resort for anything else |
@@ -182,7 +182,17 @@ npm run e2e              # drive it in Chromium and report what rendered
   of Bloomberg's stories they are, so its exclusives, newsletters and opinion
   are mostly absent. The Finance category takes its Bloomberg stories the same
   way. The rest of this note is about Bloomberg stories found anywhere else.
-- **Bloomberg and the FT** refuse every route, and so does Yahoo's search, so
+- **The FT** refuses every route, and Google News indexes its stories only at
+  ft.com, so a search never finds a partner's copy. The one open licensee
+  found is Ars Technica, which runs about two FT stories a week, mostly tech
+  and business, and names each one's original in its page data. The build
+  lists those (`ars-ft` in `scripts/partners.mjs`), matches them to FT stories
+  by the FT's own id, and shows them in AI and Technology credited to the FT.
+  Ars picks its FT stories days later and mostly not from markets, so FT's
+  Finance stories almost never have a copy (none of 79 on a measured day) and
+  show their summary. Sites that repost FT stories without a licence carry
+  its copyright line too, so FT copies are taken from licensees only.
+- **Bloomberg** refuses every route, and so does Yahoo's search, so
   their stories are readable only where a partner republishes them openly --
   Yahoo Finance and Transport Topics for Bloomberg's wire, measured -- and
   credits the original. Partners often run Bloomberg's wire under a different
