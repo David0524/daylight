@@ -39,6 +39,10 @@ const OUTLETS = {
   "economist.com": "The Economist", "apnews.com": "AP News", "reuters.com": "Reuters",
   "axios.com": "Axios", "theverge.com": "The Verge", "arstechnica.com": "Ars Technica",
   "wired.com": "Wired", "nature.com": "Nature", "science.org": "Science",
+  "space.com": "Space.com", "universetoday.com": "Universe Today",
+  "planetary.org": "The Planetary Society", "esa.int": "ESA",
+  "smithsonianmag.com": "Smithsonian", "jstor.org": "JSTOR Daily", "historyextra.com": "HistoryExtra",
+  "archaeology.org": "Archaeology", "publicdomainreview.org": "The Public Domain Review",
 };
 export const outletName = (link, source) => {
   let host = String(source || "");

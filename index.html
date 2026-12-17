@@ -2308,10 +2308,10 @@ function parseFeedXml(text, limit = 8) {
 }
 
 // Merge several RSS feeds for one category, dedupe, filter to recent, cap.
-async function multiRss(urls, perFeed, cap) {
+async function multiRss(urls, perFeed, cap, maxDays = MAX_AGE_DAYS) {
   const results = await Promise.allSettled(urls.map(u => fetchRssItems(u, perFeed)));
   const items = results.flatMap(r => r.status === "fulfilled" ? r.value : []);
-  return rankItems(dedupeItems(items.filter(i => isRecent(i.pubDate)))).slice(0, cap);
+  return rankItems(dedupeItems(items.filter(i => isRecent(i.pubDate, maxDays)))).slice(0, cap);
 }
 
 // Fetch Reddit JSON — races direct, codetabs, allorigins, and
@@ -2524,6 +2524,28 @@ const LIVE_SOURCES = [
       "https://www.economist.com/science-and-technology/rss.xml",
       "https://www.theatlantic.com/feed/all/",
     ], 8, 20) },
+  // Space and History keep longer than the news: a mission profile or a dig
+  // report is as good next week, and these outlets post a few times a week
+  // rather than hourly. Same windows as sources.json.
+  { cat: "Space", fetch: () => multiRss([
+      "https://rss.nytimes.com/services/xml/rss/nyt/Space.xml",
+      "https://arstechnica.com/space/feed/",
+      "https://www.space.com/feeds/all",
+      "https://www.universetoday.com/feed/",
+      "https://www.planetary.org/rss/articles",
+      "https://www.esa.int/rssfeed/Our_Activities/Space_Science",
+      "https://phys.org/rss-feed/space-news/",
+    ], 8, 24, 14).then(items => items
+      .filter(i => !/space\.com\/(stargazing\/skywatching-kit|entertainment)\//i.test(i.link))
+      .slice(0, 18)) },
+  { cat: "History", fetch: () => multiRss([
+      "https://www.smithsonianmag.com/rss/history/",
+      "https://daily.jstor.org/feed/",
+      "https://www.historyextra.com/feed/",
+      "https://www.archaeology.org/feed",
+      "https://publicdomainreview.org/rss.xml",
+      "https://phys.org/rss-feed/science-news/archaeology-fossils/",
+    ], 8, 15, 30) },
   // Substack — rotating curated publications via RSS
   {
     cat: "Ideas",
@@ -2937,6 +2959,11 @@ const PUBLISHER_NAMES = {
   "latimes.com": "LA Times", "politico.com": "Politico", "theatlantic.com": "The Atlantic",
   "thehill.com": "The Hill", "independent.co.uk": "Independent", "newyorker.com": "New Yorker",
   "technologyreview.com": "MIT Tech Review", "economist.com": "Economist",
+  "arstechnica.com": "Ars Technica", "space.com": "Space.com",
+  "universetoday.com": "Universe Today", "planetary.org": "Planetary Society", "esa.int": "ESA",
+  "smithsonianmag.com": "Smithsonian", "daily.jstor.org": "JSTOR Daily",
+  "historyextra.com": "HistoryExtra", "archaeology.org": "Archaeology",
+  "publicdomainreview.org": "Public Domain Review",
 };
 function publisherName(source) {
   const host = String(source || "").replace(/^www\./, "");
@@ -3009,7 +3036,7 @@ let LAST_CATMAP = null;
 function renderFeed(catMap) {
   LAST_CATMAP = catMap;
   const wrap = document.getElementById("feedContent");
-  const catOrder = ["World","AI","Technology","Finance","Sports","Politics","Business","Science","Ideas"];
+  const catOrder = ["World","AI","Technology","Finance","Sports","Politics","Business","Space","History","Science","Ideas"];
   const allCats = catOrder.filter(c => catMap[c]?.length);
 
   if (!allCats.length) {
@@ -3893,7 +3920,7 @@ function applyFilters(catMap) {
   // story could appear as a separate card in World, Business and Politics.
   // Walking categories in display order means the story stays in the first
   // (most relevant) category rather than an arbitrary one.
-  const CAT_PRIORITY = ["World","AI","Technology","Finance","Sports","Politics","Business","Science","Ideas"];
+  const CAT_PRIORITY = ["World","AI","Technology","Finance","Sports","Politics","Business","Space","History","Science","Ideas"];
   const seenGlobal = new Set();
   const seenTitles = new Set();
 

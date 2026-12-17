@@ -432,13 +432,17 @@ const partnerName = (u) => u.startsWith("partner:") ? u.slice(8) : null;
 
 async function buildCategory(name, cfg) {
   const maxAge = cfg.maxAgeDays || 2;
+  // Patterns for links a feed mixes in that are not stories for this
+  // category: Space.com's catch-all feed carries shopping deals and TV news.
+  const exclude = (cfg.exclude || []).map(p => new RegExp(p, "i"));
+  const wanted = (i) => isRecent(i.pubDate, maxAge) && !exclude.some(re => re.test(i.link));
   const results = await Promise.all(cfg.feeds.map(async (u) => {
     if (partnerName(u)) {
-      return (await readPartnerFeed(partnerName(u))).filter(i => isRecent(i.pubDate, maxAge)).slice(0, cfg.perFeed || 8);
+      return (await readPartnerFeed(partnerName(u))).filter(wanted).slice(0, cfg.perFeed || 8);
     }
     const xml = await fetchFeed(u);
     if (!xml) { log(`    miss  ${u}`); return []; }
-    const items = parseFeed(xml, cfg.perFeed || 8).filter(i => isRecent(i.pubDate, maxAge));
+    const items = parseFeed(xml, cfg.perFeed || 8).filter(wanted);
     log(`    ${String(items.length).padStart(3)}  ${u}`);
     return items;
   }));

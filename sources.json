@@ -110,6 +110,34 @@
       "perFeed": 8,
       "cap": 15,
       "maxAgeDays": 30
+    },
+    "Space": {
+      "feeds": [
+        "https://rss.nytimes.com/services/xml/rss/nyt/Space.xml",
+        "https://arstechnica.com/space/feed/",
+        "https://www.space.com/feeds/all",
+        "https://www.universetoday.com/feed/",
+        "https://www.planetary.org/rss/articles",
+        "https://www.esa.int/rssfeed/Our_Activities/Space_Science",
+        "https://phys.org/rss-feed/space-news/"
+      ],
+      "perFeed": 8,
+      "cap": 18,
+      "maxAgeDays": 14,
+      "exclude": ["space\\.com/stargazing/skywatching-kit/", "space\\.com/entertainment/"]
+    },
+    "History": {
+      "feeds": [
+        "https://www.smithsonianmag.com/rss/history/",
+        "https://daily.jstor.org/feed/",
+        "https://www.historyextra.com/feed/",
+        "https://www.archaeology.org/feed",
+        "https://publicdomainreview.org/rss.xml",
+        "https://phys.org/rss-feed/science-news/archaeology-fossils/"
+      ],
+      "perFeed": 8,
+      "cap": 15,
+      "maxAgeDays": 30
     }
   },
   "papers": {
@@ -228,6 +256,8 @@
     "Sports",
     "Politics",
     "Business",
+    "Space",
+    "History",
     "Science",
     "Ideas"
   ],

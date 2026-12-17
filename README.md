@@ -57,6 +57,12 @@ way that actually works from a GitHub runner, measured with
 | A partner's syndicated copy, found through Google News and credit-checked | Bloomberg, FT |
 | Jina Reader | last resort for anything else |
 
+News categories keep stories for two days. Slower ones set `maxAgeDays` in
+`sources.json`: Space keeps two weeks, History and Ideas a month, since a dig
+report or a mission profile reads as well next week and those outlets post a few
+times a week rather than hourly. A category's `exclude` lists URL patterns its
+feeds mix in that are not stories (Space.com's shopping deals).
+
 The Deep tab's long reads (listed in `sources.json` under `deep`) are read the
 same way, once, and kept for good. A few are walled now but were free when
 published; for those the build reads the Internet Archive's capture from before
