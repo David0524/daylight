@@ -18,7 +18,10 @@
  *   GET /json?url=       — JSON passthrough (Reddit, HN, market data)
  *   GET /article?url=    — runs the extraction ladder, returns {type,text,method}
  *   GET /meta?url=       — just og:title / og:image, for feed card enrichment
+ *   GET /politico?url=   — a POLITICO story's full text from open channels
  */
+
+import { findPoliticoCopy } from "./politico.js";
 
 const BROWSER_HEADERS = {
   "User-Agent":
@@ -509,6 +512,14 @@ export default {
         }
         if (!meta) return fail(request, env, "meta unavailable");
         response = reply(JSON.stringify({ ok: true, ...meta }), request, env, { ttl: CACHE_TTL.meta });
+
+      } else if (path === "/politico") {
+        // A POLITICO story's full text from its feeds, Feedly's copy of them,
+        // or its licensed copies on Yahoo and MSN (see politico.js).
+        if (!/(^|\.)politico\.(com|eu)$/.test(new URL(target).hostname)) return fail(request, env, "not a politico link", 400);
+        const found = await withTimeout(findPoliticoCopy(target), 25000, "politico").catch(() => null);
+        if (!found) return fail(request, env, "no copy found", 404);
+        response = reply(JSON.stringify({ ok: true, ...found }), request, env, { ttl: CACHE_TTL.article });
 
       } else {
         return fail(request, env, "unknown route", 404);

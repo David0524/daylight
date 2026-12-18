@@ -5531,7 +5531,8 @@ async function findLaterCopy(url) {
   const msn = await msnCopyLive(url, { any: true }).catch(() => null);
   const fromMsn = msn && articleFromEntry(msn, url);
   if (fromMsn && !fromMsn.partial && articleWords(fromMsn) >= 150) { fromMsn.via = msn.via; return fromMsn; }
-  return await yahooCopyLive(url, { any: true }).catch(() => null)
+  return await politicoCopyLive(url).catch(() => null)
+      || await yahooCopyLive(url, { any: true }).catch(() => null)
       || await feedCopyLive(url).catch(() => null);
 }
 
@@ -7833,6 +7834,25 @@ function feedItemPage(item, url) {
     </head><body><article><h1>${escHtml(title)}</h1>${body}</article></body></html>`;
 }
 
+// A POLITICO story through the fetch service's /politico route, which looks
+// in POLITICO's full-text feeds, Feedly's copy of them, and its licensed
+// copies on Yahoo and MSN (worker/src/politico.js).
+async function politicoCopyLive(url) {
+  if (!HAS_WORKER || !/(^|\.)politico\.(com|eu)$/.test((() => { try { return new URL(url).hostname; } catch { return ""; } })())) return null;
+  const r = await withTimeout(fetch(`${WORKER_BASE}/politico?url=${encodeURIComponent(url)}`), 30000, "timeout");
+  if (!r.ok) return null;
+  const found = await r.json();
+  if (!found?.html) return null;
+  const page = `<html><head><title>${escHtml(found.title || "")}</title><meta property="og:title" content="${escHtml(found.title || "")}"></head>
+    <body><article><h1>${escHtml(found.title || "")}</h1>${found.html}</article></body></html>`;
+  const article = parseResult({ type: "html", text: page }, url);
+  if (!article) return null;
+  article.url = url;
+  const via = String(found.via || "").split(":")[0];
+  if (via === "yahoo" || via === "msn") { article.via = `Politico on ${via === "yahoo" ? "Yahoo" : "MSN"}`; article.copyTried = true; }
+  return article;
+}
+
 async function feedCopyLive(url) {
   let u;
   try { u = new URL(url); } catch { return null; }
@@ -8197,6 +8217,13 @@ async function fetchArticleOnce(url, _isRetry = false) {
     const article = await feedCopyLive(url).catch(() => null);
     if (article) { logMethod("Feed", "ok", `${article.paragraphs.length} paragraphs`); return article; }
     logMethod("Feed", "fail", "Not in its feeds");
+  }
+  if (HAS_WORKER && /(^|\.)politico\.(com|eu)$/.test(host)) {
+    loadingSub.textContent = "Looking for Politico's copy…";
+    logMethod("Politico", "pending", "Feeds, Yahoo and MSN…");
+    const article = await politicoCopyLive(url).catch(() => null);
+    if (article) { logMethod("Politico", "ok", `${article.paragraphs.length} paragraphs`); return article; }
+    logMethod("Politico", "fail", "No copy found");
   }
 
   // ── WordPress: the post's text from the site's own API ───────────────────
