@@ -228,6 +228,18 @@ leaves it for the live feed. Other themes don't show it.
 Tapping a headline opens the story in the reader, and Back returns you to the
 same page. In the paper:
 
+- Gestures stand in where a phone can be more like a paper than a static
+  page can:
+  - **Swipe up** follows a story from where it starts to its "Continued on
+    Page …" pages, one by one, and from its end back to where it began. A
+    label shows where the swipe leads.
+  - **Pull down** puts the paper down: it slides away over Today.
+  - **Press and hold** a story (its text, headline or brief) to clip it
+    into Saved, with a dashed cut line around it; hold again to take it out.
+    A right click does the same with a mouse.
+  - **Pinch** a photo or panel cartoon to hold it up close (a tap opens it
+    too). There it pinches and pans, a double tap zooms in or back, and
+    pinching it small or a tap puts it down.
 - Taps work like a Kindle: right side forward, left side back, top for the
   bar (Close, type size, Sections). Swipes and arrow keys work too.
 - A daily strip runs across the page at about the size a paper prints it,

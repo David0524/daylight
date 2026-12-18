@@ -1643,7 +1643,7 @@
   .np-zoom { position: absolute; inset: 0; z-index: 7; display: none; background: var(--bg); align-items: center; justify-content: center; }
   .np.zoom-on .np-zoom { display: flex; }
   .np-zoom img { max-width: 94%; max-height: 88%; filter: grayscale(1) contrast(1.06); mix-blend-mode: multiply; }
-  .np-zoom small { position: absolute; bottom: calc(var(--safe-bottom) + 18px); font-family: var(--np-sans); font-weight: 700; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--np-grey); }
+  .np-zoom small { z-index: 1; background: var(--bg); padding: 4px 8px; position: absolute; bottom: calc(var(--safe-bottom) + 18px); font-family: var(--np-sans); font-weight: 700; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--np-grey); }
 
   /* First time in: how to turn the page. */
   .np-hint {
@@ -1652,7 +1652,37 @@
     font-family: var(--np-sans); font-weight: 700; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; text-align: center; line-height: 1.5;
     pointer-events: none; transition: opacity 0.6s ease;
   }
-  .np-hint.gone { opacity: 0; }
+.np-hint.gone { opacity: 0; }
+
+  /* Gestures. The page is the reader's to handle: no system callout or
+     text selection on a long press (that press clips the story). */
+  .np-pages { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
+  .np-reel { touch-action: pan-x; }
+  .np.dragging { transition: none; box-shadow: 0 -12px 40px oklch(20% 0.01 60 / calc(var(--fold, 0) * 0.35)); }
+  .np-pull {
+    position: absolute; left: 50%; z-index: 6; transform: translateX(-50%); pointer-events: none;
+    font-family: var(--np-sans); font-weight: 700; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 7px 12px; border: 1px solid var(--np-ink); background: var(--bg); color: var(--np-ink);
+    opacity: 0; transition: opacity 0.15s ease; white-space: nowrap;
+  }
+  .np-pull.ready { background: var(--np-ink); color: var(--bg); }
+  .np.dragging .np-pull { opacity: max(var(--fold, 0), var(--lift, 0)); }
+  .np.dragging:not([style*="--lift"]) .np-pull { top: calc(var(--safe-top) + 10px); }
+  .np.dragging[style*="--lift"] .np-pull { bottom: calc(var(--safe-bottom) + 40px); }
+  /* The scissors' line: a dashed rule around what was just cut out. */
+  .np-cut { outline: 1.5px dashed var(--np-ink); outline-offset: 3px; animation: npCut 1.1s ease forwards; }
+  @keyframes npCut { 0%, 70% { outline-color: var(--np-ink); } 100% { outline-color: transparent; } }
+  .np-toast {
+    position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 46px); transform: translateX(-50%); z-index: 6;
+    background: var(--np-ink); color: var(--bg); padding: 8px 14px; pointer-events: none;
+    font-family: var(--np-sans); font-weight: 700; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+    transition: opacity 0.35s ease;
+  }
+  .np-toast.gone { opacity: 0; }
+  .np-photo[data-zoom] { cursor: zoom-in; }
+  .np-zoom { overflow: hidden; touch-action: none; }
+  .np-zoom img { will-change: transform; }
+  .np-zoom.photo img { filter: grayscale(1) contrast(1.14) brightness(1.03); }
 
   /* The entry on Today: the folded paper on the doorstep. Day paper only. */
   .paper-entry { display: none; }
@@ -1910,8 +1940,10 @@
       <p id="npPressNote"></p>
       <button class="np-btn" type="button" data-act="close">Close</button>
     </div>
-    <div class="np-zoom" id="npZoom"><img alt=""><small>Tap to put it down</small></div>
-    <div class="np-hint" id="npHint" hidden>Tap the right side to turn the page · the left side to go back · the top for sections</div>
+    <div class="np-zoom" id="npZoom"><img alt=""><small>Pinch or double-tap to look closer · tap to put it down</small></div>
+    <div class="np-pull" id="npPull" aria-hidden="true"></div>
+    <div class="np-toast" id="npToast" role="status" hidden></div>
+    <div class="np-hint" id="npHint" hidden>Tap the right side to turn the page, the left to go back, the top for sections.<br>Swipe up to follow a story · pull down to put the paper down · hold a story to clip it</div>
   </div>
 
   <div class="matte-surface" id="matteSurface" aria-hidden="true"><div class="eink-light" id="einkLight"></div><div class="eink-glint"></div></div>
@@ -9093,6 +9125,7 @@ const PAPER = (() => {
   let pages = [];          // the page elements, in order
   let labels = [];         // "A1", "A2", ...
   let toc = [];            // [{ name, sub, page }]
+  let ups = [];            // page -> where a swipe up leads: { to, label, back }
   let owner = [];          // page -> toc entry, where it isn't simply the one before it
   let cur = 0, setFor = "";
 
@@ -9175,7 +9208,7 @@ const PAPER = (() => {
       f.className = "np-fig";
       const w = geo.colW, h = Math.min(w * it.h / it.w, geo.boxH * 0.46);
       const fw = Math.min(w, h * it.w / it.h);
-      f.innerHTML = `<div class="np-photo" style="width:${fw.toFixed(1)}px;height:${h.toFixed(1)}px"><img src="${esc(it.src)}" alt="" referrerpolicy="no-referrer" decoding="async"></div>`
+      f.innerHTML = `<div class="np-photo" data-zoom="${esc(it.src)}" style="width:${fw.toFixed(1)}px;height:${h.toFixed(1)}px"><img src="${esc(it.src)}" alt="" referrerpolicy="no-referrer" decoding="async"></div>`
         + (it.cap ? `<figcaption class="np-cap">${esc(it.cap.slice(0, 160))}</figcaption>` : "");
       return f;
     }
@@ -9262,7 +9295,7 @@ const PAPER = (() => {
   const printName = (src) => PRINT_NAMES[publisherName(src)] || publisherName(src);
   const kicker = (s) => `${esc(publisherName(s.source).toUpperCase())}${s.cv > 1 ? ` · ${s.cv} OUTLETS` : ""}`;
   const byline = (s) => `<div class="np-byline">${s.author ? `By <b>${esc(s.author.toUpperCase())}</b> | ${esc(printName(s.source).toUpperCase())}` : `From <b>${esc(printName(s.source).toUpperCase())}</b>`}</div>`;
-  const photo = (img, h) => img ? `<div class="np-photo" style="height:${Math.round(h)}px"><img src="${esc(img.src)}" alt="" referrerpolicy="no-referrer" decoding="async"></div>` : "";
+  const photo = (img, h) => img ? `<div class="np-photo" data-zoom="${esc(img.src)}" style="height:${Math.round(h)}px"><img src="${esc(img.src)}" alt="" referrerpolicy="no-referrer" decoding="async"></div>` : "";
   const photoCredit = (s) => `<div class="np-cap"><span class="np-credit">Image: ${esc(printName(s.source))}</span></div>`;
 
   // The space left for the text box, once everything else on the page is
@@ -9300,6 +9333,7 @@ const PAPER = (() => {
     const first = pages.length;
     while (q.length) {
       const pg = makePage("jump", letter, {});
+      pg.main.dataset.clip = st.link;
       pg.main.innerHTML = `<div class="np-jumphead">
           <div class="np-kicker"><span>${esc(section)}</span><span data-goto="${from.index}">Continued from Page ${esc(from.label)}</span></div>
           <h3 class="np-hed" data-read="${esc(st.link)}">${esc(st.title)}</h3></div>
@@ -9316,8 +9350,19 @@ const PAPER = (() => {
         pg.main.appendChild(back);
       }
     }
+    // Swiping up follows the story: from where it starts to its first jump
+    // page, along its jump pages, and from the last back to where it began.
+    if (first < pages.length) {
+      ups[from.index] = { to: first, label: `Continued on Page ${labels[first]}` };
+      for (let i = first; i < pages.length - 1; i++) ups[i] = { to: i + 1, label: `Continued on Page ${labels[i + 1]}` };
+      ups[pages.length - 1] = { to: from.index, label: `Back to Page ${from.label}`, back: true };
+    }
     return first < pages.length ? { index: first, label: labels[first] } : null;
   }
+
+  const allStories = () => [ED.lead, ...ED.top, ...ED.sections.flatMap(x => [x.lead, ...x.briefs])].filter(Boolean);
+  const storyById = (id) => allStories().find(x => x.id === id);
+  const storyByLink = (link) => allStories().find(x => x.link === link);
 
   function jumpLine(to) {
     return `<div class="np-jump"><span data-goto="${to ? to.index : ""}" class="np-jumpto">${to ? `Continued on Page ${esc(to.label)} ›` : ""}</span></div>`;
@@ -9356,6 +9401,7 @@ const PAPER = (() => {
     // The nameplate is set to the full width of the page, as a paper's is.
     const box = setFront(page, L, html, { width, maxPhoto: page.main.clientHeight * 0.25, want: page.main.clientHeight * 0.2, least: Math.max(96, page.main.clientHeight * 0.13), extras: secondary });
     fitNameplate(page.el.querySelector(".np-nameplate"), width);
+    page.main.querySelectorAll(".np-lead, .np-flowbox, .np-jump").forEach(el => { el.dataset.clip = L.link; });
     const q = L.full ? storyQueue(L) : [];
     if (L.full) pour(box, q);
     return { page, q };
@@ -9424,9 +9470,10 @@ const PAPER = (() => {
         </article>
         ${L.full ? `<div class="np-cols np-text np-flowbox"></div>${jumpLine(null)}` : `<div class="np-flowbox" style="flex:1"></div>`}
         ${extras.length ? `<div class="np-briefs"><div class="np-label">Also in ${esc(sec.name.replace(/^The /, ""))}</div>${extras.map(b => `
-          <div class="np-brief"><div class="np-kicker">${kicker(b)}</div><div class="np-t" data-read="${esc(b.link)}">${esc(b.title)}</div></div>`).join("")}</div>` : ""}`;
-      box = setFront(page, L, html, { width, maxPhoto: page.main.clientHeight * 0.34, minText: 150, extras: briefs });
-      briefsUsed = [...page.main.querySelectorAll(".np-brief")].map(el => el.dataset.read);
+          <div class="np-brief" data-clip="${esc(b.link)}"><div class="np-kicker">${kicker(b)}</div><div class="np-t" data-read="${esc(b.link)}">${esc(b.title)}</div></div>`).join("")}</div>` : ""}`;
+      box = setFront(page, L, html, { width, maxPhoto: page.main.clientHeight * 0.34, want: page.main.clientHeight * 0.22, least: Math.max(96, page.main.clientHeight * 0.14), extras: briefs });
+      briefsUsed = [...page.main.querySelectorAll(".np-brief .np-t")].map(el => el.dataset.read);
+      page.main.querySelectorAll(".np-sec-lead, .np-flowbox, .np-jump").forEach(el => { el.dataset.clip = L.link; });
       // An even number of briefs, so the two columns end together.
       if (briefsUsed.length % 2) { page.main.querySelector(".np-brief:last-child")?.remove(); briefsUsed.pop(); }
     }
@@ -9444,6 +9491,7 @@ const PAPER = (() => {
     for (const s of items) {
       const el = document.createElement("div");
       el.className = "np-more-item";
+      el.dataset.clip = s.link;
       el.innerHTML = `<div class="np-kicker">${kicker(s)}</div><div class="np-t" data-read="${esc(s.link)}">${esc(s.title)}</div>${s.desc ? `<p class="np-deck">${esc(s.desc)}</p>` : ""}`;
       list.appendChild(el);
       if (list.scrollHeight > list.clientHeight + 1) {
@@ -9642,7 +9690,7 @@ const PAPER = (() => {
     const host = pagesEl();
     host.innerHTML = "";
     host.classList.add("setting");
-    pages = []; labels = []; toc = [];
+    pages = []; labels = []; toc = []; ups = [];
     const s = Math.max(0.9, Math.min(1.16, (Math.min(host.clientWidth, 720) / 390))) * (DB.get("paperScale", 1) || 1);
     root().style.setProperty("--s", s.toFixed(3));
     const m = 15 * s;
@@ -9698,11 +9746,13 @@ const PAPER = (() => {
       // item is paper, so a tap there still turns the page.
       el.dataset.goto = i;
       const item = el.closest("[data-go-ref], [data-goto-ref]");
+      if (item) item.dataset.clip = storyById(item.dataset.goRef || item.dataset.gotoRef)?.link || "";
       if (item) { item.dataset.linked = "1"; item.querySelectorAll(".np-t, .np-hed").forEach(h => { h.dataset.goto = i; }); }
     });
     host.querySelectorAll(".np-ref:not([data-done])").forEach(el => el.remove());
     host.querySelectorAll("[data-goto-ref]:not([data-linked]), [data-go-ref]:not([data-linked])").forEach(el => {
-      const s = [ED.lead, ...ED.top, ...ED.sections.flatMap(x => [x.lead, ...x.briefs])].find(x => x?.id === (el.dataset.gotoRef || el.dataset.goRef));
+      const s = storyById(el.dataset.gotoRef || el.dataset.goRef);
+      if (s) el.dataset.clip = s.link;
       if (s) el.querySelectorAll(".np-t, .np-hed").forEach(h => { h.dataset.read = s.link; });
     });
     const inside = host.querySelector(".np-inside-list");
@@ -9844,10 +9894,86 @@ const PAPER = (() => {
     startRead(url, true);
   }
 
+  // ── Clipping ──
+  // A story held under the finger is cut out, as a story is clipped from a
+  // paper, and kept in Saved; held again, it's taken back out.
+  function clip(target) {
+    const el = target?.closest?.("[data-clip]");
+    const link = el?.dataset.clip;
+    if (!link) return;
+    const st = storyByLink(link);
+    let msg;
+    if (isSaved(link)) {
+      state.saved = state.saved.filter(x => x.url !== link);
+      msg = "Taken out of Saved";
+    } else {
+      const source = (() => { try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+      state.saved.unshift({ url: link, title: st?.title || link, source, ts: Date.now() });
+      msg = "Clipped · in Saved";
+    }
+    DB.set("saved", state.saved);
+    try { renderPanel(); } catch {}
+    navigator.vibrate?.(12);
+    // The scissors' line around what was cut.
+    const block = el;
+    block.classList.remove("np-cut"); void block.offsetWidth; block.classList.add("np-cut");
+    setTimeout(() => block.classList.remove("np-cut"), 1100);
+    toast(msg);
+  }
+  let toastT = 0;
+  function toast(text) {
+    const t = document.getElementById("npToast");
+    t.textContent = text; t.hidden = false; t.classList.remove("gone");
+    clearTimeout(toastT);
+    toastT = setTimeout(() => { t.classList.add("gone"); toastT = setTimeout(() => { t.hidden = true; }, 400); }, 1600);
+  }
+
+  // ── Following a story; putting the paper down ──
+  function follow(u) {
+    root().classList.remove("bar-on");
+    go(u.to);
+  }
+  function foldAway() {
+    const r = root();
+    r.style.transition = "transform 0.26s cubic-bezier(.3,.6,.4,1), opacity 0.26s ease";
+    r.style.transform = `translateY(${innerHeight}px) scale(0.94)`;
+    r.style.opacity = "0";
+    setTimeout(() => {
+      close();
+      r.style.transition = ""; r.style.transform = ""; r.style.opacity = "";
+      r.classList.remove("dragging"); r.style.removeProperty("--fold");
+    }, 270);
+  }
+
+  // ── Holding a picture up close ──
+  // A tap opens it; two fingers spread on it open it already growing. In the
+  // viewer it pinches and pans like any photo on the phone, a double tap
+  // brings it in or back, and pinching it smaller than the screen puts it
+  // down again.
+  const Z = { s: 1, tx: 0, ty: 0 };
+  function zoomImg() { return document.querySelector("#npZoom img"); }
+  function zoomApply(anim = false) {
+    const img = zoomImg();
+    img.style.transition = anim ? "transform 0.22s ease" : "none";
+    img.style.transform = `translate(${Z.tx}px, ${Z.ty}px) scale(${Z.s})`;
+  }
   function zoom(el) {
     const z = document.getElementById("npZoom");
-    z.querySelector("img").src = el.dataset.zoom;
+    const img = zoomImg();
+    img.src = el.dataset.zoom;
+    z.classList.toggle("photo", el.classList.contains("np-photo"));
+    Z.s = 1; Z.tx = 0; Z.ty = 0; zoomApply();
     root().classList.add("zoom-on");
+  }
+  function unzoom() {
+    root().classList.remove("zoom-on");
+    Z.s = 1; Z.tx = 0; Z.ty = 0; zoomApply();
+  }
+  // Keeps the picture's edges from leaving more than a little paper showing.
+  function zoomClamp() {
+    const img = zoomImg(), w = img.offsetWidth * Z.s, h = img.offsetHeight * Z.s;
+    const mx = Math.max(0, (w - innerWidth) / 2 + 24), my = Math.max(0, (h - innerHeight) / 2 + 24);
+    Z.tx = Math.max(-mx, Math.min(mx, Z.tx)); Z.ty = Math.max(-my, Math.min(my, Z.ty));
   }
 
   function showContents() {
@@ -9864,7 +9990,139 @@ const PAPER = (() => {
   function wire() {
     const r = root();
     let x0 = 0, y0 = 0, t0 = 0, swiped = false, inReel = false;
-    r.addEventListener("touchstart", e => { if (e.touches.length !== 1) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; swiped = false; inReel = !!e.target.closest?.(".np-reel"); }, { passive: true });
+    let axis = null, dragY = 0, hold = 0, pinch = null, pan = null, lastTap = 0, zoomTap = 0;
+    const pull = document.getElementById("npPull");
+    const pullSay = (text, ready) => { pull.textContent = text; pull.classList.toggle("ready", !!ready); };
+    const busy = () => r.classList.contains("contents-on") || r.classList.contains("pressing");
+    const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const mid = (a, b) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
+    const startPinch = (ts) => {
+      const img = zoomImg(), rc = img.getBoundingClientRect();
+      // The picture's centre as it would be untransformed.
+      const cx = rc.left + rc.width / 2 - Z.tx, cy = rc.top + rc.height / 2 - Z.ty;
+      const m = mid(ts[0], ts[1]);
+      pinch = { d0: dist(ts[0], ts[1]), s0: Z.s, qx: (m.x - cx - Z.tx) / Z.s, qy: (m.y - cy - Z.ty) / Z.s, cx, cy };
+    };
+
+    r.addEventListener("touchstart", e => {
+      clearTimeout(hold);
+      if (e.touches.length === 2) {
+        axis = "pinch";
+        if (!r.classList.contains("zoom-on")) {
+          // Two fingers spread on a picture: hold it up.
+          const z = e.target.closest?.("[data-zoom]");
+          if (!z || busy()) { axis = "none"; return; }
+          zoom(z);
+        }
+        startPinch(e.touches);
+        return;
+      }
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      x0 = t.clientX; y0 = t.clientY; t0 = e.timeStamp; swiped = false; axis = null; dragY = 0;
+      inReel = !!e.target.closest?.(".np-reel");
+      if (r.classList.contains("zoom-on")) { pan = { x: t.clientX - Z.tx, y: t.clientY - Z.ty }; return; }
+      // Held still on a story: cut it out (see clip).
+      if (!busy()) hold = setTimeout(() => { if (!axis) { axis = "held"; swiped = true; clip(e.target); } }, 480);
+    }, { passive: true });
+
+    r.addEventListener("touchmove", e => {
+      if (axis === "pinch" && e.touches.length === 2 && pinch) {
+        const m = mid(e.touches[0], e.touches[1]);
+        Z.s = Math.max(0.5, Math.min(4, pinch.s0 * dist(e.touches[0], e.touches[1]) / pinch.d0));
+        Z.tx = m.x - pinch.cx - Z.s * pinch.qx; Z.ty = m.y - pinch.cy - Z.s * pinch.qy;
+        zoomApply();
+        return;
+      }
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (r.classList.contains("zoom-on")) {
+        if (pan && Z.s > 1.01) { Z.tx = t.clientX - pan.x; Z.ty = t.clientY - pan.y; zoomApply(); axis = "pan"; }
+        return;
+      }
+      if (!axis && Math.hypot(dx, dy) > 10) {
+        clearTimeout(hold);
+        axis = inReel || busy() ? "none" : Math.abs(dy) > Math.abs(dx) * 1.2 ? (dy > 0 ? "down" : "up") : "side";
+        if (axis === "down" || axis === "up") { r.classList.remove("bar-on"); r.classList.add("dragging"); }
+      }
+      if (axis === "down") {
+        // The paper follows the finger down, folding away from the app.
+        dragY = Math.max(0, dy);
+        const k = Math.min(1, dragY / (innerHeight * 0.28));
+        r.style.transform = `translateY(${dragY * 0.85}px) scale(${1 - k * 0.04})`;
+        r.style.setProperty("--fold", k.toFixed(3));
+        pullSay(k >= 1 ? "Let go to put the paper down" : "Pull down to put the paper down", k >= 1);
+      } else if (axis === "up") {
+        // The page lifts toward the rest of its story.
+        dragY = Math.min(0, dy);
+        const u = ups[cur], k = Math.min(1, -dragY / 110);
+        pages[cur].style.transform = `translateY(${(u ? dragY * 0.35 : dragY * 0.12).toFixed(1)}px)`;
+        if (u) pullSay(`↑ ${u.label}`, k >= 1); else pullSay("This story ends here", false);
+        r.style.setProperty("--lift", k.toFixed(3));
+      }
+    }, { passive: true });
+
+    const settle = () => {
+      r.classList.remove("dragging");
+      r.style.removeProperty("--fold"); r.style.removeProperty("--lift");
+      pull.classList.remove("ready");
+    };
+    r.addEventListener("touchend", e => {
+      clearTimeout(hold);
+      if (axis === "pinch") {
+        if (e.touches.length === 1) { pan = { x: e.touches[0].clientX - Z.tx, y: e.touches[0].clientY - Z.ty }; return; }
+        if (e.touches.length) return;
+        axis = null; pinch = null; swiped = true;
+        if (Z.s < 0.85) { unzoom(); return; }       // pinched in: put it down
+        if (Z.s < 1) { Z.s = 1; Z.tx = 0; Z.ty = 0; }
+        zoomClamp(); zoomApply(true);
+        return;
+      }
+      if (r.classList.contains("zoom-on")) {
+        if (axis === "pan") { swiped = true; zoomClamp(); zoomApply(true); }
+        axis = null; pan = null;
+        return;
+      }
+      if (axis === "held") { axis = null; return; }
+      if (axis === "down") {
+        axis = null; swiped = true;
+        const t = e.changedTouches[0], v = (t.clientY - y0) / Math.max(1, e.timeStamp - t0);
+        if (dragY > innerHeight * 0.28 || (dragY > 60 && v > 0.9)) { foldAway(); return; }
+        r.style.transition = "transform 0.24s ease"; r.style.transform = "";
+        setTimeout(() => { r.style.transition = ""; }, 260);
+        settle();
+        return;
+      }
+      if (axis === "up") {
+        axis = null; swiped = true;
+        const pg = pages[cur], u = ups[cur];
+        pg.style.transition = "transform 0.2s ease"; pg.style.transform = "";
+        setTimeout(() => { pg.style.transition = ""; }, 220);
+        settle();
+        if (u && dragY < -110) follow(u);
+        return;
+      }
+      if (inReel || busy() || axis === "none") { axis = null; return; }
+      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      axis = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3 && e.timeStamp - t0 < 700) {
+        swiped = true;
+        r.classList.remove("bar-on");
+        go(cur + (dx < 0 ? 1 : -1));
+      }
+    }, { passive: true });
+    r.addEventListener("touchcancel", () => {
+      clearTimeout(hold); axis = null; pinch = null; pan = null;
+      r.style.transform = ""; if (pages[cur]) pages[cur].style.transform = "";
+      settle();
+    }, { passive: true });
+    // With a mouse: a right click (or a long press where the system shows a
+    // menu) clips, as a long press does.
+    r.addEventListener("contextmenu", e => {
+      if (r.classList.contains("zoom-on")) return;
+      e.preventDefault();
+      if (!swiped) clip(e.target);
+    });
     // A comic strip's row: the finger slides it, so a swipe there reads the
     // strip rather than turning the page, and a bar beneath shows how much
     // of it has gone by.
@@ -9874,20 +10132,28 @@ const PAPER = (() => {
       const seen = (reel.scrollLeft + reel.clientWidth) / reel.scrollWidth;
       reel.parentElement.querySelector(".np-reel-bar")?.style.setProperty("--seen", `${Math.min(100, seen * 100).toFixed(1)}%`);
     }, { capture: true, passive: true });
-    r.addEventListener("touchend", e => {
-      if (inReel) return;
-      if (r.classList.contains("zoom-on") || r.classList.contains("contents-on") || r.classList.contains("pressing")) return;
-      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3 && e.timeStamp - t0 < 700) {
-        swiped = true;
-        r.classList.remove("bar-on");
-        go(cur + (dx < 0 ? 1 : -1));
-      }
-    }, { passive: true });
     r.addEventListener("click", e => {
       if (swiped) { swiped = false; return; }
       const t = e.target;
-      if (r.classList.contains("zoom-on")) { r.classList.remove("zoom-on"); return; }
+      if (r.classList.contains("zoom-on")) {
+        // A double tap brings the picture in (or back); a single one, held
+        // at its own size, puts it down.
+        const now = e.timeStamp;
+        if (now - lastTap < 320) {
+          clearTimeout(zoomTap);
+          if (Z.s > 1.05) { Z.s = 1; Z.tx = 0; Z.ty = 0; }
+          else {
+            const img = zoomImg(), rc = img.getBoundingClientRect();
+            const cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2;
+            Z.s = 2.5; Z.tx = -(e.clientX - cx) * 1.5; Z.ty = -(e.clientY - cy) * 1.5; zoomClamp();
+          }
+          zoomApply(true); lastTap = 0; return;
+        }
+        lastTap = now;
+        clearTimeout(zoomTap);
+        zoomTap = setTimeout(() => { if (Z.s <= 1.05) unzoom(); }, 330);
+        return;
+      }
       const act = t.closest("[data-act]")?.dataset.act;
       if (act === "close") { close(); return; }
       if (act === "contents") { r.classList.contains("contents-on") ? r.classList.remove("contents-on") : showContents(); return; }
@@ -9914,7 +10180,8 @@ const PAPER = (() => {
       if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); go(cur + 1); }
       else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(cur - 1); }
       else if (e.key === "Escape") {
-        if (r.classList.contains("zoom-on") || r.classList.contains("contents-on")) r.classList.remove("zoom-on", "contents-on");
+        if (r.classList.contains("zoom-on")) unzoom();
+        else if (r.classList.contains("contents-on")) r.classList.remove("contents-on");
         else close();
       }
     });
