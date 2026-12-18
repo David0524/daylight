@@ -99,7 +99,7 @@ retry and an archived-copy link, instead of half a minute of failed fetches.
 
 ### Walled papers show only what can be read
 
-WSJ, Barron's, the FT and The Economist (`readableOnly` in `sources.json`) refuse
+WSJ, Barron's, MarketWatch, the FT and The Economist (`readableOnly` in `sources.json`) refuse
 every route from a runner. A story of theirs is shown only when a licensed copy
 of it was read; the rest leave the feed, and the partners' own lists fill the
 gap: the WSJ tab adds every WSJ story Mint and Kanebridge run (Mint's sealed),

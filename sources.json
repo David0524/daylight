@@ -296,7 +296,7 @@
       "readableFirst": true
     }
   },
-  "readableOnly": ["wsj.com", "barrons.com", "ft.com", "economist.com"],
+  "readableOnly": ["wsj.com", "barrons.com", "marketwatch.com", "ft.com", "economist.com"],
   "categoryOrder": [
     "World",
     "AI",
