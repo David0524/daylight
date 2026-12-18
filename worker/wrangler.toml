@@ -5,9 +5,9 @@ compatibility_date = "2024-11-01"
 # Secrets are NOT set here — they would end up in git. Set them with:
 #   wrangler secret put JINA_API_KEY
 [vars]
-# Comma-separated list of origins allowed to call this worker.
-# Leave empty to allow any origin (fine for first deploy; lock it down after).
-ALLOWED_ORIGINS = ""
+# Comma-separated list of origins whose pages may call this worker: the app's
+# site. Empty would let any site's pages use it.
+ALLOWED_ORIGINS = "https://david0524.github.io"
 
 # Starts the feed build every 30 minutes (see `scheduled` in src/index.js).
 # Inert until the GH_DISPATCH_TOKEN secret is set.
