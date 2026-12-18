@@ -850,6 +850,9 @@
     border-left: 3px solid var(--gold); padding-left: 16px;
     margin: 22px 0; font-style: italic; color: var(--sub); line-height: 1.75;
   }
+  .reader-figure { margin: 26px 0; }
+  .reader-figure img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--input-bg); }
+  .reader-figure figcaption { margin-top: 8px; font-family: var(--mono); font-size: 11px; color: var(--sub); }
   .reader-footer {
     margin-top: 36px; padding-top: 18px;
     border-top: 1px solid var(--border);
@@ -4127,12 +4130,15 @@ async function loadPrebuiltArticle(url) {
 // its paragraphs, since they were derived from what each site actually emits.
 function articleFromEntry(entry, url) {
   const junk = junkRulesFor(entry.source || url);
+  // A gallery's pictures come as { tag: "img", src, text: its credit }.
+  const isPic = (p) => p?.tag === "img" && /^https:\/\//.test(p.src || "");
   const paragraphs = (entry.paragraphs || [])
-    .filter(p => p && typeof p.text === "string" && p.text.trim())
-    .filter(p => !matchesJunk(junk, p.text, p.text))
-    .map(p => ({ tag: ["h2", "blockquote"].includes(p.tag) ? p.tag : "p", text: p.text }));
-  if (!paragraphs.some(p => p.tag === "p")) return null;
-  const wordCount = paragraphs.reduce((n, p) => n + p.text.split(/\s+/).length, 0);
+    .filter(p => p && typeof p.text === "string" && (p.text.trim() || isPic(p)))
+    .filter(p => isPic(p) || !matchesJunk(junk, p.text, p.text))
+    .map(p => isPic(p) ? { tag: "img", src: p.src, text: p.text }
+      : { tag: ["h2", "h3", "blockquote"].includes(p.tag) ? (p.tag === "h3" ? "h2" : p.tag) : "p", text: p.text });
+  if (!paragraphs.some(p => p.tag === "p" || p.tag === "img")) return null;
+  const wordCount = paragraphs.reduce((n, p) => n + (p.text ? p.text.split(/\s+/).length : 0), 0);
   return {
     headline: entry.headline || feedEntryFor(url)?.title || "",
     author: entry.author || "", date: entry.date || "", heroImage: entry.image || "",
@@ -4310,7 +4316,7 @@ function renderReader(article) {
     : article.via && article.relation === "related"
     ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">Related coverage from ${escHtml(article.via)} · ${escHtml(article.of)}'s piece isn't free</div>`
     : article.media
-    ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">${article.media === "audio" ? "🎧 A radio story — this is the text published with it" : "▶ A video story — this is the text published with it"} · <a href="${escHtml(article.url)}" target="_blank" rel="noopener">${article.media === "audio" ? "Listen" : "Watch"}</a></div>`
+    ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">${{ audio: "🎧 A radio story — this is the text published with it", gallery: "▦ A gallery — its pictures and captions", quiz: "? A puzzle — its questions and clues" }[article.media] || "▶ A video story — this is the text published with it"} · <a href="${escHtml(article.url)}" target="_blank" rel="noopener">${{ audio: "Listen", gallery: "See the photos", quiz: "Play it" }[article.media] || "Watch"}</a></div>`
     : article.via
     ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Licensed copy via ${escHtml(article.via)}</div>`
     : article.archived && !article.partial
@@ -4344,6 +4350,8 @@ function renderReader(article) {
       html += `<h2 class="reader-h2" style="font-size:${Math.round(state.fontSize*1.2)}px">${escHtml(p.text)}</h2>`;
     } else if (p.tag === "blockquote") {
       html += `<blockquote class="reader-blockquote" style="font-size:${state.fontSize}px">${escHtml(p.text)}</blockquote>`;
+    } else if (p.tag === "img") {
+      html += `<figure class="reader-figure"><img src="${escHtml(p.src)}" alt="${escHtml(p.text || "")}" loading="lazy" referrerpolicy="no-referrer">${p.text ? `<figcaption>${escHtml(p.text)}</figcaption>` : ""}</figure>`;
     } else {
       html += `<p class="reader-p" style="font-size:${state.fontSize}px">${escHtml(p.text)}</p>`;
     }

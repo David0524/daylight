@@ -261,7 +261,7 @@ const SOFT_RETRY_MS = 20 * 60 * 1000;
 // couple of hours, since Google throttles a runner that searches too often.
 const LICENSED_RETRY_MS = 0;
 const LICENSED_SEARCH_MS = 2 * 60 * 60 * 1000;
-const MISS_VERSION = 9;   // bump whenever the way articles are read changes
+const MISS_VERSION = 10;   // bump whenever the way articles are read changes
 // Likewise for text: entries read under older rules (an NYT excerpt accepted
 // as a syndicated copy, say) are read again rather than carried forward.
 const ARTICLE_VERSION = 2;
@@ -303,6 +303,9 @@ async function carryForwardArticles(liveUrls, keepTrying = new Set(), stale = {}
       // a Deep piece (as is a Deep piece not read at all), which has an
       // archived copy to be had and only a few of them ever need it.
       if (v.partial && (keepTrying.has(k) || Date.now() - (v.at || 0) > PARTIAL_RETRY_MS)) continue;
+      // A radio or video story read as the few lines beside its player is
+      // read again too: NPR posts the transcript hours later.
+      if (v.media && /audio|video/.test(v.media) && v.words < 300 && Date.now() - (v.at || 0) > PARTIAL_RETRY_MS) continue;
       out[k] = v;
     } else if (v?.miss && v.v === MISS_VERSION && !keepTrying.has(k)) {
       const licensed = !!licensedRule(`https://${k}`);

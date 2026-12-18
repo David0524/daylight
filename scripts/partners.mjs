@@ -29,6 +29,7 @@
  */
 import { extractFromHtml, fetchHtml, hostOf, headlineOverlap } from "./extract.mjs";
 import { credits, publisherFor, subscriberOnly } from "./syndicated.mjs";
+import { msnListing, msnOriginal, msnCopy, searchMsn } from "./msn.mjs";
 
 export const LISTINGS = [
   // Mint's section pages link its own stories as well; reading each new
@@ -49,6 +50,10 @@ export const LISTINGS = [
   { list: "kanebridge-wsj", page: "https://kanebridgenews.com/", original: /(^|\.)wsj\.com$/, via: "Kanebridge News (WSJ)",
     link: /https:\/\/kanebridgenews\.com\/([a-z0-9]+(?:-[a-z0-9]+){3,})\/?(?=["'<\s])/g,
     url: (m) => `https://kanebridgenews.com/${m[1]}/` },
+  // MSN runs WSJ stories whole and free under licence; each names its WSJ
+  // original, so it is matched exactly (msn.mjs).
+  { list: "msn-wsj", original: /(^|\.)wsj\.com$/, via: "MSN (WSJ)", read: msnListing,
+    originalOf: (url) => msnOriginal(url, originalKey), originalId: true },
   { list: "ars-ft", page: "https://arstechnica.com/author/financialtimes/feed/", original: /(^|\.)ft\.com$/,
     via: "Ars Technica (FT)",
     link: /<link>(https:\/\/arstechnica\.com\/[a-z-]+\/\d{4}\/\d{2}\/([a-z0-9-]+)\/)<\/link>/g,
@@ -107,7 +112,7 @@ export async function refreshListings(prev = [], log = () => {}) {
   const byUrl = new Map((Array.isArray(prev) ? prev : []).map(e => [e.url, e]));
   for (const spec of LISTINGS) {
     try {
-      const got = await listing(spec);
+      const got = spec.read ? await spec.read() : await listing(spec);
       // An entry keeps the time it was first seen, which is about when the
       // partner published it.
       got.forEach(e => { if (!byUrl.has(e.url)) byUrl.set(e.url, e); });
@@ -121,7 +126,7 @@ export async function refreshListings(prev = [], log = () => {}) {
           .sort((a, b) => onPage.has(b.url) - onPage.has(a.url) || (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0))
           .slice(0, ORIGINALS_PER_BUILD);
         for (const e of todo) {
-          const id = await originalOf(e.url, spec);
+          const id = spec.originalOf ? await spec.originalOf(e.url) : await originalOf(e.url, spec);
           if (id !== null) { e.orig = id; if (id) named++; }
         }
       }
@@ -166,8 +171,22 @@ export async function listedCopy(item, { index = [], sealing = false, log = () =
   const pub = publisherFor(item.link);
   if (!pub) return null;
   const title = String(item.title || "").replace(/^opinion\s*\|\s*/i, "");
-  for (const e of findListed(item, index)) {
+  let found = findListed(item, index);
+  // MSN's copy is free and whole: looked for by headline when the index
+  // missed it, and tried first.
+  if (/(^|\.)wsj\.com$/.test(hostOf(item.link)) && !found.some(e => e.list === "msn-wsj")) {
+    const hit = await searchMsn(item, originalKey).catch(() => null);
+    if (hit) { index.push(hit); found = [hit, ...found]; }
+  }
+  found.sort((a, b) => (b.list === "msn-wsj") - (a.list === "msn-wsj"));
+  for (const e of found) {
     const spec = LISTINGS.find(s => s.list === e.list);
+    if (e.list === "msn-wsj") {
+      const got = await msnCopy(e, item, originalKey).catch(err => ({ why: err.message }));
+      if (!got.art) { log(`listed:${e.list}:${got.why}`); continue; }
+      log(`listed:${e.list}:${got.art.words}w`);
+      return { type: "article", ...got.art, source: got.url, via: spec.via };
+    }
     let got = await fetchHtml(e.url, "browser", 20000).catch(() => ({}));
     if (!got.html) { log(`listed:${e.list}:http${got.status || "-"}`); continue; }
     const locked = subscriberOnly(got.html);

@@ -64,6 +64,8 @@ export const SITES = {
     // which once did the same and now mostly return the preview.
     jinaUrls: (u) => [u, `${u}${u.includes("?") ? "&" : "?"}unlocked_article_code=1&smid=nytcore-ios-share`],
     body: 'section[name="articleBody"]',
+    // Live pages have no such section: Jina is asked for the whole page.
+    jinaBody: (u) => /nytimes\.com\/(live|athletic\/live-blogs)\//.test(u) ? undefined : 'section[name="articleBody"]',
     // Every NYT page is flagged paid in its JSON-LD, so that flag says nothing;
     // the truncated version is the one carrying the truncator.
     cut: /data-testid="optimistic-truncator/,
@@ -80,6 +82,12 @@ export const SITES = {
     // Its pages come slowly to a crawler; a fifth of reads timed out at 20s.
     timeout: 45000,
     body: '[data-qa="article-body"], .article-body',
+    // Every Post page is flagged paid in its JSON-LD, and its wall is drawn in
+    // the reader's browser: a crawler is sent the whole text. So the flag says
+    // nothing; a page that is cut shows the wall's own words, caught as walled.
+    cut: /(?!)/,
+    // An audio player's labels, read as lines of text.
+    skip: [/^(Play now|NaN min|\d+ min|Follow on|Listen \d+ min)$/],
     drop: ['[data-qa="subscribe-promo"]', '[data-qa="article-body-ad"]', '[data-qa="interstitial-link"]', "figure", "aside"],
   },
   "theguardian.com": {
@@ -144,6 +152,8 @@ export const SITES = {
     routes: ["direct", "translate"],
     ua: ["facebook", "browser"],
     drop: [".hardwall", "figure", "aside", ".article__related"],
+    // "The 120" is its video section.
+    videoPath: /thehill\.com\/the-120\//,
   },
   // Bloomberg and the FT refuse every route; their stories are read from
   // partners that carry them under licence -- for the FT, Ars Technica's
@@ -200,6 +210,12 @@ export const SITES = {
   "sports.yahoo.com": { ua: ["googlebot", "browser"] },
   "finance.yahoo.com": { ua: ["googlebot", "browser"] },
   "longreads.com": { ua: ["browser", "discord"] },
+  // Quizzes are Riddle embeds, which the site's own proxy serves as text.
+  "historyextra.com": {
+    ua: ["browser", "googlebot", "facebook"], embeds: true,
+    skip: [/^want to see this content\?$/i, /^this page contains .{0,40}content provided by\b/i,
+           /^did you know we have other regular quizzes\b/i],
+  },
   "motorsport.com": { ua: ["browser", "discord"] },
 };
 const DEFAULT_SITE = { routes: ["direct", "jina"], ua: ["browser", "googlebot", "facebook"] };
@@ -484,10 +500,43 @@ export function extractFromHtml(html, url, { minWords = 120 } = {}) {
 
   const words = count(paragraphs);
   const substantive = paragraphs.filter(p => p.tag === "p" && p.text.length > 80).length;
+  // A photo gallery: the captions are its text. Each caption once, without
+  // its photo credit.
+  if (words < minWords) {
+    const { document: doc } = parseHTML(html);
+    // A gallery of pictures that are the story themselves -- cartoons, say --
+    // each with the line that credits it.
+    const seenSrc = new Set();
+    const frames = [...doc.querySelectorAll("figure")].map(f => {
+      const img = f.querySelector("img");
+      const raw = img?.getAttribute("src") || img?.getAttribute("data-src") || "";
+      let src = "";
+      try { src = raw && !raw.startsWith("data:") ? new URL(raw, url).href : ""; } catch {}
+      return { src, text: clean(f.querySelector("figcaption")?.textContent || "") };
+    }).filter(f => /^https:/.test(f.src) && !seenSrc.has(f.src) && seenSrc.add(f.src));
+    if (frames.length >= 4 && frames.filter(f => f.text).length >= frames.length / 2 &&
+        frames.filter(f => f.text.length >= 40).length < 3) {
+      return { headline, author, date, image, words: words + wordsIn(frames.map(f => f.text).join(" ")), partial: false,
+               media: "gallery", paragraphs: [...paragraphs, ...frames.map(f => ({ tag: "img", src: f.src, text: f.text }))] };
+    }
+    const seenCap = new Set();
+    const caps = [...doc.querySelectorAll("figcaption, [class*='caption' i]:not(figure *)")]
+      .map(el => clean(el.textContent).replace(/\s*(Photograph|Photo|Image|Illustration|Credit)s?\s*:\s*[^.]{1,80}\.?$/i, "").trim())
+      .filter(t => t.length >= 40 && !seenCap.has(t) && seenCap.add(t));
+    const capWords = wordsIn(caps.join(" "));
+    if (caps.length >= 3 && capWords >= Math.min(minWords, 80) && capWords > words) {
+      return { headline, author, date, image, words: capWords + words, partial: false, media: "gallery",
+               paragraphs: [...paragraphs, ...caps.map(text => ({ tag: "p", text }))] };
+    }
+  }
   // A broadcast's page: a line or two beside the audio player, which is all
   // the text there is until its transcript is posted. Kept, and labelled.
   if (words < minWords && words >= 15 && site.audio?.test(html)) {
     return { headline, author, date, image, paragraphs, words, partial: false, media: "audio" };
+  }
+  // A site's video section: the few lines beside the player are the text.
+  if (words < minWords && words >= 15 && site.videoPath?.test(url)) {
+    return { headline, author, date, image, paragraphs, words, partial: false, media: "video" };
   }
   if (words < minWords || substantive < Math.min(2, paragraphs.length)) return null;
   const low = paragraphs.slice(-3).map(p => p.text).join(" ").toLowerCase();
@@ -524,12 +573,12 @@ function gate(host, gap = 400) {
   return prev.then(() => () => setTimeout(release, gap));
 }
 
-export async function fetchHtml(url, ua, timeout = 20000) {
+export async function fetchHtml(url, ua, timeout = 20000, extra = {}) {
   const done = await gate(hostOf(url));
   try {
     const r = await fetch(url, {
       headers: { "User-Agent": UA[ua] || ua, Accept: "text/html,application/xhtml+xml,*/*;q=0.8",
-                 "Accept-Language": "en-US,en;q=0.9" },
+                 "Accept-Language": "en-US,en;q=0.9", ...extra },
       redirect: "follow", signal: AbortSignal.timeout(timeout),
     });
     // 202 is how AWS's bot control answers with a challenge instead of a page.
@@ -579,7 +628,10 @@ export async function readPage(url, { via = "direct", log } = {}) {
       const target = via === "translate" ? translateUrl(url) : url;
       const got = await fetchHtml(target, ua, via === "translate" ? 30000 : siteFor(url).timeout || 20000);
       if (!got.html) { tried.push(`${ua}:${got.status}`); record(k, false); continue; }
-      const art = extractFromHtml(got.html, url);
+      let art = extractFromHtml(got.html, url);
+      // Parts of the story the page loads from elsewhere (HistoryExtra's
+      // quizzes), fetched from the publisher and added to its text.
+      if (siteFor(url).embeds) art = await withEmbeds(art, got.html, url).catch(() => art);
       record(k, !!art);
       tried.push(`${ua}:${art ? art.words + "w" + (art.partial ? "(partial)" : "") : "none"}`);
       if (art && better(art, best)) best = art;
@@ -604,6 +656,111 @@ export async function readPage(url, { via = "direct", log } = {}) {
   log?.(`${via} ${tried.join(" ")}`);
   return best;
 }
+/**
+ * A page's text with the puzzles it embeds. HistoryExtra's pages name each
+ * Riddle embed by id. Riddle's own embed page, asked for with the article as
+ * the referring page (as a reader's browser does), carries the whole puzzle as
+ * JSON: quiz questions and their choices, crossword clues, "who am I" hints.
+ * Older quizzes come instead through the site's proxy as HTML.
+ */
+async function withEmbeds(art, html, url) {
+  const ids = [...new Set([...html.matchAll(/"type":"riddle","data":\{"id":"([^"]+)"/g)].map(m => m[1]))];
+  if (!ids.length) return art;
+  const blocks = [];
+  for (const id of ids) {
+    let got = await riddlePuzzle(id, url);
+    if (!got.length) got = await riddleProxied(html, id, url);
+    blocks.push(...got);
+  }
+  if (!blocks.length) return art;
+  let base = art || extractFromHtml(html, url, { minWords: 1 });
+  if (!base) {
+    const { document } = parseHTML(html);
+    const intro = clean(jsonLd(document)?.description || meta(document, "og:description") || "");
+    base = { ...pageMeta(html), paragraphs: intro ? [{ tag: "p", text: intro }] : [] };
+  }
+  const paragraphs = [...(base.paragraphs || []), ...blocks];
+  return { ...base, paragraphs, words: wordsIn(paragraphs.map(p => p.text).join(" ")), partial: false, media: "quiz" };
+}
+
+const plain = h => clean(parseHTML(`<!doctype html><html><body><div>${h || ""}</div></body></html>`).document.querySelector("div").textContent);
+
+export function riddleBlocks(data) {
+  const out = [], answers = [];
+  let n = 0;
+  for (const b of data?.blocks || []) {
+    const c = b.content || {};
+    if (c.crosswords) {
+      const hints = c.crosswords.hints || [], words = c.crosswords.words || [];
+      out.push({ tag: "h2", text: plain(c.title) && !/^crossword$/i.test(plain(c.title)) ? plain(c.title) : "Crossword" });
+      for (const dir of ["across", "down"]) {
+        const list = hints.map((h, i) => ({ ...h, i })).filter(h => h.direction === dir);
+        if (!list.length) continue;
+        out.push({ tag: "h3", text: dir[0].toUpperCase() + dir.slice(1) });
+        list.forEach((h, k) => {
+          out.push({ tag: "p", text: `${k + 1}. ${clean(h.clue)}` });
+          if (words[h.i]?.text) answers.push(`${dir === "across" ? "Across" : "Down"} ${k + 1}: ${words[h.i].text}`);
+        });
+      }
+    } else if (c.guessIt) {
+      const g = c.guessIt;
+      out.push({ tag: "h2", text: clean(g.title || plain(c.title) || "Guess it") });
+      for (const [k, h] of (g.hints || []).entries()) out.push({ tag: "p", text: `Clue ${k + 1}: ${clean(h.text)}` });
+      if (g.acceptableAnswers?.[0]?.answer) answers.push(clean(g.acceptableAnswers[0].answer));
+    } else if (c.quizItems || c.items) {
+      const q = plain(c.title);
+      if (!q) continue;
+      out.push({ tag: "h2", text: `${++n}. ${q}` });
+      for (const o of c.quizItems || c.items) if (clean(o.title || "")) out.push({ tag: "p", text: "• " + plain(o.title) });
+    } else if (plain(c.title)) {
+      out.push({ tag: "h2", text: plain(c.title) });
+      if (plain(c.description)) out.push({ tag: "p", text: plain(c.description) });
+    }
+  }
+  if (answers.length) {
+    out.push({ tag: "h3", text: "Answers" });
+    out.push({ tag: "p", text: answers.join(" · ") });
+  }
+  return out;
+}
+
+async function riddlePuzzle(id, url) {
+  const got = await fetchHtml(`https://www.riddle.com/embed/a/${encodeURIComponent(id)}`, "browser", 20000,
+    { Referer: new URL(url).origin + "/" }).catch(() => ({}));
+  const m = (got.html || "").match(/id="variable-data">([\s\S]*?)<\/script>/);
+  try { return m ? riddleBlocks(JSON.parse(m[1])) : []; } catch { return []; }
+}
+
+async function riddleProxied(html, id, url) {
+  const m = html.match(new RegExp(`"type":"riddle","data":\\{"id":"${id}","apiUrl":"([^"]+)"`));
+  if (!m) return [];
+  const got = await fetchHtml(new URL(m[1].replace(/\\u002F/g, "/").replace(/\\u0026/g, "&"), url).href, "browser", 20000).catch(() => ({}));
+  let body = "";
+  try { body = JSON.parse(got.html || "{}").response || ""; } catch {}
+  const { document } = parseHTML(`<!doctype html><html><body>${body}</body></html>`);
+  const blocks = [];
+  let n = 0;
+  for (const sec of document.querySelectorAll("section")) {
+    const q = clean(sec.querySelector("h1, h2, h3, h4")?.textContent || "");
+    const options = [...sec.querySelectorAll("li")].map(li => clean(li.textContent)).filter(Boolean);
+    if (!q) continue;
+    blocks.push({ tag: "h2", text: `${++n}. ${q}` });
+    for (const o of options) blocks.push({ tag: "p", text: "• " + o });
+  }
+  return blocks;
+}
+
+// A page's headline, date and picture, for text assembled from elsewhere.
+function pageMeta(html) {
+  const { document } = parseHTML(html);
+  const ld = jsonLd(document);
+  return {
+    headline: tidyHeadline(ld?.headline || meta(document, "og:title") || document.title || ""),
+    author: "", date: clean(ld?.datePublished || meta(document, "article:published_time") || ""),
+    image: imageUrl(ld?.image) || meta(document, "og:image"), paragraphs: [],
+  };
+}
+
 export const readDirect = (url, opts) => readPage(url, { ...opts, via: "direct" });
 
 /**

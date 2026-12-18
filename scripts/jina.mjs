@@ -108,9 +108,26 @@ export function markdownToHtml(md) {
   const title = (md.match(/^Title:\s*(.+)$/m) || [])[1] || "";
   const body = md.split(/^Markdown Content:\s*$/m).pop();
   const out = [];
+  // A picture on its own line, and the line or heading under it that names
+  // it: a gallery's frames and their credits.
+  let fig = -1;
   for (const block of body.split(/\n\s*\n/)) {
     const lines = block.split("\n").map(l => l.trim()).filter(Boolean);
     if (!lines.length) continue;
+    const pic = lines.length === 1 && lines[0].match(/^!\[[^\]]*\]\((https:[^)\s]+)\)$/);
+    if (pic) {
+      if (!/\.(jpe?g|png|webp|gif)(?=$|[?&#%])/i.test(decodeURIComponent(pic[1]))) continue;
+      out.push(`<figure><img src="${esc(pic[1]).replace(/"/g, "&quot;")}"></figure>`); fig = out.length - 1; continue;
+    }
+    if (lines.every(l => /^[\dT:+\- ]{10,}$/.test(l))) continue;          // a frame's timestamps
+    if (fig >= 0) {
+      const cap = lines.join(" ").replace(/^#+\s*/, "");
+      fig = -1;
+      if (cap.length < 300 && !/\]\(/.test(cap)) {
+        out[out.length - 1] = out[out.length - 1].replace("</figure>", `<figcaption>${inline(cap)}</figcaption></figure>`);
+        continue;
+      }
+    }
     if (/^(#{1,6})\s/.test(lines[0]) && lines.length === 1) { out.push(`<h2>${inline(lines[0].replace(/^#+\s*/, ""))}</h2>`); continue; }
     if (lines.every(l => /^([*+-]|\d+\.)\s/.test(l))) {
       out.push(`<ul>${lines.map(l => `<li>${inline(l.replace(/^([*+-]|\d+\.)\s+/, ""))}</li>`).join("")}</ul>`); continue;
@@ -133,6 +150,13 @@ export function markdownToHtml(md) {
     if (w) { if (start < 0) start = i; words += w; gap = 0; if (words > best[2]) best = [start, i, words]; }
     else if (start >= 0 && ++gap > 5) { start = -1; words = 0; gap = 0; }
   });
-  const kept = best[1] >= 0 ? out.slice(best[0], best[1] + 1) : out;
+  let kept = best[1] >= 0 ? out.slice(best[0], best[1] + 1) : out;
+  // A gallery: its pictures are the story, with whatever text comes before.
+  const figs = out.filter(h => h.startsWith("<figure>"));
+  if (figs.length >= 4 && best[2] < 150) {
+    const first = out.findIndex(h => h.startsWith("<figure>"));
+    const lead = out.slice(0, first).filter(h => /^<p>/.test(h) && h.replace(/<[^>]+>/g, "").split(/\s+/).length >= 20);
+    kept = [...lead.slice(-2), ...figs];
+  }
   return `<!doctype html><html><head><title>${esc(title)}</title></head><body><article>${kept.join("\n")}</article></body></html>`;
 }

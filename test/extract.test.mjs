@@ -2,7 +2,7 @@
 // pages built to the same structure as the real ones (no publisher text is
 // committed). Run: node test/extract.test.mjs
 import { readFileSync } from "node:fs";
-import { extractFromHtml, extractFromFragment, translateUrl, siteFor } from "../scripts/extract.mjs";
+import { extractFromHtml, extractFromFragment, translateUrl, siteFor, riddleBlocks } from "../scripts/extract.mjs";
 import { findInIndex } from "../scripts/licensed.mjs";
 import { credits, publisherFor, storyKeys, sameStory } from "../scripts/syndicated.mjs";
 import { articleId, canonicalUrl, parseFeed } from "../scripts/build-feed.mjs";
@@ -205,12 +205,50 @@ check("the page and the build agree on article ids", page_.articleId(key) === ar
   check("Markdown: menus are left out", !/Home|Subscribe|Related one/.test(text));
 }
 
+// A photo gallery reads as its captions.
+{
+  const cap = (n) => `<figure><img src="p${n}.jpg"><figcaption>Object ${n} of the time capsule, a hand-written letter from a schoolchild describing life in the city. Photograph: Jane Doe/Museum</figcaption></figure>`;
+  const html = `<!doctype html><html><head><title>Gallery</title></head><body><main>${Array.from({ length: 8 }, (_, i) => cap(i + 1)).join("")}</main><!-- ${"pad ".repeat(150)} --></body></html>`;
+  const g = extractFromHtml(html, "https://www.theguardian.com/culture/gallery/2026/dec/19/x");
+  check("a gallery reads as its captions", g?.media === "gallery" && g.paragraphs.length === 8 && !g.partial);
+  check("...without the photo credits", g && !g.paragraphs.some(p => /Photograph:/.test(p.text)));
+}
+
 // A radio piece's page, a line or two beside the player, is no story yet.
 {
   const html = `<!doctype html><html><head><title>Remembering</title></head><body><div class="audio-module"></div><div id="storytext">
     <p>The artist, writer and filmmaker died this month at the age of 69, leaving behind decades of influential work across comics and film.</p>
     </div><!-- ${"pad ".repeat(150)} --></body></html>`;
   check("an NPR page with only the audio is kept and labelled audio", extractFromHtml(html, "https://www.npr.org/2026/12/18/nx-s1-1/remembering")?.media === "audio");
+}
+
+// A cartoon gallery in Jina's Markdown: the pictures, each with its credit.
+{
+  const pic = (n) => `![Image ${n}: political cartoon](https://www.example.com/dims/?url=https%3A%2F%2Fstatic.example.com%2Fc${n}.jpg)`;
+  const md = ["Title: The week in cartoons", "", "Markdown Content:", "# The week in cartoons", "",
+    "Every week political cartoonists throughout the country and across the political spectrum apply their ink-stained skills to capture the foibles of politics.", "",
+    "2026-12-17T08:37-0500 2026-12-17T08:39-0500", "", pic(1), "",
+    ...[2, 3, 4, 5].flatMap(n => ["2026-12-17T08:37-0500 2026-12-17T08:40-0500", "", pic(n), "", `## Cartoonist ${n} - Daily Paper`, ""]),
+    "![Image 9](https://sync.tracker.example/profiles?at=20)", ""].join("\n");
+  const g = extractFromHtml(markdownToHtml(md) + `<!-- ${"pad ".repeat(150)} -->`, "https://www.politico.com/gallery/2026/12/18/x");
+  const pics = g?.paragraphs.filter(p => p.tag === "img") || [];
+  check("a cartoon gallery keeps its pictures", g?.media === "gallery" && pics.length === 5);
+  check("...each with its own credit", pics[1]?.text === "Cartoonist 2 - Daily Paper" && pics[0]?.text === "" && /c2\.jpg$/.test(decodeURIComponent(pics[1].src)));
+  check("...and the lead text before them", g?.paragraphs[0]?.tag === "p");
+}
+
+// A Riddle crossword reads as its clues, with the answers kept to the end.
+{
+  const data = { blocks: [{ type: "Crosswords", content: { crosswords: {
+    hints: [{ clue: "Colour of the original candy canes (5)", direction: "down" }, { clue: "Made on Christmas Eve (6)", direction: "across" }],
+    words: [{ text: "WHITE", direction: "down" }, { text: "TOFFEE", direction: "across" }] } } },
+    { type: "GuessIt", content: { guessIt: { title: "WHO AM I?", hints: [{ text: "I was born on Nevis" }], acceptableAnswers: [{ answer: "Alexander Hamilton" }] } } },
+    { type: "SingleChoice", content: { title: "<h1>When was the <em>crack</em> added?</h1>", quizItems: [{ title: "1820" }, { title: "1860" }] } }] };
+  const b = riddleBlocks(data), t = b.map(x => x.text);
+  check("a crossword gives its clues across then down", t.indexOf("1. Made on Christmas Eve (6)") < t.indexOf("1. Colour of the original candy canes (5)"));
+  check("...and its answers only at the end", t.at(-1) === "Across 1: TOFFEE · Down 1: WHITE · Alexander Hamilton" && b.at(-2).text === "Answers");
+  check("a who-am-I gives its clues", t.includes("WHO AM I?") && t.includes("Clue 1: I was born on Nevis"));
+  check("a quiz question loses its markup", t.includes("1. When was the crack added?") && t.includes("• 1860"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

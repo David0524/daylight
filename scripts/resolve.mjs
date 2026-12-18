@@ -68,7 +68,8 @@ export async function resolveArticle(item, { jina, index = [], listings = [], sk
         const site = siteFor(item.link);
         const ua = site.ua.find(u => u !== "browser");
         for (const target of site.jinaUrls ? site.jinaUrls(item.link) : [item.link]) {
-          const html = await jina.html(target, { ua: ua ? UA[ua] : undefined, selector: site.body });
+          const html = await jina.html(target, { ua: ua ? UA[ua] : undefined,
+                                                  selector: site.jinaBody ? site.jinaBody(item.link) : site.body });
           const got = html ? extractFromHtml(html, item.link) : null;
           if (better(got, art)) art = got;
           if (whole(art)) break;

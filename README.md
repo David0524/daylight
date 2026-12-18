@@ -52,7 +52,8 @@ way that actually works from a GitHub runner, measured with
 | The publisher's own page, parsed with Readability | most sites; WaPo answers Bing's crawler, The Hill Facebook's |
 | The publisher's feed (`content:encoded`) | Politico, The Atlantic, Fortune, Tech Review, Substack-style newsletters |
 | Licensed copies (Morningstar, Kanebridge, Livemint), free ones only | WSJ, MarketWatch, Barron's |
-| Partners' own lists of what they republish (Yahoo Finance, Mint, Ars Technica) | Bloomberg, WSJ, FT, The Economist |
+| Partners' own lists of what they republish (Yahoo Finance, Mint, Ars Technica, MSN) | Bloomberg, WSJ, FT, The Economist |
+| MSN's licensed WSJ copies, by its WSJ page or a Bing News headline search (`scripts/msn.mjs`) | WSJ |
 | Mint's subscriber-only copies, published sealed (needs `SEAL_KEY`) | WSJ, The Economist |
 | Jina Reader, as Discord's link crawler | NYT (see Known gaps) |
 | A partner's syndicated copy, found through Google News and credit-checked | Bloomberg, FT |
@@ -221,15 +222,16 @@ npm run e2e              # drive it in Chromium and report what rendered
   and must carry most of them as well as Bloomberg's credit. Newsletters,
   opinion and most exclusives are never republished: on a measured day, 1 or 2
   of 13 Bloomberg stories had a copy anywhere, and the rest show their summary.
-- **WSJ** is readable only where Dow Jones licenses a copy (Morningstar,
-  Kanebridge, Livemint): its markets and business news sometimes, its features
-  occasionally. Mint marks most of its WSJ copies for subscribers but puts the
-  whole story in the page; with `SEAL_KEY` set those are read and published
-  sealed (see Sealed text). Mint runs only a couple of dozen WSJ stories a day,
-  mostly world and business, so most WSJ stories still have no copy: 1 of 32
-  on a measured day. Each Mint copy's canonical link is the WSJ URL, so it is
-  matched exactly. The WSJ tab adds the free copies Mint and Kanebridge publish
-  and lists readable stories first.
+- **WSJ** is readable where Dow Jones licenses a copy. MSN runs most WSJ news
+  stories whole and free ("The Wall Street Journal on MSN"); its pages come
+  from a public JSON service (`assets.msn.com`), and each names its WSJ
+  original, so it is matched exactly. Every build reads the WSJ provider's
+  newest stories on MSN into the partner index, and a story that came and went
+  between builds is found by its headline through Bing News: 23 of 29
+  otherwise-unread WSJ stories on a measured day. Opinion pieces and some
+  stories reach MSN late or not at all. Mint (sealed, see Sealed text),
+  Morningstar and Kanebridge cover some of the rest. The WSJ tab adds the free
+  copies Mint and Kanebridge publish and lists readable stories first.
 - **The Economist** refuses every runner request (Cloudflare, every user agent
   and Google's translation proxy alike). Mint runs its stories under licence
   (`livemint.com/economist`) about a week after The Economist publishes them,
