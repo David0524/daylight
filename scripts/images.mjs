@@ -95,7 +95,10 @@ function inJunkBox(el, stop) {
       const href = n.getAttribute("href") || "";
       if (href && !/\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(href) && !/^#/.test(href)) return true;
     }
-    const cls = `${n.getAttribute?.("class") || ""} ${n.getAttribute?.("id") || ""} ${n.getAttribute?.("data-component") || ""}`;
+    // Utility classes that carry values ("[--col-top-sidebar-xl:...]",
+    // "lg:grid-cols-[1fr_300px]") describe layout, not what a box holds.
+    const cls = `${n.getAttribute?.("class") || ""} ${n.getAttribute?.("id") || ""} ${n.getAttribute?.("data-component") || ""}`
+      .split(/\s+/).filter(t => !/[\[\]:]/.test(t)).join(" ");
     if (cls.trim() && IMG_BOX_RE.test(cls)) return true;
   }
   return false;
@@ -105,6 +108,15 @@ const tooSmall = (img) => ["width", "height"].some(a => {
   const v = parseInt(img.getAttribute(a) || "", 10);
   return v > 0 && v < 200;
 });
+
+/** Whether a block sits in a caption or credit box (by real class names). */
+function inCaptionBox(el) {
+  for (let n = el, i = 0; n && i < 6; n = n.parentElement, i++) {
+    const cls = (n.getAttribute?.("class") || "").split(/\s+/).filter(t => !/[\[\]:]/.test(t)).join(" ");
+    if (/caption|credit/i.test(cls)) return true;
+  }
+  return false;
+}
 
 /**
  * Every picture in the page, in order, each with the text of the block before
@@ -143,7 +155,7 @@ function pageFigures(root, base) {
     if (t.length < 20) continue;
     // A caption set apart from its picture (NPR's) captions it; it is not
     // the text that follows.
-    if (el.closest("[class*='caption' i], [class*='credit' i]")) {
+    if (inCaptionBox(el)) {
       const f = pending[pending.length - 1];
       if (f && !f.text) f.text = t.slice(0, 500);
       continue;
@@ -196,10 +208,15 @@ function withFigures(paragraphs, figures, hero) {
   }
   if (!placed) return paragraphs;
   const out = paragraphs.flatMap((p, i) => [p, ...(after.get(i) || [])]);
-  // A caption the text route kept as a line of its own, beside its picture.
+  // A caption the text route kept as a line of its own: beside its picture,
+  // or anywhere at all when it repeats a caption word for word (the caption
+  // may add a credit: "Teyana Taylor attends... (Cindy Ord, Getty Images)").
   const cap = (q) => q?.tag === "img" && q.text ? imgNorm(q.text) : null;
+  const caps = out.map(cap).filter(Boolean);
+  const bare = out.filter(q => q.tag === "img" && q.text).map(q => imgNorm(q.text.replace(/\s*\([^()]*\)\s*$/, "")));
+  const repeats = (t) => bare.includes(t) || caps.some(c => c === t || t.length >= 30 && c.startsWith(t));
   return out.filter((p, i) => p.tag === "img" || !p.text ||
-    ![out[i - 1], out[i + 1]].some(q => cap(q) && cap(q) === imgNorm(p.text)));
+    !([out[i - 1], out[i + 1]].some(q => cap(q) && cap(q) === imgNorm(p.text)) || repeats(imgNorm(p.text))));
 }
 
 /**

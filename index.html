@@ -1855,6 +1855,17 @@
           </div>
           <div class="group" id="historyList"><div class="panel-empty">No history yet</div></div>
         </div>
+        <div class="panel-section" id="waitingSection" hidden>
+          <div class="panel-heading">
+            <span>Waiting for the full story</span>
+            <button class="panel-clear" onclick="clearWaiting()">Clear</button>
+          </div>
+          <div class="worker-help" style="padding:0 4px 8px">
+            Links that only gave a summary. Licensed copies often appear hours or
+            days later; Daylight checks again while it's open, for a week.
+          </div>
+          <div class="group" id="waitingList"></div>
+        </div>
         <details class="panel-section settings" id="sendSection">
           <summary class="panel-heading"><span>Send to Daylight</span><span class="settings-hint">From your browser</span></summary>
           <div class="group group-pad">
@@ -5509,7 +5520,7 @@ function rememberSentPage(article) {
 function sentPageFor(url) {
   const key = u => { try { const x = new URL(u); return x.hostname.replace(/^www\./, "") + x.pathname.replace(/\/$/, ""); } catch { return u; } };
   const hit = DB.get(SENT_KEY, []).find(a => key(a.url) === key(url));
-  return hit ? { ...hit, fromBrowser: true } : null;
+  return hit ? { ...hit } : null;
 }
 
 async function decodeSentPage(code) {
@@ -5544,6 +5555,74 @@ async function copySendBookmarklet() {
   catch { window.prompt("Copy:", text); }
 }
 { const a = document.getElementById("sendBookmarklet"); if (a) a.href = sendBookmarkletHref(); }
+
+// ── Waiting for the full story ───────────────────────────────────────────────
+// A pasted link that gave only a summary or a preview is kept, and looked up
+// again while Daylight is open: MSN, Yahoo and the publisher's full-text
+// feeds often carry the story hours or days after it appears. A copy found is
+// kept on the device (with the sent pages), so opening the link shows it.
+const WAIT_KEY = "waitingLinks";
+const WAIT_DAYS = 7, WAIT_EVERY_MS = 30 * 60 * 1000;
+
+function waitingLinks() { return DB.get(WAIT_KEY, []); }
+function addWaiting(url, title) {
+  const list = waitingLinks().filter(w => w.url !== url);
+  list.unshift({ url, title: title || "", since: Date.now(), lastTry: Date.now(), ready: false });
+  DB.set(WAIT_KEY, list.slice(0, 30));
+  renderWaiting();
+}
+function removeWaiting(url) {
+  const list = waitingLinks();
+  const keep = list.filter(w => w.url !== url || w.ready);
+  if (keep.length !== list.length) { DB.set(WAIT_KEY, keep); renderWaiting(); }
+}
+function clearWaiting() { DB.set(WAIT_KEY, []); renderWaiting(); }
+
+function renderWaiting() {
+  const sec = document.getElementById("waitingSection"), el = document.getElementById("waitingList");
+  if (!sec || !el) return;
+  const list = waitingLinks();
+  sec.hidden = !list.length;
+  el.innerHTML = list.map(w => {
+    let host = ""; try { host = new URL(w.url).hostname.replace(/^www\./, ""); } catch {}
+    return `<div class="panel-item" onclick="startRead('${escHtml(w.url)}', true)">
+      <div class="panel-item-body">
+        <div class="panel-item-title">${escHtml(w.title || w.url)}</div>
+        <div class="panel-item-meta">${w.ready ? `<span style="color:var(--green)">✓ Ready</span> · ${escHtml(w.via || "")}` : `${escHtml(host)} · checking`}</div>
+      </div></div>`;
+  }).join("");
+}
+
+async function findLaterCopy(url) {
+  const msn = await msnCopyLive(url, { any: true }).catch(() => null);
+  const fromMsn = msn && articleFromEntry(msn, url);
+  if (fromMsn && !fromMsn.partial && articleWords(fromMsn) >= 150) { fromMsn.via = msn.via; return fromMsn; }
+  return await yahooCopyLive(url, { any: true }).catch(() => null)
+      || await feedCopyLive(url).catch(() => null);
+}
+
+async function checkWaiting() {
+  if (!HAS_WORKER || checkWaiting.busy) return;
+  checkWaiting.busy = true;
+  try {
+    const now = Date.now();
+    let list = waitingLinks().filter(w => w.ready || now - w.since < WAIT_DAYS * 864e5);
+    for (const w of list.filter(w => !w.ready && now - w.lastTry >= WAIT_EVERY_MS).slice(0, 5)) {
+      w.lastTry = Date.now();
+      const article = await findLaterCopy(w.url).catch(() => null);
+      if (!article) continue;
+      article.url = w.url;
+      rememberSentPage(article);
+      w.ready = true; w.via = article.via || "the publisher's feed";
+      if (article.headline) w.title = article.headline;
+    }
+    DB.set(WAIT_KEY, list);
+    renderWaiting();
+  } finally { checkWaiting.busy = false; }
+}
+renderWaiting();
+setTimeout(checkWaiting, 8000);
+setInterval(checkWaiting, 5 * 60 * 1000);
 
 (async function openSentPage() {
   const m = location.hash.match(/^#page=([gp][A-Za-z0-9_-]+)$/);
@@ -7376,7 +7455,10 @@ function inJunkBox(el, stop) {
       const href = n.getAttribute("href") || "";
       if (href && !/\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(href) && !/^#/.test(href)) return true;
     }
-    const cls = `${n.getAttribute?.("class") || ""} ${n.getAttribute?.("id") || ""} ${n.getAttribute?.("data-component") || ""}`;
+    // Utility classes that carry values ("[--col-top-sidebar-xl:...]",
+    // "lg:grid-cols-[1fr_300px]") describe layout, not what a box holds.
+    const cls = `${n.getAttribute?.("class") || ""} ${n.getAttribute?.("id") || ""} ${n.getAttribute?.("data-component") || ""}`
+      .split(/\s+/).filter(t => !/[\[\]:]/.test(t)).join(" ");
     if (cls.trim() && IMG_BOX_RE.test(cls)) return true;
   }
   return false;
@@ -7386,6 +7468,15 @@ const tooSmall = (img) => ["width", "height"].some(a => {
   const v = parseInt(img.getAttribute(a) || "", 10);
   return v > 0 && v < 200;
 });
+
+/** Whether a block sits in a caption or credit box (by real class names). */
+function inCaptionBox(el) {
+  for (let n = el, i = 0; n && i < 6; n = n.parentElement, i++) {
+    const cls = (n.getAttribute?.("class") || "").split(/\s+/).filter(t => !/[\[\]:]/.test(t)).join(" ");
+    if (/caption|credit/i.test(cls)) return true;
+  }
+  return false;
+}
 
 /**
  * Every picture in the page, in order, each with the text of the block before
@@ -7424,7 +7515,7 @@ function pageFigures(root, base) {
     if (t.length < 20) continue;
     // A caption set apart from its picture (NPR's) captions it; it is not
     // the text that follows.
-    if (el.closest("[class*='caption' i], [class*='credit' i]")) {
+    if (inCaptionBox(el)) {
       const f = pending[pending.length - 1];
       if (f && !f.text) f.text = t.slice(0, 500);
       continue;
@@ -7477,10 +7568,15 @@ function withFigures(paragraphs, figures, hero) {
   }
   if (!placed) return paragraphs;
   const out = paragraphs.flatMap((p, i) => [p, ...(after.get(i) || [])]);
-  // A caption the text route kept as a line of its own, beside its picture.
+  // A caption the text route kept as a line of its own: beside its picture,
+  // or anywhere at all when it repeats a caption word for word (the caption
+  // may add a credit: "Teyana Taylor attends... (Cindy Ord, Getty Images)").
   const cap = (q) => q?.tag === "img" && q.text ? imgNorm(q.text) : null;
+  const caps = out.map(cap).filter(Boolean);
+  const bare = out.filter(q => q.tag === "img" && q.text).map(q => imgNorm(q.text.replace(/\s*\([^()]*\)\s*$/, "")));
+  const repeats = (t) => bare.includes(t) || caps.some(c => c === t || t.length >= 30 && c.startsWith(t));
   return out.filter((p, i) => p.tag === "img" || !p.text ||
-    ![out[i - 1], out[i + 1]].some(q => cap(q) && cap(q) === imgNorm(p.text)));
+    !([out[i - 1], out[i + 1]].some(q => cap(q) && cap(q) === imgNorm(p.text)) || repeats(imgNorm(p.text))));
 }
 
 /**
@@ -7827,6 +7923,81 @@ async function feedCopyLive(url) {
   return null;
 }
 
+// Yahoo carries Forbes, Bloomberg and Reuters stories in full under license,
+// often with a reworded headline. Its news search names each result's
+// publisher, and the story page says whose it is in its structured data
+// (provider.name), which is checked before the copy is used.
+const YAHOO_PROVIDERS = [
+  { host: /(^|\.)forbes\.com$/, name: "Forbes" },
+  { host: /(^|\.)bloomberg\.com$/, name: "Bloomberg" },
+  { host: /(^|\.)reuters\.com$/, name: "Reuters" },
+  { host: /(^|\.)businessinsider\.com$/, name: "Business Insider" },
+  { host: /(^|\.)fortune\.com$/, name: "Fortune" },
+];
+
+// Every provider.name in a page's JSON-LD, lowercased.
+function yahooProviders(page) {
+  const names = [];
+  const walk = v => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== "object") return;
+    if (v.provider?.name) names.push(String(v.provider.name).toLowerCase());
+    Object.values(v).forEach(walk);
+  };
+  const doc = new DOMParser().parseFromString(page, "text/html");
+  for (const sc of doc.querySelectorAll('script[type="application/ld+json"]')) {
+    try { walk(JSON.parse(sc.textContent)); } catch {}
+  }
+  return names;
+}
+
+// Whether a publisher's name ("USA TODAY", "The Motley Fool") is the site's
+// (usatoday.com, fool.com): one squeezed name contains the other.
+function outletMatchesHost(name, hostname) {
+  const n = String(name || "").toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]/g, "");
+  const h = hostname.replace(/^www\./, "").split(".").slice(-2)[0] || "";
+  return n.length >= 3 && h.length >= 3 && (h.includes(n) || n.includes(h));
+}
+
+async function yahooCopyLive(url, { any = false } = {}) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  const p = YAHOO_PROVIDERS.find(x => x.host.test(u.hostname)) || (any ? { name: "" } : null);
+  if (!p || !HAS_WORKER) return null;
+  const known = feedEntryFor(url);
+  // The address's last wordy part ("/story/.../katie-holmes-.../93299384007/").
+  const slug = ([...u.pathname.split("/").filter(s => /[a-z]{2,}-[a-z]{2,}/i.test(s))].pop() || "").replace(/\.html?$/i, "")
+    .replace(/-id[A-Z0-9]{6,}$/i, "").replace(/-\d{4}-\d{2}-\d{2}$/, "").replace(/-/g, " ");
+  const title = String(known?.title || slug).trim();
+  if (title.split(" ").length < 3) return null;
+  const html = await serviceText(`https://news.search.yahoo.com/search?p=${encodeURIComponent(title)}`, "json", 12000).catch(() => "");
+  const doc = new DOMParser().parseFromString(html || "", "text/html");
+  const hits = [];
+  for (const li of doc.querySelectorAll("li.ov-a, li[class*='ov-a']")) {
+    const a = li.querySelector("a[title]");
+    // "Forbes · via Yahoo Finance": the publisher is the label's own text.
+    const source = (li.querySelector("[class*='s-source']")?.firstChild?.textContent || "").trim();
+    const m = (a?.getAttribute("href") || "").match(/\/RU=([^/]+)\//);
+    let link = "";
+    try { link = m ? decodeURIComponent(m[1]) : a?.getAttribute("href") || ""; } catch {}
+    if (!/^https:\/\/([a-z]+\.)?yahoo\.com\//.test(link)) continue;
+    if (p.name ? source.toLowerCase() !== p.name.toLowerCase() : !outletMatchesHost(source, u.hostname)) continue;
+    if (licOverlap(title, a.getAttribute("title")) < 0.5) continue;
+    hits.push({ link: link.replace(/[;?].*$/, ""), source });
+  }
+  for (const { link, source } of hits.slice(0, 2)) {
+    const page = await serviceText(link, "json", 15000).catch(() => "");
+    if (!page || !yahooProviders(page).includes((p.name || source).toLowerCase())) continue;
+    const article = parseResult({ type: "html", text: page }, link);
+    if (!article || articleWords(article) < 150) continue;
+    article.url = url;
+    article.via = `${p.name || source} on Yahoo`;
+    article.copyTried = true;
+    return article;
+  }
+  return null;
+}
+
 async function wordpressCopyLive(url) {
   let u;
   try { u = new URL(url); } catch { return null; }
@@ -8121,6 +8292,15 @@ async function fetchArticleOnce(url, _isRetry = false) {
     logMethod("MSN", "fail", "No copy on MSN");
   }
 
+  // ── Licensed copy on Yahoo (Forbes, Bloomberg, Reuters) ──────────────────
+  if (HAS_WORKER && YAHOO_PROVIDERS.some(x => x.host.test(host) || x.host.test("www." + host))) {
+    loadingSub.textContent = "Looking for a licensed copy…";
+    logMethod("Yahoo", "pending", "Searching for the publisher's copy…");
+    const article = await yahooCopyLive(url).catch(() => null);
+    if (article) { logMethod("Yahoo", "ok", `${article.paragraphs.length} paragraphs`); return article; }
+    logMethod("Yahoo", "fail", "No copy on Yahoo");
+  }
+
   // ── Tier 3c: NYT ─────────────────────────────────────────────────────────
   if (inSet(NYT_DOMAINS)) {
     // Try direct fetch first — uses user's own residential IP and cookies
@@ -8301,6 +8481,17 @@ async function fetchArticleOnce(url, _isRetry = false) {
     if (held) return held;
   }
 
+  // ── Licensed copy on Yahoo, for any other publisher ─────────────────────
+  // Yahoo carries hundreds of outlets in full (USA Today, Time, The
+  // Independent, Investopedia, Fox Business...). Last before giving up: the
+  // copy is checked to be credited to the same outlet as the link.
+  if (HAS_WORKER && !_isRetry && !YAHOO_PROVIDERS.some(x => x.host.test(host) || x.host.test("www." + host))) {
+    logMethod("Yahoo", "pending", "Searching for the publisher's copy…");
+    const article = await yahooCopyLive(url, { any: true }).catch(() => null);
+    if (article) { logMethod("Yahoo", "ok", `${article.paragraphs.length} paragraphs`); return article; }
+    logMethod("Yahoo", "fail", "No copy on Yahoo");
+  }
+
   // ── Open version search (NYT/WSJ/hard-blocked sites) ─────────────────────
   // Don't recurse more than once
   if (!_isRetry) {
@@ -8447,6 +8638,8 @@ async function startRead(rawUrl, addToHistory = true, opts = {}) {
     // last-resort preview can return a headline derived from the URL slug and
     // nothing else, which reads worse than the summary the feed already holds.
     const useless = article && article.metaOnly && !(article.paragraphs || []).length;
+    if (!article || article.metaOnly || article.partial) addWaiting(url, article?.headline || feedEntryFor(url)?.title || "");
+    else removeWaiting(url);
 
     if (!article || useless) {
       // Before showing an error, fall back to what the feed already knows:

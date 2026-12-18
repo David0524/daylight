@@ -70,6 +70,16 @@ console.log("Text from another route:");
     i === 1 && /controls the ball/.test(art.paragraphs[1].text) && art.paragraphs[2].text === para(2));
 }
 
+{
+  // Yahoo's pages: layout classes such as "[&_figcaption]:mt-3" or
+  // "[--col-sidebar-xl:300px]" on the story's wrapper say nothing about it.
+  const { document } = parseHTML(page(`<div class="row-article-body [&_figcaption]:mt-3 [--col-top-sidebar-xl:300px]">
+    ${P(1)}<figure><img src="https://cdn.example.com/g/coffee.jpg" width="1200" height="800"><figcaption>Ripe coffee cherries, just harvested</figcaption></figure>${P(2)}</div>`));
+  const figs = pageFigures(document, "https://news.example.com/s");
+  check("layout classes don't make the story a caption or a sidebar",
+    figs.length === 1 && figs[0].before === para(1) && figs[0].after === para(2), JSON.stringify(figs));
+}
+
 console.log("Markdown:");
 {
   const md = [para(1), "", "![Crowds gathered outside the courthouse on Tuesday](https://cdn.example.com/m/crowd.jpg)", "", para(2),
@@ -82,6 +92,18 @@ console.log("Markdown:");
   check("and placed between them", out[1].tag === "img" && out[2].text === para(2));
   const dup = withFigures([{ tag: "p", text: para(1) }, { tag: "p", text: "_Crowds gathered outside the courthouse on Tuesday_" }, { tag: "p", text: para(2) }], figs, "");
   check("a caption also kept as a line of text appears once", dup.length === 3 && dup[1].tag === "img");
+}
+{
+  // Yahoo's copies: a gallery's captions also kept as text, far from their
+  // pictures, with the photo credit only on the caption.
+  const figs = [
+    { src: "https://cdn.example.com/g/a.jpg", text: "Ben Affleck and Matt Damon (Cindy Ord, Getty Images)", before: para(1), after: para(2) },
+    { src: "https://cdn.example.com/g/b.jpg", text: "Teyana Taylor attends the premiere in New York on Tuesday night (Cindy Ord, Getty Images)", before: para(1), after: para(2) },
+  ];
+  const ps = [para(1), para(2), para(3), "Ben Affleck and Matt Damon", "Teyana Taylor attends the premiere in New York on Tuesday night", para(4)].map(t => ({ tag: "p", text: t }));
+  const out = withFigures(ps, figs, "");
+  check("a gallery's captions kept as text elsewhere are dropped",
+    out.filter(p => p.tag !== "img").map(p => p.text).join("|") === [para(1), para(2), para(3), para(4)].join("|"), JSON.stringify(out.map(p => p.text?.slice(0, 20))));
 }
 
 console.log("Helpers:");
