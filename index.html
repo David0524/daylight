@@ -228,15 +228,19 @@
   }
 
   /* ── Matte ──────────────────────────────────────────────────────────────
-     A Kindle or matte glass, as near as a glossy OLED screen can come. It
-     is the finish of the Day paper (the second choice of the theme button)
-     and of no other:
-       · lower contrast: the page never pure white or black, the ink never
-         full black or white (about 12:1 rather than 18:1);
-       · muted colour: links, markets and photos desaturated, as if printed;
-       · an etched surface: a fine still grain over the whole screen, text
-         and pictures included, that the page scrolls beneath rather than
-         with, with a faint veil of room light that lifts the blacks;
+     A Kindle's matte page, and a printed one, as near as a glossy OLED
+     screen can come. It is the finish of the Day paper (the second choice
+     of the theme button) and of no other. Measured against photographs of
+     Paperwhites, and made in the ways print and e-paper are made:
+       · the contrast of e-paper and print, not of a screen: a page that is
+         never white, an ink that is never black, about 20:1 as measured
+         off a Paperwhite (a lit screen gives 18:1 only at full black);
+       · muted colour: links, markets and photos held back, as if printed;
+       · an etched sheet over the whole screen, still while the page
+         scrolls beneath it, with the texture where e-paper has it, in the
+         ink (see .matte-surface);
+       · photographs printed: a fine 45-degree screen of dots with the
+         page showing between them, as in a paper or a book;
        · ink that sits in the page: a hair of spread on the edges of type;
        · no gloss: the glass bars become flat, opaque cards. */
   body.matte {
@@ -322,6 +326,18 @@
   /* Pictures printed on this paper, as on a Kindle Colorsoft: colour held
      back, blacks no blacker than the ink, whites no whiter than the page. */
   body.matte img { filter: saturate(0.58) contrast(0.86) brightness(0.98) sepia(0.08); }
+  /* Printed, not lit: a photograph in a paper or a book is a screen of ink
+     dots, the black screen turned to 45 degrees, at 85 to 150 lines to the
+     inch, with the paper showing between them. Here the picture is masked
+     by such a screen, drawn at the device's own pixels (see "print
+     screen" in the script), about 110 lines to the inch: the page shows
+     faintly between the dots, as the sheet does between ink. A fine,
+     still texture in the mid-tones and shadows, none in the highlights,
+     where picture and page are already alike. */
+  body.matte img:not(.panel-item-favicon) {
+    -webkit-mask-image: var(--print-screen); mask-image: var(--print-screen);
+    -webkit-mask-size: var(--print-size); mask-size: var(--print-size);
+  }
   body.matte .glass {
     background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none;
     box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--text) 22%, transparent), 0 1px 3px oklch(0% 0 0 / 0.08);
@@ -1924,6 +1940,53 @@ const eink = (() => {
   }
   let glintsDrawn = false;
 
+  // The print screen: a 45-degree lattice of dots, one every two CSS
+  // pixels across and down, a dot at each corner and one in the middle,
+  // so their pitch is 1.4 CSS pixels: on a 460 ppi iPhone, 110 lines to
+  // the inch. The mask is whole over the dots and thins in the small gaps
+  // between them, letting the page show. Eight cells square, each dot a
+  // little larger or smaller than the next, as ink spreads unevenly into
+  // paper.
+  function printScreen() {
+    // A screen of dots 1.4 CSS pixels apart needs at least two device
+    // pixels to the CSS pixel to be dots at all; coarser, it is left off.
+    if ((window.devicePixelRatio || 1) < 1.75) return;
+    const d = Math.round(window.devicePixelRatio);
+    const a = 2 * d, cells = 8, N = a * cells;
+    let s = 0x68e31da4;
+    const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
+    // Each lattice point's own spread, corners shared across the tile's
+    // edges so it repeats without a seam.
+    const corner = Array.from({ length: cells * cells }, () => 0.9 + rnd() * 0.25);
+    const centre = Array.from({ length: cells * cells }, () => 0.9 + rnd() * 0.25);
+    const at = (arr, i, j) => arr[((j + cells) % cells) * cells + ((i + cells) % cells)];
+    const gap = 0.86;  // how much of the picture stays where the page shows most
+    const c = document.createElement("canvas"); c.width = c.height = N;
+    const g = c.getContext("2d"), img = g.createImageData(N, N), px = img.data;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = (x + 0.5) / a, fy = (y + 0.5) / a, i = Math.floor(fx), j = Math.floor(fy);
+      const u = fx - i, v = fy - j;
+      // Where the page shows: not along the lanes between dots, which read
+      // as a mesh, but in the small separate specks a shadow keeps where
+      // four dots have all but met, midway along each cell's sides. Each
+      // speck takes its size from the dots around it.
+      let best = Infinity, spread = 1;
+      for (const [cx, cy, k] of [[0.5, 0, at(corner, i, j) + at(corner, i + 1, j)], [0, 0.5, at(corner, i, j) + at(corner, i, j + 1)],
+                                 [0.5, 1, at(corner, i, j + 1) + at(corner, i + 1, j + 1)], [1, 0.5, at(corner, i + 1, j) + at(corner, i + 1, j + 1)]]) {
+        const r = Math.hypot(u - cx, v - cy) / (k / 2);
+        if (r < best) { best = r; spread = k; }
+      }
+      // 1 at a speck's heart, 0 by a third of a cell from it.
+      const e = Math.max(0, 1 - best / 0.34);
+      const alpha = 1 - (1 - gap) * e * e * (3 - 2 * e);
+      const o = (y * N + x) * 4;
+      px[o] = px[o + 1] = px[o + 2] = 0; px[o + 3] = Math.round(alpha * 255);
+    }
+    g.putImageData(img, 0, 0);
+    document.body.style.setProperty("--print-screen", `url(${c.toDataURL("image/png")})`);
+    document.body.style.setProperty("--print-size", `${N / d}px ${N / d}px`);
+  }
+
   let resizeTimer = 0;
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(etch, 350); });
 
@@ -2005,7 +2068,7 @@ const eink = (() => {
     wake(fromTap) {
       warmth();
       if (!document.body.classList.contains("matte")) return;
-      if (!glintsDrawn) { glintsDrawn = true; setTimeout(glints, 30); }
+      if (!glintsDrawn) { glintsDrawn = true; setTimeout(() => { glints(); printScreen(); }, 30); }
       requestAnimationFrame(() => setTimeout(etch, 60));
       if (fromTap) askTilt();
     },
