@@ -266,7 +266,7 @@ const SOFT_RETRY_MS = 20 * 60 * 1000;
 // couple of hours, since Google throttles a runner that searches too often.
 const LICENSED_RETRY_MS = 0;
 const LICENSED_SEARCH_MS = 2 * 60 * 60 * 1000;
-const MISS_VERSION = 8;   // bump whenever the way articles are read changes
+const MISS_VERSION = 9;   // bump whenever the way articles are read changes
 // Likewise for text: entries read under older rules (an NYT excerpt accepted
 // as a syndicated copy, say) are read again rather than carried forward.
 const ARTICLE_VERSION = 2;
