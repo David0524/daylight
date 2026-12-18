@@ -28,6 +28,7 @@ import { createJina } from "./jina.mjs";
 import { sealKey, seal, unseal } from "./seal.mjs";
 import { refreshIndex, licensedRule, headlineOverlap, slugify } from "./licensed.mjs";
 import { refreshListings, partnerFeed } from "./partners.mjs";
+import { buildPaper } from "./paper.mjs";
 import { isJunk, TOPICS, onTopic, eventGroups, pickDiverse, editorialScore, halfLifeHours } from "./editorial.mjs";
 
 const OUT_DIR = process.argv[2] || "dist";
@@ -781,6 +782,11 @@ async function main() {
     },
   };
   writeFileSync(join(OUT_DIR, "feed.json"), JSON.stringify(feed));
+  // The morning paper's comics and word of the day (scripts/paper.mjs). A
+  // failure here costs the paper its back pages, never the feed.
+  log("  Paper");
+  try { writeFileSync(join(OUT_DIR, "paper.json"), JSON.stringify(await buildPaper((...a) => log(...a)))); }
+  catch (e) { log(`    paper: ${e.message}`); }
   // The whole set, read back by the next build to carry text forward.
   writeFileSync(join(OUT_DIR, "articles.json"), JSON.stringify(articles));
   writeFileSync(join(OUT_DIR, "licensed-index.json"), JSON.stringify(index));

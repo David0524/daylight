@@ -195,6 +195,64 @@ A pasted link is read in this order, stopping at the first full text:
 `research/paste-survey.mjs` pastes a list of links into the real page and
 reports which read in full; the **Paste survey** workflow runs it on Actions.
 
+## The morning paper
+
+In the Day theme (the paper one) the app also prints a newspaper, *The
+Daylight*, once a day. It's set to the phone's own page, the way an e-reader
+sets a periodical: you turn pages, you don't scroll.
+
+**When.** An edition goes to press at 7:30 a.m. local time. Before then, the
+paper is still yesterday's. It's composed on the phone from the feed the first
+time it's needed after 7:30, then kept as it is (`localStorage`,
+`paperEdition`) until the next 7:30, so it doesn't move under you during the
+day. The first time the app opens in the Day theme after 7:30, it opens on the
+paper. After that, a card under the masthead on Today opens it, and Close
+leaves it for the live feed. Other themes don't show it.
+
+**What's in it.** Every edition has these pages, in this order:
+
+- **A1, the front page.** The day's lead story in full, with its photo and two
+  secondary stories, plus an index of the inside.
+- **A2, the Briefing.** The day's biggest stories, headline-only.
+- **Sections.** World, Nation, Business, Technology, Science, Sports, and Arts &
+  Ideas. Each one opens with a lead story in full, carried onto
+  "Continued on Page …" jump pages, and its other stories run headline-only on
+  "More in …" pages.
+- **D, the Almanac.** The Merriam-Webster word of the day, a writing prompt (a
+  thought experiment on Wednesdays and Sundays), the Morning Meditation (Marcus
+  Aurelius or Epictetus), On This Day (Wikipedia), and the weather, sun and
+  moon.
+- **Comics.**
+- **The back page.**
+
+Tapping a headline opens the story in the reader, and Back returns you to the
+same page. In the paper:
+
+- Taps work like a Kindle: right side forward, left side back, top for the
+  bar (Close, type size, Sections). Swipes and arrow keys work too.
+- A comic opens full screen, and a wide strip turns on its side.
+
+**How it's set.** Pages are measured, not scrolled: each one is a fixed box of
+two justified, hyphenated columns, and type is poured into it paragraph by
+paragraph. A paragraph that won't fit is split at the last word that does
+(binary search on a marker at its end), and the rest jumps to the next page.
+The front page shrinks its photo, then drops a secondary story, until the lead
+has room to open. A change of screen size or type size re-sets the edition.
+
+**Where its parts come from.**
+
+| Part | Source |
+|---|---|
+| Stories | the published feed and its article text (`a/<id>.json`) |
+| Comics, word of the day | `paper.json` on the `data` branch, written by `scripts/paper.mjs` during the feed build: xkcd (JSON API), SMBC, Cyanide & Happiness, Poorly Drawn Lines and PBF (their feeds), GoComics strips and The New Yorker's daily cartoon when they answer (they refuse some clients), and Merriam-Webster's word-of-the-day feed. Each is carried over from the last build when it fails. |
+| Meditation | `paper/stoic.json`: 415 passages from George Long's public-domain translations of the *Meditations* and the *Enchiridion* (Project Gutenberg #15877 and #10661), cut by `research/stoic-extract.mjs` |
+| Prompts | `paper/prompts.json`: 60 writing prompts and 39 thought experiments, each credited |
+| On This Day | Wikipedia's REST feed, fetched by the phone |
+| Weather | Open-Meteo, for the phone's location (the last known one if it won't say) |
+
+Anything that fails at press time is tried again in the background through the
+day, and the paper picks it up the next time it's opened.
+
 ## Working on it
 
 ```sh
@@ -299,6 +357,8 @@ endpoints answer 200 with a full payload whose newest item is from January 2025.
 | `index.html` | the entire app |
 | `sources.json` | every feed URL and the Deep reading list, shared by the builder and the page |
 | `scripts/build-feed.mjs` | the build that runs in Actions |
+| `scripts/paper.mjs` | the paper's extras for the build: comics and the word of the day (`paper.json`) |
+| `paper/` | the paper's Stoic passages and prompts, read by the page |
 | `scripts/resolve.mjs` | reads one story: feed, licensed copy, then the site's routes |
 | `scripts/extract.mjs` | per-site routes and cleanup; HTML to paragraphs |
 | `scripts/licensed.mjs`, `scripts/syndicated.mjs`, `scripts/partners.mjs` | licensed and syndicated copies, and partners' lists of them |

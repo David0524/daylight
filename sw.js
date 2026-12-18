@@ -3,8 +3,9 @@
  *
  * The page and its own files: network first, so a new deploy shows up on the
  * next open, with the cached copy when there is no connection.
- * The feed (feed.json): the same, with the query string that busts the CDN
- * cache ignored, so the last feed fetched is what an offline open shows.
+ * The feed (feed.json) and the paper's extras (paper.json): the same, with
+ * the query string that busts the CDN cache ignored, so the last copy
+ * fetched is what an offline open shows.
  * Article text (a/<id>.json): cache first; the page warms the cache with the
  * top stories after each feed load, so they open on a plane.
  * Google Fonts: cache first, refreshed in the background.
@@ -87,7 +88,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (isDataHost(url)) {
-    if (/\/feed\.json$/.test(url.pathname)) {
+    if (/\/(feed|paper)\.json$/.test(url.pathname)) {
       // One cached copy, whatever the cache-busting query.
       event.respondWith(networkFirst(req, DATA, url.origin + url.pathname));
     } else if (/\/a\/[0-9a-f]+\.json$/.test(url.pathname)) {
