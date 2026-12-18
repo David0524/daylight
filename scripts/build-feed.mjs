@@ -719,7 +719,17 @@ async function main() {
     categories[c] = categories[c].filter(i => !dropped(i));
     if (!categories[c].length) delete categories[c];
   }
+  const left = {};
+  for (const i of new Map(everything.map(i => [canonicalUrl(i.link), i])).values()) {
+    if (dropped(i)) { const h = i.origin || hostOf(i.link); left[h] = (left[h] || 0) + 1; }
+  }
   for (const p of Object.values(papers)) p.items = p.items.filter(i => !dropped(i));
+  {
+    const shown = [...new Map([...Object.values(categories).flat(), ...Object.values(papers).flatMap(p => p.items)]
+      .map(i => [canonicalUrl(i.link), i])).values()];
+    const read = shown.filter(i => { const e = articles[canonicalUrl(i.link)]; return (e?.paragraphs || e?.sealed) && !e.partial; }).length;
+    log(`    shown: ${read}/${shown.length} readable; left out as unreadable: ${JSON.stringify(left)}`);
+  }
 
   mkdirSync(join(OUT_DIR, "a"), { recursive: true });
   for (const i of everything) {
