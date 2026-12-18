@@ -59,6 +59,15 @@ way that actually works from a GitHub runner, measured with
 | A partner's syndicated copy, found through Google News and credit-checked | Bloomberg, FT |
 | Jina Reader | last resort for anything else |
 
+Pictures, charts and graphics inside a story are kept between its paragraphs
+(`scripts/images.mjs`, shared word for word with the page). Whichever route
+read the text, the pictures are found in the page separately, each with the
+paragraph it follows, and put back after that paragraph; one whose neighbours
+are not both in the story (a sidebar's, a related link's) is left out, as are
+logos, icons, author photos and tracking pixels. Datawrapper and Flourish
+charts become pictures of themselves, and MSN copies get their pictures from
+MSN's own image list.
+
 ### What makes the cut
 
 Each build gathers every candidate its feeds offer, then decides what to show

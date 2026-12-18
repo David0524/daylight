@@ -33,15 +33,17 @@ async function one(u) {
     await p.waitForFunction(() => document.querySelector(".reader-p") || /Couldn.t (extract|load)|METHOD LOG/i.test(document.body.innerText), null, { timeout: 120000 });
     await p.waitForTimeout(300);
     row.words = Number(((await p.$eval(".reader-readtime", e => e.textContent).catch(() => "")).match(/([\d,]+) words/) || [, "0"])[1].replace(/,/g, ""));
+    row.pics = await p.$$eval(".reader-figure img", els => els.length).catch(() => 0);
+    if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/${rows.length + 1}.png`, fullPage: true }).catch(() => {});
     row.log = await p.evaluate(() => (document.body.innerText.match(/METHOD LOG([\s\S]*?)(←|$)/) || [, ""])[1].replace(/\s+/g, " ").trim().slice(0, 300));
   } catch (e) { row.error = e.message.split("\n")[0].slice(0, 100); }
   row.s = Math.round((Date.now() - t0) / 1000);
   await p.close();
   rows.push(row);
-  console.log(`${row.words >= 150 ? "ok  " : "MISS"} ${String(row.s).padStart(3)}s ${String(row.words ?? "").padStart(5)}w  ${u.slice(0, 90)}  ${row.error || (row.words >= 150 ? "" : row.log)}`);
+  console.log(`${row.words >= 150 ? "ok  " : "MISS"} ${String(row.s).padStart(3)}s ${String(row.words ?? "").padStart(5)}w ${String(row.pics ?? 0).padStart(2)}pic  ${u.slice(0, 90)}  ${row.error || (row.words >= 150 ? "" : row.log)}`);
 }
 const queue = [...urls];
 await Promise.all(Array.from({ length: Number(process.env.PASTE_CONCURRENCY) || 2 }, async () => { while (queue.length) await one(queue.shift()); }));
 const ok = rows.filter(r => r.words >= 150).length;
-console.log(`\n${ok}/${rows.length} read in full`);
+console.log(`\n${ok}/${rows.length} read in full, ${rows.filter(r => r.pics).length} with pictures (${rows.reduce((n, r) => n + (r.pics || 0), 0)} in all)`);
 await browser.close();

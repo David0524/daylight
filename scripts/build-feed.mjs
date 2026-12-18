@@ -264,7 +264,8 @@ const LICENSED_SEARCH_MS = 2 * 60 * 60 * 1000;
 const MISS_VERSION = 10;   // bump whenever the way articles are read changes
 // Likewise for text: entries read under older rules (an NYT excerpt accepted
 // as a syndicated copy, say) are read again rather than carried forward.
-const ARTICLE_VERSION = 2;
+// 3: pictures and charts are kept between the paragraphs.
+const ARTICLE_VERSION = 3;
 // Copies read from a partner (licensed, syndicated or listed) are read again
 // when the rules for which copies may be used change: since version 1, never a
 // copy the partner marks for its subscribers.
@@ -286,7 +287,7 @@ async function published(name) {
  * from an older way of reading (Jina markdown, or a miss recorded before the
  * current routes existed) is dropped so the story is read again.
  */
-async function carryForwardArticles(liveUrls, keepTrying = new Set(), stale = {}, retried = {}, key = null) {
+async function carryForwardArticles(liveUrls, keepTrying = new Set(), stale = {}, retried = {}, key = null, upgrade = {}) {
   const prev = await published("articles.json");
   const out = {};
   for (let [k, v] of Object.entries(prev || {})) {
@@ -307,6 +308,10 @@ async function carryForwardArticles(liveUrls, keepTrying = new Set(), stale = {}
       // read again too: NPR posts the transcript hours later.
       if (v.media && /audio|video/.test(v.media) && v.words < 300 && Date.now() - (v.at || 0) > PARTIAL_RETRY_MS) continue;
       out[k] = v;
+    } else if (v?.type === "article" && v.paragraphs?.length && !v.partial) {
+      // Text read under older rules is read again, and held on to in case
+      // the new read fails or comes back worse.
+      upgrade[k] = v;
     } else if (v?.miss && v.v === MISS_VERSION && !keepTrying.has(k)) {
       const licensed = !!licensedRule(`https://${k}`);
       const wait = licensed ? LICENSED_RETRY_MS : v.soft ? SOFT_RETRY_MS : MISS_RETRY_MS;
@@ -608,7 +613,8 @@ async function main() {
   const liveUrls = new Set([...everything, ...deepItems].map(i => canonicalUrl(i.link)));
   const staleDeep = {};
   const retried = {};
-  const articles = await carryForwardArticles(liveUrls, new Set(deepItems.map(i => canonicalUrl(i.link))), staleDeep, retried, SEAL);
+  const upgrade = {};
+  const articles = await carryForwardArticles(liveUrls, new Set(deepItems.map(i => canonicalUrl(i.link))), staleDeep, retried, SEAL, upgrade);
   const carried = Object.keys(articles).length;
   // Copies read while checking a partner's list need not be read again.
   for (const [url, art] of partnerTexts) {
@@ -628,6 +634,8 @@ async function main() {
     .sort((a, b) => rankScore(b) - rankScore(a))]
     .filter(i => i?.link && !seen.has(canonicalUrl(i.link)) && seen.add(canonicalUrl(i.link)))
     .filter(i => !articles[canonicalUrl(i.link)])
+    // Stories with no text yet before ones read under older rules.
+    .sort((a, b) => (canonicalUrl(a.link) in upgrade) - (canonicalUrl(b.link) in upgrade))
     .slice(0, PREFETCH_LIMIT);
   // Requests to one host go one at a time, so a run of top stories from the
   // same paper would leave the other workers queued behind it. Dealing the
@@ -658,6 +666,16 @@ async function main() {
     }
   }));
   if (next < todo.length) log(`    time budget reached; ${todo.length - next} stories left for the next build`);
+  // Older text that was not read again keeps its place: until the next build
+  // if the read was not reached, for good if the new read was worse.
+  let kept = 0;
+  for (const [k, old] of Object.entries(upgrade)) {
+    const e = articles[k];
+    const words = (a) => (a?.paragraphs || []).reduce((n, p) => n + (p.text ? p.text.split(/\s+/).length : 0), 0);
+    if (!e) { articles[k] = old; kept++; }
+    else if (!e.paragraphs || (e.partial && !old.partial) || words(e) < words(old) * 0.8) { articles[k] = { ...old, av: ARTICLE_VERSION }; kept++; }
+  }
+  if (kept) log(`    ${kept} stories keep their earlier text`);
   for (const d of deepItems) {
     const k = canonicalUrl(d.link), e = articles[k], old = staleDeep[k];
     // A re-read that came back worse keeps the old text, still marked stale so

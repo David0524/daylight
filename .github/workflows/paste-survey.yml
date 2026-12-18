@@ -12,6 +12,10 @@ on:
         description: "Links to probe instead (space-separated)"
         required: false
         default: ""
+      only_key_status:
+        description: "Only check whether the key still works (yes/no)"
+        required: false
+        default: "no"
       concurrency:
         description: "Links read at once (Jina rate-limits the key)"
         required: false
@@ -29,17 +33,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # Whether the key still has balance: a small read with it, and its
+      # status and Jina's message (never the key itself).
+      - name: Key status
+        env:
+          JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
+        run: |
+          code=$(curl -s -o key.txt -w "%{http_code}" -H "Authorization: Bearer $JINA_API_KEY" -H "Accept: application/json" https://r.jina.ai/https://example.com)
+          echo "Jina key: HTTP $code $(head -c 300 key.txt | tr -d '\n' | sed -E 's/"content":"[^"]*"//')" | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f key.txt
       - name: Probe
-        if: ${{ inputs.probe != '' }}
+        if: ${{ inputs.probe != '' && inputs.only_key_status != 'yes' }}
         env:
           JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
           LINKS: ${{ inputs.probe }}
           ENGINES: browser,direct,cf-browser-rendering
         run: node research/jina-probe.mjs $LINKS
       - run: npm i --no-save playwright-core@1.63
-        if: ${{ inputs.probe == '' }}
+        if: ${{ inputs.probe == '' && inputs.only_key_status != 'yes' }}
       - name: Survey
-        if: ${{ inputs.probe == '' }}
+        if: ${{ inputs.probe == '' && inputs.only_key_status != 'yes' }}
         env:
           CHROME_PATH: /usr/bin/google-chrome
           JINA_API_KEY: ${{ secrets.JINA_API_KEY }}

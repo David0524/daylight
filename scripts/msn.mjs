@@ -14,6 +14,7 @@
  *     that page between builds, or whose paper has no page read here. Bing
  *     names the source "<paper> on MSN" and links the copy.
  */
+import { msnBodyWithPictures } from "./images.mjs";
 import { extractFromHtml, hostOf, headlineOverlap } from "./extract.mjs";
 
 // The key msn.com's own pages send with every request to this service.
@@ -109,14 +110,15 @@ export async function msnCopy(entry, item, originalKey) {
   const s = await msnStory(idOf(entry.url));
   if (!p || !sameName(s.provider?.name, p.name)) return { why: "another provider" };
   if (originalKey(s.sourceHref || "") !== originalKey(item.link)) return { why: "another story" };
-  const html = `<!doctype html><html><head><title>${String(s.title || "").replace(/</g, "&lt;")}</title></head>` +
-    `<body><article>${s.body || ""}</article><!-- ${" ".repeat(500)} --></body></html>`;
+  const hero = (s.imageResources || [])[0]?.url || "";
+  const html = `<!doctype html><html><head><title>${String(s.title || "").replace(/</g, "&lt;")}</title>` +
+    (/^https:/.test(hero) ? `<meta property="og:image" content="${hero.replace(/"/g, "&quot;")}">` : "") + `</head>` +
+    `<body><article>${msnBodyWithPictures(s)}</article><!-- ${" ".repeat(500)} --></body></html>`;
   // A video's page carries a paragraph or two beside the video: kept, as a
   // video story, when that is what the text says it is.
   let art = extractFromHtml(html, entry.url, { minWords: 100 });
   if (!art) { const v = extractFromHtml(html, entry.url, { minWords: 25 }); if (v?.media === "video") art = v; }
   if (!art) return { why: "unreadable" };
-  const hero = (s.imageResources || [])[0]?.url || "";
   return {
     art: { ...art, headline: s.title || art.headline, author: (s.authors || []).map(a => a.name).filter(Boolean).join(", "),
            date: s.publishedDateTime || "", image: art.image || hero },

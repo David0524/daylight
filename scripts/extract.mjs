@@ -15,6 +15,7 @@
  */
 import { parseHTML } from "linkedom";
 import { Readability } from "@mozilla/readability";
+import { pageFigures, withFigures } from "./images.mjs";
 
 export const UA = {
   browser:   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -217,6 +218,8 @@ export const SITES = {
            /^did you know we have other regular quizzes\b/i],
   },
   "motorsport.com": { ua: ["browser", "discord"] },
+  // Cards for other stories follow the article inside its own <article>.
+  "archaeology.org": { drop: [".more-to-discover", ".content-card"] },
 };
 const DEFAULT_SITE = { routes: ["direct", "jina"], ua: ["browser", "googlebot", "facebook"] };
 
@@ -257,6 +260,8 @@ const JUNK = [
   /^[Bb][Yy]\s*[A-Z][^.!?]{1,60}$/,                        // "ByJuna Moon": byline with the space lost
   /^(by|in|tags|topics|posted|filed under|in brief|view bio|sponsored|download the report)\s*:?$/i,
   /^skip to (main )?content$/i,
+  /posts from this (author|topic) will be added to your\b/i,          // The Verge's follow buttons
+  /^this is the title for the native ad$/i,
   /^[_\-*=~\s]{3,}$/,                                       // rules and dividers
   /^this (page|article|post|story) (may )?contains? affiliate links\b/i,
   /^(stay up[- ]to[- ]date|want the latest|to stay up[- ]to[- ]date)\b.{0,160}\b(newsletter|subscribe|sign up)\b/i,
@@ -285,6 +290,7 @@ const JUNK = [
 
 // Everything from one of these on is after the article.
 const TERMINATORS = [
+  /^(most popular|most read|more from [\w' ]{2,30}|recommended( stories)?|you might also like|read next|up next)$/i,
   /^citation: .{10,300}\bretrieved \d{1,2} [a-z]+ \d{4}/i,      // phys.org's footer
   /^this document is subject to copyright\b/i,
   /^who'?s behind this story\??$/i,
@@ -439,6 +445,11 @@ export function extractFromHtml(html, url, { minWords = 120 } = {}) {
   const free = ld?.isAccessibleForFree;
   const flaggedPaid = free === false || /^false$/i.test(String(free ?? ""));
 
+  // The story's pictures and charts, found before the furniture (and the
+  // figures with it) is dropped, and placed back into the text at the end.
+  let figures = [];
+  try { figures = pageFigures(document, url); } catch {}
+
   for (const sel of site.drop || []) {
     try { document.querySelectorAll(sel).forEach(el => el.remove()); } catch {}
   }
@@ -556,6 +567,7 @@ export function extractFromHtml(html, url, { minWords = 120 } = {}) {
   // A few lines around a video: the story is the video, and these lines are
   // all the text it has. Kept whole, and labelled, rather than as a preview.
   const video = words < 200 && /\bwatch (the|this|our) (full )?video\b|\bin (the|this) video\b/i.test(paragraphs.map(p => p.text).join(" "));
+  paragraphs = withFigures(paragraphs, figures, image);
   return { headline, author, date, image, paragraphs, words, partial: !video && (cut || (walled && words < 600)), ...(video ? { media: "video" } : {}) };
 }
 
