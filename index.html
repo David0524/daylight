@@ -2085,7 +2085,8 @@ const eink = (() => {
     const jobs = [["floc", 336, Math.min(d, 2)], ["fibres", 296, d]];
     const lay = (kind, S, blob) => {
       const url = URL.createObjectURL(blob), img = new Image();
-      img.onload = () => { sheet.style.setProperty(`--paper-${kind}`, `url(${url})`); sheet.style.setProperty(`--paper-${kind}-size`, `${S}px ${S}px`); };
+      // Set on the body, so any page of paper can wear the same grain.
+      img.onload = () => { document.body.style.setProperty(`--paper-${kind}`, `url(${url})`); document.body.style.setProperty(`--paper-${kind}-size`, `${S}px ${S}px`); };
       img.src = url;
     };
     const here = () => jobs.forEach(([kind, S, r]) =>
