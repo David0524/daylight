@@ -1358,7 +1358,7 @@
   /* Section flag: the section's name set large, a line of italic beside it. */
   .np-flag {
     display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
-    border-bottom: 1px solid var(--np-ink); padding: calc(5px * var(--s)) 0 calc(6px * var(--s)); flex: none;
+    border-bottom: 1px solid var(--np-ink); padding: calc(7px * var(--s)) 0 calc(6px * var(--s)); margin-bottom: calc(9px * var(--s)); flex: none;
   }
   .np-flag h2 {
     font-family: var(--np-head); font-style: italic; font-weight: 900; font-size: calc(35px * var(--s));
@@ -1417,6 +1417,9 @@
     filter: grayscale(1) contrast(1.14) brightness(1.03); mix-blend-mode: multiply;
   }
   .np-cap { font-family: var(--np-body); font-style: italic; font-size: calc(10.8px * var(--s)); line-height: 1.28; color: var(--np-grey); margin-top: calc(4px * var(--s)); text-align: left; text-indent: 0; }
+  .np-byrow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 10px; margin: calc(5px * var(--s)) 0 calc(7px * var(--s)); }
+  .np-byrow .np-byline { margin: 0; }
+  .np-byrow .np-credit { margin-left: auto; font-weight: 600; color: var(--np-grey); }
   .np-credit { font-style: normal; font-weight: 700; font-size: calc(8px * var(--s)); letter-spacing: 0.1em; color: var(--np-ink); }
   .np-fig { break-inside: avoid; margin: 0.3em 0 0.65em; }
   .np-fig .np-photo { margin: 0 auto; }
@@ -1428,24 +1431,19 @@
   .np-jump span { cursor: pointer; }
 
   /* ── Front page ── */
-  .np-ears { display: flex; justify-content: space-between; align-items: stretch; gap: 10px; flex: none; }
-  .np-ear {
-    font-family: var(--np-body); font-size: calc(9.2px * var(--s)); line-height: 1.25; max-width: 44%;
-    border: 1px solid var(--np-ink); padding: calc(3px * var(--s)) calc(5px * var(--s));
-  }
-  .np-ear.motto { font-style: italic; text-align: center; display: flex; align-items: center; }
-  .np-ear b { font-family: var(--np-sans); font-weight: 800; font-size: 0.86em; letter-spacing: 0.1em; text-transform: uppercase; display: block; margin-bottom: 1px; }
   .np-nameplate {
     font-family: var(--np-black); font-weight: 400; text-align: center; line-height: 1; white-space: nowrap;
-    margin: calc(4px * var(--s)) 0 calc(3px * var(--s)); flex: none; letter-spacing: 0.005em;
+    margin: calc(2px * var(--s)) 0 calc(4px * var(--s)); flex: none; letter-spacing: 0.005em;
   }
   .np-dateline {
-    display: flex; justify-content: space-between; gap: 6px; flex: none;
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; flex: none; white-space: nowrap;
     border-top: 1px solid var(--np-ink); border-bottom: 1px solid var(--np-ink);
     box-shadow: 0 2px 0 -0.5px var(--bg), 0 3px 0 -0.5px var(--np-ink);
     padding: calc(3px * var(--s)) 0; margin-bottom: calc(8px * var(--s));
     font-weight: 600; font-size: calc(8px * var(--s)); letter-spacing: 0.1em;
   }
+  .np-dateline > :nth-child(2) { text-align: center; }
+  .np-dateline > :last-child { text-align: right; }
   .np-banner { font-size: calc(27px * var(--s)); line-height: 1.04; letter-spacing: -0.02em; }
   .np-lead-deck { margin: calc(5px * var(--s)) 0 calc(7px * var(--s)); }
   .np-lead .np-photo { width: 100%; }
@@ -1506,6 +1504,8 @@
   /* ── The Almanac ── */
   .np-blocks { flex: 1 1 auto; min-height: 0; overflow: hidden; }
   .np-blk { padding: calc(8px * var(--s)) 0; border-bottom: 2px solid var(--np-ink); }
+  /* Whatever opens a page sits the flag's own distance under it. */
+  .np-list > :first-child, .np-blocks > :first-child { padding-top: 0; }
   .np-blk:last-child { border-bottom: 0; }
   .np-word { display: grid; grid-template-columns: 38% 1fr; gap: 12px; }
   .np-word h3 { font-family: var(--np-body); font-weight: 700; font-size: calc(25px * var(--s)); line-height: 1.05; margin-top: 4px; overflow-wrap: anywhere; }
@@ -8800,6 +8800,9 @@ const PAPER = (() => {
   }
   const dayNumber = (s) => Math.round(dateOf(s).getTime() / 864e5);
   const longDate = (s) => dateOf(s).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  // A paper's dateline date, months abbreviated as AP style has them.
+  const AP_MONTHS = ["Jan.", "Feb.", "March", "April", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."];
+  const apDate = (s) => { const d = dateOf(s); return `${d.toLocaleDateString("en-US", { weekday: "long" })}, ${AP_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; };
   const ROMAN = (n) => [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]
     .reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, "");
   const clockTime = (iso) => {
@@ -9254,9 +9257,30 @@ const PAPER = (() => {
         }
         // Not fewer than a line or so on either side of the break.
         if (words.length - best < 4) best = words.length - 4;
-        if (best >= 3) {
-          box.appendChild(itemNode({ ...it, text: words.slice(0, best).join(" "), split: true, end: false }, geo));
-          q[0] = { ...it, text: words.slice(best).join(" "), first: false, cont: true };
+        // The column ends as a paper's does, at its foot: the word that
+        // crosses the last line is broken at one of its hyphenation points
+        // (the soft hyphens hyphenation put in) when part of it fits.
+        let head = words.slice(0, best).join(" "), tail = words.slice(best).join(" ");
+        const next = words[best];
+        if (best >= 1 && next && next.includes("\u00AD") && words.length - best >= 4) {
+          const parts = next.split("\u00AD");
+          for (let k = parts.length - 1; k >= 1; k--) {
+            const tryHead = `${head} ${parts.slice(0, k).join("\u00AD")}-`;
+            const n = itemNode({ ...it, text: tryHead, split: true, end: false }, geo);
+            box.appendChild(n);
+            const ok = fits(box);
+            n.remove();
+            if (ok) {
+              head = tryHead;
+              tail = [parts.slice(k).join("\u00AD"), ...words.slice(best + 1)].join(" ");
+              best += 0.5;
+              break;
+            }
+          }
+        }
+        if (best >= 2) {
+          box.appendChild(itemNode({ ...it, text: head, split: true, end: false }, geo));
+          q[0] = { ...it, text: tail, first: false, cont: true };
           placed++;
         }
       }
@@ -9297,6 +9321,14 @@ const PAPER = (() => {
   const byline = (s) => `<div class="np-byline">${s.author ? `By <b>${esc(s.author.toUpperCase())}</b> | ${esc(printName(s.source).toUpperCase())}` : `From <b>${esc(printName(s.source).toUpperCase())}</b>`}</div>`;
   const photo = (img, h) => img ? `<div class="np-photo" data-zoom="${esc(img.src)}" style="height:${Math.round(h)}px"><img src="${esc(img.src)}" alt="" referrerpolicy="no-referrer" decoding="async"></div>` : "";
   const photoCredit = (s) => `<div class="np-cap"><span class="np-credit">Image: ${esc(printName(s.source))}</span></div>`;
+  // Under a lead's photo, one line: the byline at the left and the photo's
+  // credit set small at the right, as a paper sets them.
+  const byrow = (s, photoH) => {
+    const by = s.full ? byline(s) : "";
+    // The credit, unless the byline has just named the same paper.
+    const credit = photoH && !(by && s.full) ? `<span class="np-credit">Photo: ${esc(printName(s.source))}</span>` : "";
+    return by || credit ? `<div class="np-byrow">${by || "<span></span>"}${credit}</div>` : "";
+  };
 
   // The space left for the text box, once everything else on the page is
   // in place.
@@ -9308,20 +9340,24 @@ const PAPER = (() => {
   function setFront(page, st, html, opts) {
     const { want, least, maxPhoto } = opts;
     let photoH = st.img ? Math.min(maxPhoto, opts.width * st.img.h / st.img.w) : 0;
-    let extras = opts.extras || [];
+    let extras = opts.extras || [], compact = false;
     for (let attempt = 0; attempt < 16; attempt++) {
-      page.main.innerHTML = html(photoH, extras);
+      page.main.innerHTML = html(photoH, extras, compact);
       const box = page.main.querySelector(".np-flowbox");
       if (!box || (!photoH && !extras.length)) return box;
       const r = room(box);
       if (r >= want) return box;
       // The photo shrinks first, toward the text the story wants.
       if (photoH > maxPhoto * 0.5) { photoH = Math.max(maxPhoto * 0.5, photoH - 24); continue; }
+      // Then the secondary stories give up their summaries, keeping their
+      // headlines.
+      if (!compact && extras.length) { compact = true; continue; }
       if (r >= least) return box;
       // Then, below the least a lead can open with: one of the two
       // secondary stories goes, then the photo, and only then the last
       // secondary story. A front page without a second story is not one.
-      if (extras.length > 1) extras = extras.slice(0, 1);
+      if (extras.length > 2) extras = extras.slice(0, extras.length - 2);
+      else if (extras.length > 1) extras = extras.slice(0, 1);
       else if (photoH) photoH = 0;
       else extras = [];
     }
@@ -9376,30 +9412,28 @@ const PAPER = (() => {
   function setFrontPage(width) {
     const page = makePage("front", "A", { noFolio: true });
     const L = ED.lead, wx = ED.almanac.wx;
-    const ear = wx
-      ? `<div class="np-ear"><b>Weather</b>${esc(WX(wx.code)[0].replace(/^./, c => c.toUpperCase()))}, ${wx.hi}°. Tonight, ${wx.lo}°.${wx.tomorrow ? ` Tomorrow, ${esc(WX(wx.tomorrow.code)[0])}, ${wx.tomorrow.hi}°.` : ""}</div>`
-      : `<div class="np-ear"><b>Late Edition</b>Printed at ${esc(clockTime(ED.printedAt) || "7:30 a.m.")} from the morning's wires.</div>`;
+    // The weather in the dateline, where a paper prints it, short: the
+    // Almanac has the whole forecast.
+    const wxLine = wx ? `${esc(WX(wx.code)[0])}, ${wx.hi}°/${wx.lo}°` : "Morning Edition";
     const secondary = ED.sections.filter(s => s.lead).slice(0, 2).map(s => s.lead);
-    const html = (photoH, extras) => `
-      <div class="np-ears"><div class="np-ear motto">“The day's news, read in full.”</div>${ear}</div>
+    const html = (photoH, extras, compact) => `
       <h1 class="np-nameplate">The Daylight</h1>
-      <div class="np-dateline"><span>Vol. ${ROMAN(ED.vol)} · No. ${ED.no}</span><span>${esc(longDate(ED.date).toUpperCase())}</span></div>
+      <div class="np-dateline"><span>Vol. ${ROMAN(ED.vol)} · No. ${ED.no}</span><span>${esc(apDate(ED.date).toUpperCase())}</span><span>${wxLine}</span></div>
       <article class="np-lead">
         <div class="np-kicker">${kicker(L)}</div>
         <h2 class="np-hed np-banner" data-read="${esc(L.link)}">${esc(L.title)}</h2>
         ${L.desc ? `<p class="np-deck np-lead-deck">${esc(L.desc)}</p>` : ""}
-        ${photoH ? photo(L.img, photoH) + photoCredit(L) : ""}
-        ${L.full ? byline(L) : ""}
+        ${photoH ? photo(L.img, photoH) : ""}${byrow(L, photoH)}
       </article>
       ${L.full ? `<div class="np-cols np-text np-flowbox"></div>${jumpLine(null)}` : `<div class="np-flowbox" style="flex:1"></div>`}
       ${extras.length ? `<div class="np-second${extras.length === 1 ? " solo" : ""}">${extras.map(s => `<div data-goto-ref="${esc(s.id)}">
           <div class="np-kicker">${esc(sectionOf(s.id))}</div>
           <h3 class="np-hed">${esc(s.title)}</h3>
-          ${s.desc ? `<p class="np-deck">${esc(s.desc.length > 110 ? s.desc.slice(0, 110).replace(/\s+\S*$/, "") + "…" : s.desc)}</p>` : ""}
+          ${s.desc && !compact ? `<p class="np-deck">${esc(s.desc.length > 110 ? s.desc.slice(0, 110).replace(/\s+\S*$/, "") + "…" : s.desc)}</p>` : ""}
           <div class="np-meta">${ref(s.id)}</div></div>`).join("")}</div>` : ""}
       <div class="np-inside"><b>Inside</b><span class="np-inside-list">${insideList(null)}</span></div>`;
     // The nameplate is set to the full width of the page, as a paper's is.
-    const box = setFront(page, L, html, { width, maxPhoto: page.main.clientHeight * 0.25, want: page.main.clientHeight * 0.2, least: Math.max(96, page.main.clientHeight * 0.13), extras: secondary });
+    const box = setFront(page, L, html, { width, maxPhoto: page.main.clientHeight * 0.25, want: page.main.clientHeight * 0.22, least: Math.max(110, page.main.clientHeight * 0.17), extras: secondary });
     fitNameplate(page.el.querySelector(".np-nameplate"), width);
     page.main.querySelectorAll(".np-lead, .np-flowbox, .np-jump").forEach(el => { el.dataset.clip = L.link; });
     const q = L.full ? storyQueue(L) : [];
@@ -9465,13 +9499,12 @@ const PAPER = (() => {
           <div class="np-kicker">${kicker(L)}</div>
           <h3 class="np-hed" data-read="${esc(L.link)}">${esc(L.title)}</h3>
           ${L.desc ? `<p class="np-deck">${esc(L.desc)}</p>` : ""}
-          ${photoH ? photo(L.img, photoH) + photoCredit(L) : ""}
-          ${L.full ? byline(L) : ""}
+          ${photoH ? photo(L.img, photoH) : ""}${byrow(L, photoH)}
         </article>
         ${L.full ? `<div class="np-cols np-text np-flowbox"></div>${jumpLine(null)}` : `<div class="np-flowbox" style="flex:1"></div>`}
         ${extras.length ? `<div class="np-briefs"><div class="np-label">Also in ${esc(sec.name.replace(/^The /, ""))}</div>${extras.map(b => `
           <div class="np-brief" data-clip="${esc(b.link)}"><div class="np-kicker">${kicker(b)}</div><div class="np-t" data-read="${esc(b.link)}">${esc(b.title)}</div></div>`).join("")}</div>` : ""}`;
-      box = setFront(page, L, html, { width, maxPhoto: page.main.clientHeight * 0.34, want: page.main.clientHeight * 0.22, least: Math.max(96, page.main.clientHeight * 0.14), extras: briefs });
+      box = setFront(page, L, html, { width, maxPhoto: page.main.clientHeight * 0.34, want: page.main.clientHeight * 0.32, least: Math.max(130, page.main.clientHeight * 0.27), extras: briefs });
       briefsUsed = [...page.main.querySelectorAll(".np-brief .np-t")].map(el => el.dataset.read);
       page.main.querySelectorAll(".np-sec-lead, .np-flowbox, .np-jump").forEach(el => { el.dataset.clip = L.link; });
       // An even number of briefs, so the two columns end together.
@@ -9634,6 +9667,22 @@ const PAPER = (() => {
     // A strip's height as it would run in a paper on a phone's width:
     // panels about as large as a paper prints them.
     const reelH = Math.round(Math.min(230, Math.max(160, width * 0.5)));
+    const REEL_MIN = Math.round(reelH * 0.92), REEL_MAX = Math.round(reelH * 1.45);
+    // What a strip takes besides the strip: its name, its bar, its rules.
+    let rcH = 0;
+    const reelChrome = (box) => {
+      if (rcH) return rcH;
+      const probe = () => {
+        const el = document.createElement("div");
+        el.className = "np-strip reel";
+        el.innerHTML = `<header><h3>X</h3><span>Y</span></header><div class="np-reel"><div class="np-art" style="width:10px;height:0"></div></div><div class="np-reel-bar"><i></i></div>`;
+        return box.appendChild(el);
+      };
+      const a = probe(), b = probe();   // the second, as any strip after the first
+      rcH = Math.ceil(b.getBoundingClientRect().height) + 1;
+      a.remove(); b.remove();
+      return rcH;
+    };
     const blocks = ED.comics.map(c => (box, left, alone) => {
       const el = document.createElement("div");
       el.className = "np-strip";
@@ -9643,10 +9692,16 @@ const PAPER = (() => {
       const img = `<img src="${esc(c.img)}" alt="${esc(c.alt || c.title || c.name)}" referrerpolicy="no-referrer" decoding="async" loading="eager">`;
       const cap = c.title && c.title !== c.name && c.shape !== "strip" ? `<div class="np-cap">“${esc(c.title)}”</div>` : "";
       if (ratio > 1.9 && reelH * ratio > width + 8) {
-        // A daily strip: a row read by sliding it along.
-        // A little shorter, rather than a hole at the foot of the page.
-        const h = alone || left >= reelH + chrome ? reelH : Math.round(left - chrome);
-        if (h < reelH * 0.85) return null;
+        // A daily strip: a row read by sliding it along. A page of strips
+        // holds as many as fit at a readable height, and they share the
+        // page evenly, so it ends with a strip and not a hole.
+        const rc = reelChrome(box);
+        if (!box.dataset.reelH) {
+          const n = Math.max(1, Math.floor(box.clientHeight / (REEL_MIN + rc)));
+          box.dataset.reelH = Math.min(REEL_MAX, Math.floor(box.clientHeight / n) - rc);
+        }
+        const h = Number(box.dataset.reelH);
+        if (!alone && left < h + rc - 1) return null;
         const w = Math.round(h * ratio);
         el.classList.add("reel");
         el.innerHTML = `${head}<div class="np-reel"><div class="np-art" style="width:${w}px;height:${h}px">${img}</div></div>
