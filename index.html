@@ -1405,9 +1405,16 @@
   .np.hy .np-text p { -webkit-hyphens: manual; hyphens: manual; }
   .np-text p.np-first, .np-text p.np-cont, .np-text h4 + p, .np-text blockquote + p, .np-text figure + p { text-indent: 0; }
   .np-text p.np-split { text-align-last: justify; }
+  /* A true two-line drop: the capital's top on the first line's cap
+     height, its foot on the second line's baseline. Worked from the faces'
+     metrics: Source Serif 4 caps 0.67em, ascent 1.036, descent 0.335, set
+     1.37 — so the first cap top sits 0.366em down and the second baseline
+     2.406em down; Playfair's caps are 0.709em, so the letter is
+     2.04 / 0.709 = 2.88em, and at line-height 0.8 its baseline falls 0.8155
+     of itself below the float's top, leaving 0.021em of margin above. */
   .np-text p.np-first::first-letter {
-    float: left; font-family: var(--np-head); font-weight: 700; font-size: 3.28em; line-height: 0.8;
-    margin: 0.07em 0.07em -0.05em 0; padding: 0;
+    float: left; font-family: var(--np-head); font-weight: 700; font-size: 2.88em; line-height: 0.8;
+    margin: 0.021em 0.1em -0.1em -0.01em; padding: 0;
   }
   .np-dl { font-family: var(--np-sans); font-weight: 700; font-size: 0.78em; letter-spacing: 0.06em; text-transform: uppercase; }
   .np-text h4 {
