@@ -3,8 +3,15 @@ name: Paste survey
 # Pastes each link in research/paste-urls.txt into the app and reads it live,
 # with the repository's Jina key, to measure what a reader gets for an
 # arbitrary article (research/paste-survey.mjs). Run by hand from Actions.
+# With `probe` links given, it instead reports what Jina returns for them
+# (research/jina-probe.mjs).
 on:
   workflow_dispatch:
+    inputs:
+      probe:
+        description: "Links to probe instead (space-separated)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -18,8 +25,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Probe
+        if: ${{ inputs.probe != '' }}
+        env:
+          JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
+          LINKS: ${{ inputs.probe }}
+        run: node research/jina-probe.mjs $LINKS
       - run: npm i --no-save playwright-core@1.63
+        if: ${{ inputs.probe == '' }}
       - name: Survey
+        if: ${{ inputs.probe == '' }}
         env:
           CHROME_PATH: /usr/bin/google-chrome
           JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
