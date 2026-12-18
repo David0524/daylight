@@ -1847,6 +1847,17 @@
           </div>
           <div class="group" id="historyList"><div class="panel-empty">No history yet</div></div>
         </div>
+        <div class="panel-section" id="waitingSection" hidden>
+          <div class="panel-heading">
+            <span>Waiting for the full story</span>
+            <button class="panel-clear" onclick="clearWaiting()">Clear</button>
+          </div>
+          <div class="worker-help" style="padding:0 4px 8px">
+            Links that only gave a summary. Licensed copies often appear hours or
+            days later; Daylight checks again while it's open, for a week.
+          </div>
+          <div class="group" id="waitingList"></div>
+        </div>
         <details class="panel-section settings" id="sendSection">
           <summary class="panel-heading"><span>Send to Daylight</span><span class="settings-hint">From your browser</span></summary>
           <div class="group group-pad">
@@ -5443,7 +5454,7 @@ function rememberSentPage(article) {
 function sentPageFor(url) {
   const key = u => { try { const x = new URL(u); return x.hostname.replace(/^www\./, "") + x.pathname.replace(/\/$/, ""); } catch { return u; } };
   const hit = DB.get(SENT_KEY, []).find(a => key(a.url) === key(url));
-  return hit ? { ...hit, fromBrowser: true } : null;
+  return hit ? { ...hit } : null;
 }
 
 async function decodeSentPage(code) {
@@ -5478,6 +5489,74 @@ async function copySendBookmarklet() {
   catch { window.prompt("Copy:", text); }
 }
 { const a = document.getElementById("sendBookmarklet"); if (a) a.href = sendBookmarkletHref(); }
+
+// ── Waiting for the full story ───────────────────────────────────────────────
+// A pasted link that gave only a summary or a preview is kept, and looked up
+// again while Daylight is open: MSN, Yahoo and the publisher's full-text
+// feeds often carry the story hours or days after it appears. A copy found is
+// kept on the device (with the sent pages), so opening the link shows it.
+const WAIT_KEY = "waitingLinks";
+const WAIT_DAYS = 7, WAIT_EVERY_MS = 30 * 60 * 1000;
+
+function waitingLinks() { return DB.get(WAIT_KEY, []); }
+function addWaiting(url, title) {
+  const list = waitingLinks().filter(w => w.url !== url);
+  list.unshift({ url, title: title || "", since: Date.now(), lastTry: Date.now(), ready: false });
+  DB.set(WAIT_KEY, list.slice(0, 30));
+  renderWaiting();
+}
+function removeWaiting(url) {
+  const list = waitingLinks();
+  const keep = list.filter(w => w.url !== url || w.ready);
+  if (keep.length !== list.length) { DB.set(WAIT_KEY, keep); renderWaiting(); }
+}
+function clearWaiting() { DB.set(WAIT_KEY, []); renderWaiting(); }
+
+function renderWaiting() {
+  const sec = document.getElementById("waitingSection"), el = document.getElementById("waitingList");
+  if (!sec || !el) return;
+  const list = waitingLinks();
+  sec.hidden = !list.length;
+  el.innerHTML = list.map(w => {
+    let host = ""; try { host = new URL(w.url).hostname.replace(/^www\./, ""); } catch {}
+    return `<div class="panel-item" onclick="startRead('${escHtml(w.url)}', true)">
+      <div class="panel-item-body">
+        <div class="panel-item-title">${escHtml(w.title || w.url)}</div>
+        <div class="panel-item-meta">${w.ready ? `<span style="color:var(--green)">✓ Ready</span> · ${escHtml(w.via || "")}` : `${escHtml(host)} · checking`}</div>
+      </div></div>`;
+  }).join("");
+}
+
+async function findLaterCopy(url) {
+  const msn = await msnCopyLive(url, { any: true }).catch(() => null);
+  const fromMsn = msn && articleFromEntry(msn, url);
+  if (fromMsn && !fromMsn.partial && articleWords(fromMsn) >= 150) { fromMsn.via = msn.via; return fromMsn; }
+  return await yahooCopyLive(url, { any: true }).catch(() => null)
+      || await feedCopyLive(url).catch(() => null);
+}
+
+async function checkWaiting() {
+  if (!HAS_WORKER || checkWaiting.busy) return;
+  checkWaiting.busy = true;
+  try {
+    const now = Date.now();
+    let list = waitingLinks().filter(w => w.ready || now - w.since < WAIT_DAYS * 864e5);
+    for (const w of list.filter(w => !w.ready && now - w.lastTry >= WAIT_EVERY_MS).slice(0, 5)) {
+      w.lastTry = Date.now();
+      const article = await findLaterCopy(w.url).catch(() => null);
+      if (!article) continue;
+      article.url = w.url;
+      rememberSentPage(article);
+      w.ready = true; w.via = article.via || "the publisher's feed";
+      if (article.headline) w.title = article.headline;
+    }
+    DB.set(WAIT_KEY, list);
+    renderWaiting();
+  } finally { checkWaiting.busy = false; }
+}
+renderWaiting();
+setTimeout(checkWaiting, 8000);
+setInterval(checkWaiting, 5 * 60 * 1000);
 
 (async function openSentPage() {
   const m = location.hash.match(/^#page=([gp][A-Za-z0-9_-]+)$/);
@@ -8493,6 +8572,8 @@ async function startRead(rawUrl, addToHistory = true, opts = {}) {
     // last-resort preview can return a headline derived from the URL slug and
     // nothing else, which reads worse than the summary the feed already holds.
     const useless = article && article.metaOnly && !(article.paragraphs || []).length;
+    if (!article || article.metaOnly || article.partial) addWaiting(url, article?.headline || feedEntryFor(url)?.title || "");
+    else removeWaiting(url);
 
     if (!article || useless) {
       // Before showing an error, fall back to what the feed already knows:
