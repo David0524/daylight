@@ -1313,6 +1313,17 @@
     max-width: 720px; margin: 0 auto;
   }
   .np-page.on, .np-page.measuring { display: flex; }
+  /* Each page its own sheet: the Day paper's grain (the same tiles as
+     .paper-sheet), laid behind the type across the whole screen and moved
+     to a different part of the tile on every page, so turning a page
+     brings a new piece of paper rather than the same grain under new words.
+     The glass's etch stays still over it. */
+  body.matte .np-page::before {
+    content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 50vw); width: 100vw; z-index: -1; pointer-events: none;
+    background: var(--paper-fibres, none) var(--gx, 0) var(--gy, 0) / var(--paper-fibres-size, auto),
+                var(--paper-floc, none) var(--fx, 0) var(--fy, 0) / var(--paper-floc-size, auto);
+  }
+  .np-page { isolation: isolate; }
   .np-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 
   /* Shared type */
@@ -9118,6 +9129,9 @@ const PAPER = (() => {
     const label = `${letter}${n}`;
     const el = document.createElement("section");
     el.className = `np-page np-pg-${kind} measuring`;
+    // Where on the grain's tiles this sheet was cut (see .np-page::before).
+    const k = pages.length + 1;
+    el.style.cssText = `--gx:${(k * 137) % 296}px;--gy:${(k * 211) % 296}px;--fx:${(k * 89) % 336}px;--fy:${(k * 173) % 336}px`;
     el.dataset.label = label;
     const folio = chrome.noFolio ? "" : `<header class="np-folio"><span class="np-mini">The Daylight</span><span>${esc(longDate(ED.date).toUpperCase())} · <b>PAGE ${label}</b></span></header>`;
     const flag = chrome.flag ? `<div class="np-flag${chrome.small ? " small" : ""}"><h2>${esc(chrome.flag)}</h2>${chrome.tag ? `<p>${esc(chrome.tag)}</p>` : ""}</div>` : "";
