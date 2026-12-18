@@ -524,9 +524,10 @@ async function main() {
   // even where its own grouping, which sees only the published items, keeps
   // two angles on it apart -- "How every member voted" and "Trump vetoes the
   // bill" were three Top Stories on one vote.
-  const published = new Map(Object.values(categories).flat().map((i, k) => [i, k.toString(36)]));
-  for (const [i, id] of published) {
-    const ev = (i._same || []).filter(o => published.has(o)).map(o => published.get(o));
+  // (Not named `published`: that is the helper main() starts with.)
+  const shortIds = new Map(Object.values(categories).flat().map((i, k) => [i, k.toString(36)]));
+  for (const [i] of shortIds) {
+    const ev = (i._same || []).filter(o => shortIds.has(o)).map(o => shortIds.get(o));
     if (ev.length > 1) i.ev = ev;
   }
   for (const i of pool) delete i._same;   // object references: never serialised
