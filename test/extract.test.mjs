@@ -6,6 +6,7 @@ import { extractFromHtml, extractFromFragment, translateUrl, siteFor } from "../
 import { findInIndex } from "../scripts/licensed.mjs";
 import { credits, publisherFor, storyKeys, sameStory } from "../scripts/syndicated.mjs";
 import { articleId, canonicalUrl, parseFeed } from "../scripts/build-feed.mjs";
+import { markdownToHtml } from "../scripts/jina.mjs";
 
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? (pass++, console.log(`  ok   ${name}`))
@@ -197,6 +198,29 @@ check("the page and the build agree on article ids", page_.articleId(key) === ar
   check("a paid post beside free ones is a teaser", got.paid === true && got.free === false);
   check("a feed of short items flags none",
     parseFeed(`<rss><channel>${item("a", 20)}${item("b", 30)}</channel></rss>`, 10).every(i => !i._teaser));
+}
+
+// Jina's Markdown: the article is the longest run of prose, menus and a
+// newsletter box around and inside it notwithstanding.
+{
+  const md = ["Title: A story", "", "Markdown Content:", "", "*   [Home](https://x.org/)", "*   [World](https://x.org/w)", "",
+    "[Sign in](https://x.org/s) [Subscribe](https://x.org/sub)", "",
+    para(1), "", para(2), "", "### Sign up for our newsletter", "", "Every Thursday.", "", "Email Sign up", "",
+    para(3), "", ...Array.from({ length: 6 }, (_, i) => para(i + 4) + "\n"), "*   [Related one](https://x.org/r1)", "",
+    "Some footer text with no sentence end"].join("\n");
+  const art = extractFromHtml(markdownToHtml(md), "https://example.org/md");
+  const text = art?.paragraphs.map(p => p.text).join(" ") || "";
+  check("Markdown: the article opens at its first paragraph", art?.paragraphs[0]?.text === para(1));
+  check("Markdown: the newsletter box does not cut it short", text.includes(para(9)));
+  check("Markdown: menus are left out", !/Home|Subscribe|Related one/.test(text));
+}
+
+// A radio piece's page, a line or two beside the player, is no story yet.
+{
+  const html = `<!doctype html><html><head><title>Remembering</title></head><body><div class="audio-module"></div><div id="storytext">
+    <p>The artist, writer and filmmaker died this month at the age of 69, leaving behind decades of influential work across comics and film.</p>
+    </div><!-- ${"pad ".repeat(150)} --></body></html>`;
+  check("an NPR page with only the audio is marked as media", extractFromHtml(html, "https://www.npr.org/2026/12/18/nx-s1-1/remembering")?.video === true);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

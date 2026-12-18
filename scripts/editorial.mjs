@@ -34,8 +34,13 @@ export const JUNK_URL = /\/(videos?|audio|podcasts?|newsletters?|coupons|shoppin
 // Feed <category> labels that mark an item as not editorial.
 const JUNK_TAG = /^(sponsored|sponsored content|press release|partner content|paid post|advertorial|podcasts?|video|deals|shopping|commerce|coupons)$/i;
 
+// NYT's live pages are a stream of timestamped posts that no route returns
+// as a story (Jina and the crawler copies both come back empty).
+const UNREADABLE = /^https?:\/\/(www\.)?nytimes\.com\/(live|athletic\/live-blogs)\//i;
+
 export function isJunk(item) {
   if (JUNK_TITLE.test(item.title || "")) return true;
+  if (UNREADABLE.test(item.link || "")) return true;
   try { if (JUNK_URL.test(new URL(item.link).pathname + "/")) return true; } catch { return true; }
   return (item._tags || []).some(t => JUNK_TAG.test(t.trim()));
 }

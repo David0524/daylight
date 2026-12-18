@@ -73,6 +73,13 @@ export async function resolveArticle(item, { jina, index = [], listings = [], sk
           if (better(got, art)) art = got;
           if (whole(art)) break;
         }
+        // Jina's Markdown mode, where its HTML mode met a bot wall.
+        if (!whole(art) && jina.markdown) {
+          const html = await jina.markdown(item.link, { ua: ua ? UA[ua] : undefined });
+          const got = html ? extractFromHtml(html, item.link) : null;
+          notes.push(`jina-md:${got ? got.words + "w" : "-"}`);
+          if (better(got, art)) art = got;
+        }
       }
       if (take(art, route)) break;
     }

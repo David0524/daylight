@@ -59,6 +59,24 @@ export function createJina(key, log = () => {}) {
     return null;
   }
 
+  /**
+   * The page as Jina's Markdown, turned back into simple HTML for the
+   * extractor. Jina's Markdown mode gets past some bot walls its HTML mode
+   * does not (Science News' Cloudflare check). Null on failure.
+   */
+  async function markdown(url, { ua } = {}) {
+    const host = hostOf(url);
+    if (blocked.has(host) && !keyOk) return null;
+    await pace();
+    const headers = { Accept: "text/plain", "X-Return-Format": "markdown", "X-Timeout": "20" };
+    if (ua) headers["X-User-Agent"] = ua;
+    if (keyOk) headers.Authorization = `Bearer ${key}`;
+    try {
+      const r = await fetch(`https://r.jina.ai/${url}`, { headers, signal: AbortSignal.timeout(45000) });
+      return r.ok ? markdownToHtml(await r.text()) : null;
+    } catch { return null; }
+  }
+
   /** URLs from Jina's search. Needs a working key; empty without one. */
   async function search(q) {
     if (!keyOk) return [];
@@ -76,5 +94,45 @@ export function createJina(key, log = () => {}) {
   /** Whether Jina refused this host for anonymous use during this run. */
   const isBlocked = (url) => !keyOk && blocked.has(hostOf(url));
 
-  return { html, search, isBlocked, get keyOk() { return keyOk; } };
+  return { html, markdown, search, isBlocked, get keyOk() { return keyOk; } };
+}
+
+const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const inline = (t) => esc(t)
+  .replace(/!\[[^\]]*\]\([^)]*\)/g, "")                                  // images
+  .replace(/\[([^\]]*)\]\(([^)\s]*)(?:\s+"[^"]*")?\)/g, '<a href="$2">$1</a>')  // links
+  .replace(/(\*\*|__)(.+?)\1/g, "$2").replace(/(^|\W)[*_](\S.*?\S|\S)[*_](?=\W|$)/g, "$1$2");
+
+/** Jina's Markdown (its "Title:" header, then the page) as plain HTML. */
+export function markdownToHtml(md) {
+  const title = (md.match(/^Title:\s*(.+)$/m) || [])[1] || "";
+  const body = md.split(/^Markdown Content:\s*$/m).pop();
+  const out = [];
+  for (const block of body.split(/\n\s*\n/)) {
+    const lines = block.split("\n").map(l => l.trim()).filter(Boolean);
+    if (!lines.length) continue;
+    if (/^(#{1,6})\s/.test(lines[0]) && lines.length === 1) { out.push(`<h2>${inline(lines[0].replace(/^#+\s*/, ""))}</h2>`); continue; }
+    if (lines.every(l => /^([*+-]|\d+\.)\s/.test(l))) {
+      out.push(`<ul>${lines.map(l => `<li>${inline(l.replace(/^([*+-]|\d+\.)\s+/, ""))}</li>`).join("")}</ul>`); continue;
+    }
+    if (lines.every(l => /^>/.test(l))) { out.push(`<blockquote>${inline(lines.map(l => l.replace(/^>\s?/, "")).join(" "))}</blockquote>`); continue; }
+    if (/^[=-]{3,}$/.test(lines[lines.length - 1]) && lines.length === 2) { out.push(`<h2>${inline(lines[0])}</h2>`); continue; }
+    // Menus and link lists: mostly link text.
+    const text = lines.join(" ");
+    const linked = [...text.matchAll(/\[([^\]]*)\]\(/g)].reduce((n, m) => n + m[1].length, 0);
+    const plain = text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1");
+    if (linked > plain.length * 0.5) continue;
+    out.push(`<p>${inline(text)}</p>`);
+  }
+  // The article is the longest run of prose: paragraphs of sentences, with
+  // at most five other blocks (subheads, a newsletter box) between any two.
+  const prose = (h) => { const t = h.replace(/<[^>]+>/g, ""); return /^<p>/.test(h) && t.split(/\s+/).length >= 20 && /[.!?]["'”’)]?$/.test(t.trim()) ? t.split(/\s+/).length : 0; };
+  let best = [0, -1, 0], start = -1, words = 0, gap = 0;
+  out.forEach((h, i) => {
+    const w = prose(h);
+    if (w) { if (start < 0) start = i; words += w; gap = 0; if (words > best[2]) best = [start, i, words]; }
+    else if (start >= 0 && ++gap > 5) { start = -1; words = 0; gap = 0; }
+  });
+  const kept = best[1] >= 0 ? out.slice(best[0], best[1] + 1) : out;
+  return `<!doctype html><html><head><title>${esc(title)}</title></head><body><article>${kept.join("\n")}</article></body></html>`;
 }

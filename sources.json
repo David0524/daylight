@@ -173,6 +173,7 @@
       ]
     },
     "History": {
+      "exclude": ["historyextra\\.com/membership/"],
       "feeds": [
         "https://www.smithsonianmag.com/rss/history/",
         "https://daily.jstor.org/feed/",

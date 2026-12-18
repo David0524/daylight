@@ -77,6 +77,8 @@ export const SITES = {
   "washingtonpost.com": {
     routes: ["direct", "jina"],
     ua: ["bingbot", "googlebot"],
+    // Its pages come slowly to a crawler; a fifth of reads timed out at 20s.
+    timeout: 45000,
     body: '[data-qa="article-body"], .article-body',
     drop: ['[data-qa="subscribe-promo"]', '[data-qa="article-body-ad"]', '[data-qa="interstitial-link"]', "figure", "aside"],
   },
@@ -102,6 +104,7 @@ export const SITES = {
     drop: [".bucketwrap", ".enlarge_measure", ".credit-caption", "figure", "aside", ".internallink"],
     skip: [/^\W*prefer to listen to this story\b/i, /^sign up for (alerts|the|our)\b.{0,120}npr/i],
     // A radio piece's page holds a few lines; the broadcast is in its transcript.
+    audio: /class="audio-module[" ]/,
     alt: (u) => { const m = u.match(/npr\.org\/\d{4}\/\d{2}\/\d{2}\/([a-z0-9-]+)\//i); return m ? [`https://www.npr.org/transcripts/${m[1]}`] : []; },
   },
   "cbsnews.com": {
@@ -187,6 +190,13 @@ export const SITES = {
   },
   "engadget.com": { ua: ["googlebot", "browser"] },
   "sciencedaily.com": { ua: ["browser"], body: "#story_text" },
+  // Cloudflare refuses the runner; read through Jina's Markdown (jina.mjs).
+  "sciencenews.org": {
+    ua: ["browser", "googlebot", "facebook"],
+    skip: [/^thank you\. this article was made possible\b/i, /^about [A-Z][\w.'’ -]{2,40}$/i,
+           /^[A-Z][\w.'’ -]{2,40} is a (staff writer|contributor|senior writer|freelance)\b.{0,80}\bscience news\b/i,
+           /^this is a human-written story voiced by ai\b/i],
+  },
   "sports.yahoo.com": { ua: ["googlebot", "browser"] },
   "finance.yahoo.com": { ua: ["googlebot", "browser"] },
   "longreads.com": { ua: ["browser", "discord"] },
@@ -474,6 +484,11 @@ export function extractFromHtml(html, url, { minWords = 120 } = {}) {
 
   const words = count(paragraphs);
   const substantive = paragraphs.filter(p => p.tag === "p" && p.text.length > 80).length;
+  // A broadcast's page: a line or two beside the audio player. Like a video
+  // page, it has no story to read until its transcript is posted.
+  if (words < minWords && words >= 15 && site.audio?.test(html)) {
+    return { headline, author, date, image, paragraphs, words, partial: false, video: true };
+  }
   if (words < minWords || substantive < Math.min(2, paragraphs.length)) return null;
   const low = paragraphs.slice(-3).map(p => p.text).join(" ").toLowerCase();
   const walled = WALL.some(w => low.includes(w));
@@ -561,7 +576,7 @@ export async function readPage(url, { via = "direct", log } = {}) {
     if (tripped(k)) { tried.push(`${ua}:skipped`); continue; }
     try {
       const target = via === "translate" ? translateUrl(url) : url;
-      const got = await fetchHtml(target, ua, via === "translate" ? 30000 : 20000);
+      const got = await fetchHtml(target, ua, via === "translate" ? 30000 : siteFor(url).timeout || 20000);
       if (!got.html) { tried.push(`${ua}:${got.status}`); record(k, false); continue; }
       const art = extractFromHtml(got.html, url);
       record(k, !!art);
@@ -576,7 +591,11 @@ export async function readPage(url, { via = "direct", log } = {}) {
   // Where the page itself holds only an introduction, the site's other
   // address for the story (NPR's transcript) is tried too.
   for (const alt of (best && !best.partial && best.words >= 250) ? [] : siteFor(url).alt?.(url) || []) {
-    const got = await fetchHtml(via === "translate" ? translateUrl(alt) : alt, siteFor(url).ua[0], 20000).catch(() => ({}));
+    let got = {};
+    for (const ua of siteFor(url).ua) {
+      got = await fetchHtml(via === "translate" ? translateUrl(alt) : alt, ua, 20000).catch(() => ({}));
+      if (got.html) break;
+    }
     const art = got.html ? extractFromHtml(got.html, url) : null;
     tried.push(`alt:${art ? art.words + "w" : got.status || "none"}`);
     if (art && better(art, best)) best = art;
