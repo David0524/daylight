@@ -712,7 +712,9 @@ async function main() {
   // licensed copy could be read for: their slots go to the partners' copies.
   const walled = (i) => (SOURCES.readableOnly || []).some(d => { const h = i.origin || hostOf(i.link); return h === d || h.endsWith("." + d); });
   const unread = (i) => { const e = articles[canonicalUrl(i.link)]; return !(e?.paragraphs || e?.sealed) || e.partial || (e.seal && !SEAL); };
-  const dropped = (i) => articles[canonicalUrl(i.link)]?.video || (walled(i) && unread(i));
+  // A story only a preview of could be read -- an interactive, a video with
+  // a caption -- leaves too; it is retried later and returns if read whole.
+  const dropped = (i) => { const e = articles[canonicalUrl(i.link)]; return e?.video || e?.partial || (walled(i) && unread(i)); };
   for (const c of Object.keys(categories)) {
     categories[c] = categories[c].filter(i => !dropped(i));
     if (!categories[c].length) delete categories[c];

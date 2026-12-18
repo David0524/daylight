@@ -36,7 +36,9 @@ const JUNK_TAG = /^(sponsored|sponsored content|press release|partner content|pa
 
 // NYT's live pages are a stream of timestamped posts that no route returns
 // as a story (Jina and the crawler copies both come back empty).
-const UNREADABLE = /^https?:\/\/(www\.)?nytimes\.com\/(live|athletic\/live-blogs)\//i;
+// The Hill's "The 120" is its video section; its "watch live" pages hold a
+// player and nothing else.
+const UNREADABLE = /^https?:\/\/(www\.)?(nytimes\.com\/(live|athletic\/live-blogs)\/|thehill\.com\/the-120\/)|[/-]watch-live[-/]/i;
 
 export function isJunk(item) {
   if (JUNK_TITLE.test(item.title || "")) return true;
