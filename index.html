@@ -4470,8 +4470,18 @@ function extractFromJsonLd(doc, url) {
         // articleBody is usually one long block — split on blank lines first,
         // fall back to single newlines if it's not actually paragraph-broken.
         const rawParas = body.split(/\n{2,}|\r\n\r\n/).map(p => p.trim()).filter(p => p.length > 20);
-        const paragraphs = (rawParas.length >= 2 ? rawParas : body.split(/\n/).map(p => p.trim()).filter(p => p.length > 20))
-          .map(text => ({ tag: "p", text }));
+        let texts = rawParas.length >= 2 ? rawParas : body.split(/\n/).map(p => p.trim()).filter(p => p.length > 20);
+        // One unbroken block: split at sentence ends, a few sentences a
+        // paragraph. Paragraphs run together ("...in 2024.The court") get
+        // their space back first.
+        if (texts.length < 2) {
+          const sentences = body.replace(/([a-z\d][.!?]["'”’]?)(?=[A-Z“"])/g, "$1 ")
+            .split(/(?<=[a-z\d]{2}[.!?]["'”’]?)\s+(?=["“‘']?[A-Z])/);
+          texts = [];
+          for (let i = 0; i < sentences.length; i += 4) texts.push(sentences.slice(i, i + 4).join(" ").trim());
+          texts = texts.filter(t => t.length > 20);
+        }
+        const paragraphs = texts.map(text => ({ tag: "p", text }));
         if (paragraphs.length >= 2) {
           const wordCount = paragraphs.reduce((n,p) => n + p.text.split(/\s+/).length, 0);
           return { headline, author, date, heroImage, paragraphs, wordCount,
@@ -4708,8 +4718,11 @@ function extractArticle(html, url) {
   const wordCount = paragraphs.reduce((n,p) => n + p.text.split(/\s+/).length, 0);
   // If DOM-scraping found little (typical of a truncated/hidden paywalled
   // body) but JSON-LD had substantial articleBody text, prefer that instead.
-  if (paragraphs.length < 3 && genericJsonLd && genericJsonLd.paragraphs.length >= 3) {
-    return genericJsonLd;
+  // So, too, where the page shows the story's start and the JSON-LD has much
+  // more of it: a metered page cut at its wall.
+  if (genericJsonLd && genericJsonLd.paragraphs.length >= 3 &&
+      (paragraphs.length < 3 || genericJsonLd.wordCount > wordCount * 1.3)) {
+    return { ...genericJsonLd, heroImage: genericJsonLd.heroImage || heroImage, author: genericJsonLd.author || author };
   }
   return { headline, author, date, heroImage, paragraphs, wordCount, readTime: Math.max(1, Math.round(wordCount/200)), url };
 }
@@ -4909,6 +4922,15 @@ function stripGoogleCacheChrome(text) {
   return lines.slice(startIdx, endIdx).join("\n").trim();
 }
 
+// Whether Jina's answer is a refusal rather than a page. Jina states an
+// error from the site in its header; a challenge page is short. A whole
+// article that merely mentions reCAPTCHA in a newsletter box, or the word
+// "unauthorized" in its text, is not one.
+function jinaRefused(t) {
+  if (/Target URL returned error (401|403)|error 401/i.test(t.slice(0, 1500))) return true;
+  return t.length < 4000 && /\bCAPTCHA\b|\bUnauthorized\b/.test(t);
+}
+
 const FETCH_METHODS = [
   {
     // Jina Reader: real browser rendering, returns clean markdown. Best for most sites.
@@ -4919,7 +4941,7 @@ const FETCH_METHODS = [
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const t = await r.text();
-      if (t.includes("error 401") || t.includes("CAPTCHA") || t.includes("Unauthorized"))
+      if (jinaRefused(t))
         throw new Error("Jina: site requires auth");
       if (t.length < 500) throw new Error("Too short");
       return { type: "markdown", text: t };
@@ -5004,6 +5026,23 @@ const FETCH_METHODS = [
     }
   },
   {
+    // The page's own HTML through Jina, as an ordinary reader's browser would
+    // be sent it. Jina's Markdown is the rendered page, which on a metered
+    // site ends at the wall; the HTML keeps the page's JSON-LD, whose
+    // articleBody many publishers fill with the whole story.
+    name: "Jina+html",
+    fetch: async (url) => {
+      const r = await fetch(`https://r.jina.ai/${encodeURIComponent(url)}`, {
+        headers: jinaHeaders({ Accept: "text/html", "X-Return-Format": "html" }),
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const t = await r.text();
+      if (jinaRefused(t)) throw new Error("Jina: site requires auth");
+      if (t.length < 800) throw new Error("Too short");
+      return { type: "html", text: t };
+    }
+  },
+  {
     // Jina with Googlebot UA, requesting RAW HTML instead of markdown.
     // Jina's markdown conversion strips <script> tags entirely, which means
     // JSON-LD articleBody data (see extractFromJsonLd) is invisible to every
@@ -5053,7 +5092,7 @@ const FETCH_METHODS = [
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const t = await r.text();
-      if (t.includes("error 401") || t.includes("Unauthorized") || t.includes("CAPTCHA")) throw new Error("Blocked");
+      if (jinaRefused(t)) throw new Error("Blocked");
       if (t.length < 500) throw new Error("Too short");
       return { type: "markdown", text: t };
     }
@@ -5064,7 +5103,7 @@ const FETCH_METHODS = [
     fetch: async (url) => {
       const jinaUrl = `https://r.jina.ai/${encodeURIComponent(url)}`;
       const t = await proxyText(jinaUrl, { route: "json", timeout: 15000 });
-      if (t.includes("error 401") || t.includes("CAPTCHA") || t.includes("Unauthorized"))
+      if (jinaRefused(t))
         throw new Error("Jina: site requires auth");
       if (t.length < 1200) throw new Error("Too short");
       return { type: "markdown", text: t };
@@ -5959,6 +5998,15 @@ function pick(names) {
 
 // Parse and validate a raw fetch result into an article object.
 // Returns the article if usable, null otherwise.
+// Whether a read looks like the start of a story rather than all of it: it
+// ends at a wall's own words, or it is short.
+const WALL_TAIL_RE = /(continue reading|keep reading|become a .{0,30}member|subscribe (now|today|to (continue|read|keep))|already a (subscriber|member)|sign in to (continue|read|keep)|for subscribers only|create a free account|log in to (continue|read))/i;
+const articleWords = (a) => (a?.paragraphs || []).reduce((n, p) => n + (p.text ? p.text.split(/\s+/).length : 0), 0);
+function looksCut(article) {
+  const tail = (article.paragraphs || []).slice(-3).map(p => p.text || "").join(" ");
+  return WALL_TAIL_RE.test(tail) || articleWords(article) < 500;
+}
+
 function parseResult(result, url) {
   const lower = (result.text || "").toLowerCase();
 
@@ -6040,14 +6088,20 @@ const MSN_PAPERS = [
 const storyKeyOf = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^www\./, "") + x.pathname).replace(/\/$/, "").toLowerCase(); } catch { return ""; } };
 const sameMsnName = (a, b) => String(a || "").replace(/[’']/g, "'").toLowerCase() === String(b).replace(/[’']/g, "'").toLowerCase();
 
-async function msnCopyLive(url) {
+// `any`: any publisher MSN runs ("Reuters on MSN", "CNN on MSN"...), for a
+// link nothing else could read. The copy must still name the link itself as
+// its original.
+async function msnCopyLive(url, { any = false } = {}) {
   let host = "";
   try { host = new URL(url).hostname; } catch { return null; }
-  const paper = MSN_PAPERS.find(p => p.host.test(host));
+  const paper = MSN_PAPERS.find(p => p.host.test(host)) || (any ? { name: "", search: "" } : null);
   if (!paper) return null;
   const known = feedEntryFor(url);
   let slugTitle = "";
-  try { slugTitle = new URL(url).pathname.split("/").filter(Boolean).pop().replace(/-[0-9a-f]{8}$/i, "").replace(/-/g, " "); } catch {}
+  try {
+    slugTitle = new URL(url).pathname.split("/").filter(Boolean).pop().replace(/\.html?$/i, "")
+      .replace(/-[0-9a-f]{8}$/i, "").replace(/-\d{4}-\d{2}-\d{2}$/, "").replace(/-(idUS)?[A-Z0-9]{6,}$/i, "").replace(/-/g, " ");
+  } catch {}
   const title = String(known?.title || slugTitle).replace(/^opinion\s*\|\s*/i, "").trim();
   if (!title) return null;
   const raw = async (target, ms) => {
@@ -6057,28 +6111,72 @@ async function msnCopyLive(url) {
   };
   // Bing News, asked two ways at once: the paper and the whole headline, and
   // the headline's first words alone.
-  const queries = [`"${paper.search}" ${title}`, title.split(/\s+/).slice(0, 8).join(" ")];
+  const queries = paper.search ? [`"${paper.search}" ${title}`, title.split(/\s+/).slice(0, 8).join(" ")]
+    : [title, title.split(/\s+/).slice(0, 8).join(" ")];
   const feeds = await Promise.all(queries.map(q =>
     raw(`https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss`, 15000).catch(() => "")));
-  const ids = [];
+  const ids = [], others = [];
+  const unescapeXml = (t) => t.replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
   for (const xml of feeds) {
     for (const it of xml.replace(/&amp;/g, "&").split("<item>").slice(1)) {
-      const src = ((it.match(/<News:Source>([^<]*)/) || [])[1] || "").replace(/&#39;|&apos;/g, "'").trim();
-      if (!sameMsnName(src, `${paper.name} on MSN`)) continue;
+      const src = unescapeXml((it.match(/<News:Source>([^<]*)/) || [])[1] || "").trim();
       let link = "";
       try { link = decodeURIComponent((it.match(/[?&]url=([^&<]+)/) || [])[1] || ""); } catch {}
+      const itemTitle = unescapeXml((it.match(/<title>([^<]*)/) || [])[1] || "");
+      if (paper.name ? !sameMsnName(src, `${paper.name} on MSN`) : !/\son MSN$/i.test(src)) {
+        if (any && link && !others.some(o => o.link === link)) others.push({ title: itemTitle, src, link });
+        continue;
+      }
       const id = (link.match(/\/ar-([A-Za-z0-9]{6,})/) || [])[1];
       if (id && !ids.includes(id)) ids.push(id);
     }
   }
-  if (!ids.length) return null;
+  if (!ids.length) return any ? syndicatedCopyLive(url, host, title, others) : null;
   const want = storyKeyOf(url);
   const stories = await Promise.all(ids.slice(0, 4).map(id =>
     raw(`https://assets.msn.com/content/view/v2/Detail/en-us/${id}`, 15000)
       .then(t => ({ id, s: JSON.parse(t) })).catch(() => null)));
-  const hit = stories.find(x => x && sameMsnName(x.s.provider?.name, paper.name) && storyKeyOf(x.s.sourceHref || "") === want);
-  if (!hit) return null;
-  return msnEntry(hit.s, hit.id, `MSN (${paper.name})`, title);
+  // A copy that names its original must name this link. One that names none
+  // (MSN's Reuters copies) must come from this link's own publisher -- its
+  // name in the link's domain -- under the same headline.
+  const siteOf = (h) => h.replace(/^www\./, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const fromThisSite = (name) => { const n = String(name || "").toLowerCase().replace(/[^a-z0-9]/g, ""); return n.length >= 3 && siteOf(host).includes(n); };
+  const hit = stories.find(x => x && (!paper.name || sameMsnName(x.s.provider?.name, paper.name)) && (
+    x.s.sourceHref ? storyKeyOf(x.s.sourceHref) === want
+      : fromThisSite(x.s.provider?.name) && licOverlap(title, x.s.title || "") >= 0.8));
+  if (!hit) return any ? syndicatedCopyLive(url, host, title, others) : null;
+  return msnEntry(hit.s, hit.id, `MSN (${paper.name || hit.s.provider?.name || "licensed copy"})`, title);
+}
+
+// The same story run by another outlet, as wire and partner stories are
+// (Reuters in a hundred papers): same headline, and the copy must credit the
+// link's own publisher -- a "(Reuters) -" dateline, a byline, a closing line.
+const PUBLISHER_CREDIT = {
+  "reuters.com": /\breuters\b/i, "apnews.com": /\b(associated press|\(AP\))/i, "bloomberg.com": /\bbloomberg\b/i,
+  "afp.com": /\bAFP\b/, "ft.com": /financial times/i, "economist.com": /\bthe economist\b/i,
+  "nytimes.com": /new york times|\bNYT\b/i, "washingtonpost.com": /washington post/i, "latimes.com": /los angeles times/i,
+};
+async function syndicatedCopyLive(url, host, title, items) {
+  const bare = host.replace(/^www\./, "");
+  const credit = PUBLISHER_CREDIT[bare] || new RegExp(`\\b${bare.split(".").slice(-2, -1)[0].replace(/[^a-z0-9]/gi, "")}\\b`, "i");
+  const candidates = items.filter(o => {
+    try { const h = new URL(o.link).hostname.replace(/^www\./, ""); return h !== bare && !h.endsWith("." + bare) && !/msn\.com$/.test(h); } catch { return false; }
+  }).filter(o => licOverlap(title, o.title) >= 0.85).slice(0, 3);
+  const jina = FETCH_METHODS.find(m => m.name === "Jina");
+  for (const c of candidates) {
+    try {
+      const result = await withTimeout(jina.fetch(c.link), 20000, "timeout");
+      const article = parseResult(result, c.link);
+      if (!article || articleWords(article) < 150 || looksCut(article) && articleWords(article) < 300) continue;
+      const ends = [article.author || "", ...article.paragraphs.slice(0, 2), ...article.paragraphs.slice(-4)].map(p => typeof p === "string" ? p : p.text);
+      const header = (result.text || "").slice(0, 600);
+      if (!ends.some(t => credit.test(t)) && !credit.test(header.match(/^Author:.*$/m)?.[0] || "")) continue;
+      return { type: "article", headline: article.headline || title, author: article.author || "", date: article.date || "",
+               image: article.heroImage || "", paragraphs: article.paragraphs, words: articleWords(article),
+               via: c.src.replace(/\s+on MSN$/i, ""), source: c.link };
+    } catch {}
+  }
+  return null;
 }
 
 // MSN's own link, pasted: its story is read from the same service.
@@ -6163,7 +6261,30 @@ async function licensedCopyLive(url) {
   }
 }
 
+// A read that comes back cut short -- a metered preview, the lines above a
+// wall -- from any route: the whole story may be out there under licence, on
+// MSN or in another outlet that runs it with credit. The longer one is shown.
 async function fetchArticle(url, _isRetry = false) {
+  const article = await fetchArticleOnce(url, _isRetry);
+  if (_isRetry || !article || article.metaOnly || article.media || article.copyTried || article.fromBuild && !article.partial) return article;
+  const tail = (article.paragraphs || []).slice(-3).map(p => p.text || "").join(" ");
+  let host = "";
+  try { host = new URL(url).hostname.replace(/^www\./, ""); } catch {}
+  const metered = /(^|\.)(nytimes|ft|economist|bloomberg|wsj|barrons|marketwatch|washingtonpost|latimes|theatlantic|newyorker|wired|vox|businessinsider|seekingalpha|politico|thetimes|telegraph|reuters)\./.test(host + ".");
+  if (!(WALL_TAIL_RE.test(tail) || article.partial || metered && articleWords(article) < 350)) return article;
+  logMethod("Licensed copy", "pending", "Looking for the whole story…");
+  const copy = await msnCopyLive(url, { any: true }).catch(() => null);
+  const whole = copy && articleFromEntry(copy, url);
+  if (whole && articleWords(whole) > articleWords(article) * 1.3) {
+    whole.via = copy.via;
+    logMethod("Licensed copy", "ok", copy.via);
+    return whole;
+  }
+  logMethod("Licensed copy", "fail", "None longer");
+  return article;
+}
+
+async function fetchArticleOnce(url, _isRetry = false) {
   // Guard: never fetch Google URLs (images, news blobs, search pages) as articles
   try {
     const _gu = new URL(url);
@@ -6190,6 +6311,7 @@ async function fetchArticle(url, _isRetry = false) {
     const article = entry && articleFromEntry(entry, url);
     if (article) {
       logMethod("prefetched", "ok", `${article.paragraphs.length} paragraphs`);
+      article.fromBuild = true;
       return article;
     }
   } catch {}
@@ -6330,7 +6452,16 @@ async function fetchArticle(url, _isRetry = false) {
 
   // ── Reuters: Jina markdown → Jina+proxy → Wayback ───────────────────────
   else if (inSet(REUTERS_DOMAINS)) {
+    // Reuters refuses Jina with a challenge; its stories run in full on MSN
+    // and in the papers that take its wire, so those come before the archive.
     for (const method of pick(["Jina","Wayback"])) {
+      if (method.name === "Wayback") {
+        logMethod("Licensed copy", "pending", "MSN, wire partners…");
+        const copy = await msnCopyLive(url, { any: true }).catch(() => null);
+        const art = copy && articleFromEntry(copy, url);
+        if (art) { art.via = copy.via; art.copyTried = true; logMethod("Licensed copy", "ok", copy.via); return art; }
+        logMethod("Licensed copy", "fail", "None found");
+      }
       loadingSub.textContent = `Trying ${method.name}…`;
       logMethod(method.name, "pending", "Connecting…");
       try {
@@ -6394,8 +6525,13 @@ async function fetchArticle(url, _isRetry = false) {
     // -- measured October 2026: a 20s hang, 522 and 401 -- and each cost up to
     // fifteen seconds of waiting per article, so the live ladder is Jina's
     // routes and the Wayback Machine only.
-    const methods = pick(["Jina","AMP","Wayback"]);
+    // A read that ends at a wall ("Become a member to continue reading") or
+    // comes up short is held while the page's own HTML is read for the whole
+    // story; the longer of the two is shown.
+    const methods = pick(["Jina","Jina+html","AMP","Wayback"]);
+    let held = null;
     for (const method of methods) {
+      if (held && method.name !== "Jina+html") break;
       loadingSub.textContent = `Trying ${method.name}…`;
       logMethod(method.name, "pending", "Connecting…");
       try {
@@ -6403,9 +6539,12 @@ async function fetchArticle(url, _isRetry = false) {
         const article = parseResult(result, url);
         if (!article) { logMethod(method.name, "fail", "No content"); continue; }
         logMethod(method.name, "ok", `${article.paragraphs.length} paragraphs`);
+        if (held) { held = articleWords(article) > articleWords(held) ? article : held; break; }
+        if (method.name === "Jina" && looksCut(article)) { held = article; continue; }
         return article;
       } catch(e) { logMethod(method.name, "fail", e.message || "Network error"); }
     }
+    if (held) return held;
   }
 
   // ── Open version search (NYT/WSJ/hard-blocked sites) ─────────────────────
@@ -6430,6 +6569,22 @@ async function fetchArticle(url, _isRetry = false) {
       }
     }
     logMethod("Open version", "fail", "No open version found");
+  }
+
+  // ── The publisher's own copy on MSN ──────────────────────────────────────
+  // MSN runs hundreds of publishers' stories under licence, each naming its
+  // original: Reuters, CNN, USA Today and more. Tried last, as it is a search.
+  {
+    loadingSub.textContent = "Looking for a licensed copy…";
+    logMethod("MSN", "pending", "Searching for the publisher's copy…");
+    const msn = await msnCopyLive(url, { any: true }).catch(() => null);
+    const article = msn && articleFromEntry(msn, url);
+    if (article) {
+      article.via = msn.via; article.copyTried = true;
+      logMethod("MSN", "ok", `${article.paragraphs.length} paragraphs`);
+      return article;
+    }
+    logMethod("MSN", "fail", "No copy on MSN");
   }
 
   // ── Meta preview fallback ─────────────────────────────────────────────────

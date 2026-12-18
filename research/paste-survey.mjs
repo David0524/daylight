@@ -41,7 +41,7 @@ async function one(u) {
   console.log(`${row.words >= 150 ? "ok  " : "MISS"} ${String(row.s).padStart(3)}s ${String(row.words ?? "").padStart(5)}w  ${u.slice(0, 90)}  ${row.error || (row.words >= 150 ? "" : row.log)}`);
 }
 const queue = [...urls];
-await Promise.all(Array.from({ length: 2 }, async () => { while (queue.length) await one(queue.shift()); }));
+await Promise.all(Array.from({ length: Number(process.env.PASTE_CONCURRENCY) || 2 }, async () => { while (queue.length) await one(queue.shift()); }));
 const ok = rows.filter(r => r.words >= 150).length;
 console.log(`\n${ok}/${rows.length} read in full`);
 await browser.close();
