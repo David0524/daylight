@@ -7715,6 +7715,52 @@ async function msnLinkLive(url) {
 // (/wp-json/wp/v2/posts?slug=…), usually to any site's pages; where it does
 // not, the fetch service reads it. Null when the site is not WordPress, or
 // the post is not the one asked for.
+// Feeds whose items carry the whole story. Politico publishes its Congress,
+// White House, elections and magazine stories in full in its RSS feeds (for
+// feed readers), though its site turns servers away; a pasted link to one of
+// them is found there by its address. Each feed holds its latest 30 items.
+const FULL_TEXT_FEEDS = [
+  { host: /(^|\.)politico\.com$/, name: "Politico",
+    feeds: ["politics-news", "congress", "white-house", "elections", "magazine", "magazine-news"]
+      .map(f => `https://rss.politico.com/${f}.xml`) },
+];
+
+function feedItemPage(item, url) {
+  const get = tag => item.getElementsByTagName(tag)[0]?.textContent || "";
+  const title = get("title"), body = get("content:encoded");
+  const image = item.getElementsByTagName("media:content")[0]?.getAttribute("url") || "";
+  return `<html><head><title>${escHtml(title)}</title>
+    <meta property="og:title" content="${escHtml(title)}">
+    ${image ? `<meta property="og:image" content="${escHtml(image)}">` : ""}
+    <meta name="author" content="${escHtml(get("dc:creator"))}">
+    <meta property="article:published_time" content="${escHtml(get("pubDate"))}">
+    </head><body><article><h1>${escHtml(title)}</h1>${body}</article></body></html>`;
+}
+
+async function feedCopyLive(url) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  const entry = FULL_TEXT_FEEDS.find(e => e.host.test(u.hostname));
+  if (!entry || !HAS_WORKER) return null;
+  const want = u.pathname.replace(/\/$/, "");
+  const texts = await Promise.all(entry.feeds.map(f => serviceText(f, "rss", 12000).catch(() => "")));
+  for (const xml of texts) {
+    if (!xml || !xml.includes("<item")) continue;
+    const doc = new DOMParser().parseFromString(xml, "text/xml");
+    for (const item of doc.getElementsByTagName("item")) {
+      let path = "";
+      try { path = new URL(item.getElementsByTagName("link")[0]?.textContent.trim()).pathname.replace(/\/$/, ""); } catch { continue; }
+      if (path !== want) continue;
+      const body = item.getElementsByTagName("content:encoded")[0]?.textContent || "";
+      if (body.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length < 150) return null;
+      const article = parseResult({ type: "html", text: feedItemPage(item, url) }, url);
+      if (article) article.url = url;
+      return article;
+    }
+  }
+  return null;
+}
+
 async function wordpressCopyLive(url) {
   let u;
   try { u = new URL(url); } catch { return null; }
@@ -7973,6 +8019,14 @@ async function fetchArticleOnce(url, _isRetry = false) {
   }
 
   const inSet = (set) => set.has(host) || [...set].some(d => host.endsWith("." + d));
+
+  // ── The publisher's own feed, where it carries whole stories ─────────────
+  if (FULL_TEXT_FEEDS.some(e => e.host.test(host) || e.host.test("www." + host))) {
+    logMethod("Feed", "pending", "Looking in the publisher's feeds…");
+    const article = await feedCopyLive(url).catch(() => null);
+    if (article) { logMethod("Feed", "ok", `${article.paragraphs.length} paragraphs`); return article; }
+    logMethod("Feed", "fail", "Not in its feeds");
+  }
 
   // ── WordPress: the post's text from the site's own API ───────────────────
   {
