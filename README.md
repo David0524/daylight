@@ -97,14 +97,6 @@ read once stays readable. A story nothing could read is recorded as a miss and
 retried a few hours later; the page shows its summary at once, with a live
 retry and an archived-copy link, instead of half a minute of failed fetches.
 
-### Walled papers show only what can be read
-
-WSJ, Barron's, MarketWatch, the FT and The Economist (`readableOnly` in `sources.json`) refuse
-every route from a runner. A story of theirs is shown only when a licensed copy
-of it was read; the rest leave the feed, and the partners' own lists fill the
-gap: the WSJ tab adds every WSJ story Mint and Kanebridge run (Mint's sealed),
-and Ideas takes The Economist's stories as Mint runs them, about a week later.
-
 ### Sealed text
 
 The `data` branch is public. Text from Mint's subscriber-only copies is

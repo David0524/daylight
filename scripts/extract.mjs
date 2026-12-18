@@ -484,10 +484,10 @@ export function extractFromHtml(html, url, { minWords = 120 } = {}) {
 
   const words = count(paragraphs);
   const substantive = paragraphs.filter(p => p.tag === "p" && p.text.length > 80).length;
-  // A broadcast's page: a line or two beside the audio player. Like a video
-  // page, it has no story to read until its transcript is posted.
+  // A broadcast's page: a line or two beside the audio player, which is all
+  // the text there is until its transcript is posted. Kept, and labelled.
   if (words < minWords && words >= 15 && site.audio?.test(html)) {
-    return { headline, author, date, image, paragraphs, words, partial: false, video: true };
+    return { headline, author, date, image, paragraphs, words, partial: false, media: "audio" };
   }
   if (words < minWords || substantive < Math.min(2, paragraphs.length)) return null;
   const low = paragraphs.slice(-3).map(p => p.text).join(" ").toLowerCase();
@@ -504,9 +504,10 @@ export function extractFromHtml(html, url, { minWords = 120 } = {}) {
   // and some sites put a profile URL there.
   author = clean(decode(author));
   if (/^https?:/.test(author) || /^[a-z]+(\.[a-z]+)+$/i.test(author) || author.length > 120) author = "";
-  // A few lines around a video: the story is the video, not text.
+  // A few lines around a video: the story is the video, and these lines are
+  // all the text it has. Kept whole, and labelled, rather than as a preview.
   const video = words < 200 && /\bwatch (the|this|our) (full )?video\b|\bin (the|this) video\b/i.test(paragraphs.map(p => p.text).join(" "));
-  return { headline, author, date, image, paragraphs, words, partial: cut || (walled && words < 600), ...(video ? { video: true } : {}) };
+  return { headline, author, date, image, paragraphs, words, partial: !video && (cut || (walled && words < 600)), ...(video ? { media: "video" } : {}) };
 }
 
 // ── Fetching ──────────────────────────────────────────────────────────────

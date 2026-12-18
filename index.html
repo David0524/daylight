@@ -2169,8 +2169,8 @@ const QUALITY_DOMAINS = new Set([
 // Not stories, and off-topic AI items: the live fallback filters as the build
 // does. Copies of JUNK_TITLE, JUNK_URL and TOPICS.ai in scripts/editorial.mjs,
 // which explains each rule; test/editorial.test.mjs keeps them equal.
-const JUNK_TITLE = /\bwatch live\b|^(watch|listen)\s*(live)?\s*[:|—–-]|\blive ?stream\b|\bhow to watch\b|\bwhere to watch\b|\bwhat channel\b|\b(tv|radio)( and radio)? listings\b|\bstreaming guide\b|\bodds\b.*\b(pick|prediction|spread|bets?)\b|\b(pick|prediction)s?,.*\bodds\b|\bbest bets?\b|\bparlay\b|\bplayer props\b|\bdfs\b|\bfantasy (football|baseball|basketball|hockey)\b.*\b(rankings|start|sit|waiver)|^podcast\b|\bpodcast:|\b(our|the|this week's) podcast\b|\bad[- ]free\b|\bepisode \d+\b|^the download:|\bnewsletter\b|^(the )?(morning|evening|weekend|daily) (briefing|edition|report|digest)\b|\bopen thread\b|\bdiscussion (post|thread)\b|\bgift subscriptions?\b|\bgive the gift of\b|\bsubscription discount\b|\bmost rec.d users\b|\bweek in review\b|\bwhat we're reading\b|\blinks for\b|\bcrossword\b|\bwordle\b|\bconnections (hints|answers)\b|\bspelling bee\b|\bsudoku\b|\bhoroscope|\bquiz(zes)?\b|\btrivia\b|\badvent calendar\b|\btop \d+ \w+ of the (week|month|year)\b|\b\d+\s?(%|percent) off\b|\bdeals? (on|of the day)\b|\bblack friday\b|\bcyber monday\b|\bprime day\b|\bpromo codes?\b|\bcoupon codes?\b|\bgift guide\b|\bphotos? of the (day|week)\b|\bpictures of the (day|week)\b|^(in pictures|photos)\s*[:|—–-]|^best of 20\d\d:.*\bpicks\b|\bto join the atlantic\b|\bjoins? (our|the) (staff|masthead)\b|^sponsored\b|\(sponsored\)|\bsponsored content\b|\bpaid post\b|\bpartner content\b/i;
-const JUNK_URL = /\/(videos?|audio|podcasts?|newsletters?|coupons|shopping|crosswords?|puzzles|quiz(zes)?|galler(y|ies)|sponsored|paid-post|partner-content|press-releases?|betting|picks)\//i;
+const JUNK_TITLE = /\bwatch live\b|^(watch|listen)\s*(live)?\s*[:|—–-]|\blive ?stream\b|\bhow to watch\b|\bwhere to watch\b|\bwhat channel\b|\b(tv|radio)( and radio)? listings\b|\bstreaming guide\b|\bodds\b.*\b(pick|prediction|spread|bets?)\b|\b(pick|prediction)s?,.*\bodds\b|\bbest bets?\b|\bparlay\b|\bplayer props\b|\bdfs\b|\bfantasy (football|baseball|basketball|hockey)\b.*\b(rankings|start|sit|waiver)|^podcast\b|\bpodcast:|\b(our|the|this week's) podcast\b|\bad[- ]free\b|\bepisode \d+\b|^the download:|\bnewsletter\b|^(the )?(morning|evening|weekend|daily) (briefing|edition|report|digest)\b|\bopen thread\b|\bdiscussion (post|thread)\b|\bgift subscriptions?\b|\bgive the gift of\b|\bsubscription discount\b|\bmost rec.d users\b|\bweek in review\b|\bwhat we're reading\b|\blinks for\b|\bcrossword\b|\bwordle\b|\bconnections (hints|answers)\b|\bspelling bee\b|\bsudoku\b|\bhoroscope|\bnews quiz\b|\b\d+\s?(%|percent) off\b|\bdeals? (on|of the day)\b|\bblack friday\b|\bcyber monday\b|\bprime day\b|\bpromo codes?\b|\bcoupon codes?\b|\bgift guide\b|\bphotos? of the (day|week)\b|\bpictures of the (day|week)\b|^(in pictures|photos)\s*[:|—–-]|^best of 20\d\d:.*\bpicks\b|\bto join the atlantic\b|\bjoins? (our|the) (staff|masthead)\b|^sponsored\b|\(sponsored\)|\bsponsored content\b|\bpaid post\b|\bpartner content\b/i;
+const JUNK_URL = /\/(videos?|audio|podcasts?|newsletters?|coupons|shopping|crosswords?|puzzles|sponsored|paid-post|partner-content|press-releases?|betting|picks)\//i;
 const AI_TOPIC = /\b(AI|A\.I\.|artificial intelligence|machine learning|deep learning|LLMs?|large language models?|chatbots?|ChatGPT|GPT-?\d\w*|OpenAI|Anthropic|Claude|Gemini|DeepMind|Copilot|Mistral|Llama|xAI|Grok|Perplexity|Hugging ?Face|neural (net|network)s?|generative|deepfakes?|superintelligence|AGI|data cent(er|re)s?|Nvidia|GPUs?|frontier (model|lab)s?|AI agents?|agentic)\b/i;
 function isJunkStory(item) {
   if (JUNK_TITLE.test(item.title || "")) return true;
@@ -4138,6 +4138,8 @@ function articleFromEntry(entry, url) {
     author: entry.author || "", date: entry.date || "", heroImage: entry.image || "",
     paragraphs, wordCount, readTime: Math.max(1, Math.round(wordCount / 230)),
     url, via: entry.via || "", partial: !!entry.partial, archived: entry.archived || "",
+    // A video or radio story: the text is what its page carries beside it.
+    media: entry.media || "",
     // Another outlet's report in place of a walled original: whose, and how
     // close (see scripts/coverage.mjs).
     relation: entry.relation || "", of: entry.of || "WSJ",
@@ -4307,6 +4309,8 @@ function renderReader(article) {
     ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">Same story, reported by ${escHtml(article.via)} · ${escHtml(article.of)}'s version isn't free</div>`
     : article.via && article.relation === "related"
     ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">Related coverage from ${escHtml(article.via)} · ${escHtml(article.of)}'s piece isn't free</div>`
+    : article.media
+    ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">${article.media === "audio" ? "🎧 A radio story — this is the text published with it" : "▶ A video story — this is the text published with it"} · <a href="${escHtml(article.url)}" target="_blank" rel="noopener">${article.media === "audio" ? "Listen" : "Watch"}</a></div>`
     : article.via
     ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Licensed copy via ${escHtml(article.via)}</div>`
     : article.archived && !article.partial

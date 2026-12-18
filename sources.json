@@ -140,7 +140,6 @@
     },
     "Ideas": {
       "feeds": [
-        "partner:economist",
         "https://www.noahpinion.blog/feed",
         "https://www.slowboring.com/feed",
         "https://www.astralcodexten.com/feed",
@@ -174,7 +173,6 @@
       ]
     },
     "History": {
-      "exclude": ["historyextra\\.com/membership/"],
       "feeds": [
         "https://www.smithsonianmag.com/rss/history/",
         "https://daily.jstor.org/feed/",
@@ -296,7 +294,6 @@
       "readableFirst": true
     }
   },
-  "readableOnly": ["wsj.com", "barrons.com", "marketwatch.com", "ft.com", "economist.com"],
   "categoryOrder": [
     "World",
     "AI",

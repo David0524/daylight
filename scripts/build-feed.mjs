@@ -147,13 +147,8 @@ function parseFeed(xml, limit) {
       ...(content.length > 1500 ? { _content: /<[a-z]/i.test(content) ? content : decodeEntities(content) } : {}),
       ...(author && author.length < 80 ? { _author: author } : {}),
       ...(tags.length ? { _tags: tags } : {}),
-      ...(content ? { _cw: decodeEntities(strip(content)).replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length } : {}),
     });
   }
-  // A newsletter whose feed carries its free posts whole and its paid ones as
-  // a line or two (Substack): the paid ones are teasers nobody can read.
-  if (out.some(i => i._cw >= 300)) for (const i of out) if (i._cw !== undefined && i._cw < 60) i._teaser = true;
-  for (const i of out) delete i._cw;
   return out;
 }
 
@@ -351,8 +346,6 @@ async function resolveItem(item, ctx) {
     const other = await findCoverage(item).catch(() => null);
     if (other) return { ...other, of };
   }
-  // A video page with a caption: no story to read, so it leaves the feed.
-  if (entry?.video) return { miss: true, video: 1, at: Date.now(), v: MISS_VERSION };
   if (entry) return { ...entry, at: Date.now(), av: ARTICLE_VERSION, ...(entry.source ? { sv: SOURCE_VERSION } : {}) };
   // Jina's anonymous blocks last an hour or so, and NYT is read through Jina
   // once they lapse -- so a miss caused by one is retried on the next build
@@ -467,7 +460,7 @@ async function gatherCategory(name, cfg) {
   // Patterns for links a feed mixes in that are not stories for this
   // category: Space.com's catch-all feed carries shopping deals and TV news.
   const exclude = (cfg.exclude || []).map(p => new RegExp(p, "i"));
-  const wanted = (i) => isRecent(i.pubDate, maxAge) && !isJunk(i) && !i._teaser && !exclude.some(re => re.test(i.link));
+  const wanted = (i) => isRecent(i.pubDate, maxAge) && !isJunk(i) && !exclude.some(re => re.test(i.link));
   const results = await Promise.all(cfg.feeds.map(async (f) => {
     const u = feedUrl(f), gated = typeof f === "object" && f.topic;
     const keep = (i) => wanted(i) && (!gated || onTopic(i, topic));
@@ -565,7 +558,7 @@ async function main() {
       else {
         const xml = await fetchFeed(u);
         if (!xml) continue;
-        parsed = parseFeed(xml, 30).filter(i => isRecent(i.pubDate, 3) && !isJunk(i) && !i._teaser);
+        parsed = parseFeed(xml, 30).filter(i => isRecent(i.pubDate, 3));
       }
       // A publication tab must only ever show that publication. Without this a
       // mis-mapped feed fills the NYT tab with, say, BBC stories and nothing
@@ -707,36 +700,11 @@ async function main() {
 
   // ── Output ────────────────────────────────────────────────────────────────
 
-  // Video pages have no story to read; they are dropped from every list. So
-  // are stories from the walled papers (readableOnly in sources.json) that no
-  // licensed copy could be read for: their slots go to the partners' copies.
-  const walled = (i) => (SOURCES.readableOnly || []).some(d => { const h = i.origin || hostOf(i.link); return h === d || h.endsWith("." + d); });
-  const unread = (i) => { const e = articles[canonicalUrl(i.link)]; return !(e?.paragraphs || e?.sealed) || e.partial || (e.seal && !SEAL); };
-  // A story nothing could read, or only a preview of -- an interactive, a
-  // video with a caption -- leaves too; misses are retried on later builds,
-  // and a story returns once it is read whole. One not yet tried (the time
-  // budget ran out) stays, for the page to try live.
-  const dropped = (i) => { const e = articles[canonicalUrl(i.link)]; return e?.video || e?.miss || e?.partial || (walled(i) && unread(i)); };
-  for (const c of Object.keys(categories)) {
-    categories[c] = categories[c].filter(i => !dropped(i));
-    if (!categories[c].length) delete categories[c];
-  }
-  const left = {};
-  for (const i of new Map(everything.map(i => [canonicalUrl(i.link), i])).values()) {
-    if (dropped(i)) { const h = i.origin || hostOf(i.link); left[h] = (left[h] || 0) + 1; }
-  }
-  for (const p of Object.values(papers)) p.items = p.items.filter(i => !dropped(i));
-  {
-    const shown = [...new Map([...Object.values(categories).flat(), ...Object.values(papers).flatMap(p => p.items)]
-      .map(i => [canonicalUrl(i.link), i])).values()];
-    const read = shown.filter(i => { const e = articles[canonicalUrl(i.link)]; return (e?.paragraphs || e?.sealed) && !e.partial; }).length;
-    log(`    shown: ${read}/${shown.length} readable; left out as unreadable: ${JSON.stringify(left)}`);
-  }
 
   mkdirSync(join(OUT_DIR, "a"), { recursive: true });
   for (const i of everything) {
     const key = canonicalUrl(i.link), e = articles[key];
-    delete i._content; delete i._author; delete i._tags; delete i._teaser;
+    delete i._content; delete i._author; delete i._tags;
     // Tried this build or recently and nothing could read it: the page goes
     // straight to the summary instead of spending half a minute finding out.
     if (e?.miss) i.am = 1;

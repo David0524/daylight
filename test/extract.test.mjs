@@ -185,19 +185,9 @@ check("the page and the build agree on article ids", page_.articleId(key) === ar
     <p>Turkey vultures survive on rotting flesh and neutralize deadly pathogens with remarkably strong stomach acid, which they can also use in defence.</p>
     <p>Disgusting? Yes. But also the reason landscapes are not filled with carcasses. Watch the video to find out more about how they do it.</p>
     </article><!-- ${"pad ".repeat(150)} --></body></html>`;
-  check("a caption around a video is marked as a video", extractFromHtml(html, "https://example.org/v", { minWords: 30 })?.video === true);
-  check("an ordinary story is not", !extractFromHtml(`<!doctype html><html><body><article>${paras(8)}</article></body></html>`, "https://example.org/s")?.video);
-}
-
-// A newsletter's paid posts arrive in its feed as a line: teasers.
-{
-  const item = (t, words) => `<item><title>${t}</title><link>https://n.example.org/p/${t}</link><pubDate>${new Date().toUTCString()}</pubDate>`
-    + `<content:encoded><![CDATA[<p>${"word ".repeat(words)}</p>]]></content:encoded></item>`;
-  const xml = `<rss><channel>${item("free", 900)}${item("paid", 9)}</channel></rss>`;
-  const got = Object.fromEntries(parseFeed(xml, 10).map(i => [i.title, !!i._teaser]));
-  check("a paid post beside free ones is a teaser", got.paid === true && got.free === false);
-  check("a feed of short items flags none",
-    parseFeed(`<rss><channel>${item("a", 20)}${item("b", 30)}</channel></rss>`, 10).every(i => !i._teaser));
+  const v = extractFromHtml(html, "https://example.org/v", { minWords: 30 });
+  check("a caption around a video is kept whole and labelled a video", v?.media === "video" && !v.partial);
+  check("an ordinary story is not", !extractFromHtml(`<!doctype html><html><body><article>${paras(8)}</article></body></html>`, "https://example.org/s")?.media);
 }
 
 // Jina's Markdown: the article is the longest run of prose, menus and a
@@ -220,7 +210,7 @@ check("the page and the build agree on article ids", page_.articleId(key) === ar
   const html = `<!doctype html><html><head><title>Remembering</title></head><body><div class="audio-module"></div><div id="storytext">
     <p>The artist, writer and filmmaker died this month at the age of 69, leaving behind decades of influential work across comics and film.</p>
     </div><!-- ${"pad ".repeat(150)} --></body></html>`;
-  check("an NPR page with only the audio is marked as media", extractFromHtml(html, "https://www.npr.org/2026/12/18/nx-s1-1/remembering")?.video === true);
+  check("an NPR page with only the audio is kept and labelled audio", extractFromHtml(html, "https://www.npr.org/2026/12/18/nx-s1-1/remembering")?.media === "audio");
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
