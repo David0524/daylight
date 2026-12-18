@@ -50,6 +50,11 @@ jobs:
           # tries the key committed in index.html, and drops it on the first
           # refusal.
           JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
+          # Optional. A passphrase that turns on the routes whose text is
+          # published encrypted -- web archives, partners' subscriber-only
+          # copies (scripts/seal.mjs). Enter the same passphrase in the app
+          # under Saved > Reading sources > Unlock key.
+          SEAL_KEY: ${{ secrets.SEAL_KEY }}
           # Yahoo Finance answers with more header than Node accepts by
           # default (16 KB), which fails the request outright.
           NODE_OPTIONS: --max-http-header-size=131072

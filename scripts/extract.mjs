@@ -133,6 +133,9 @@ export const SITES = {
   // listed copies first (see partners.mjs).
   "bloomberg.com": { routes: ["listed", "syndicated", "jina"], ua: ["browser"] },
   "ft.com": { routes: ["listed", "syndicated"], ua: ["browser"] },
+  // The Economist refuses every route from a runner (Cloudflare); Mint runs
+  // its stories under licence.
+  "economist.com": { routes: ["listed"], ua: ["browser"] },
   // Transport Topics carries Bloomberg's wire, wrapped in its own summary.
   "ttnews.com": {
     ua: ["browser"],
@@ -152,6 +155,12 @@ export const SITES = {
     skip: [/^write to .{3,80}\bat\b.{3,80}$/i, /^this content was created by (marketwatch|barron)/i,
            /^(-\s?[A-Z][\w.'’ -]{2,40}\s*)+$/,                      // "-Barbara Kollmeyer -Britney Nguyen"
            /^\d{2}-\d{2}-\d{2} \d{4}ET$/, /^(january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2}, \d{4} \d{2}:\d{2} ET/i],
+  },
+  // Mint's licensed WSJ and Economist copies (partners.mjs).
+  "livemint.com": {
+    ua: ["browser"],
+    drop: [".psArticleInfo", ".authorDesc", "figure", "aside"],
+    skip: [/^\d+ min read\b/i],
   },
   "latimes.com": {
     ua: ["browser", "googlebot"],

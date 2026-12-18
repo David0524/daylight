@@ -54,6 +54,15 @@ export const PUBLISHERS = {
              /Copyright \d{4}, Dow Jones &(amp;)? Company, Inc\. All Rights Reserved/i,
              /Write to [^<]{3,160}@wsj\.com/],
   },
+  // The Economist's licensee in India, Mint, runs its stories under their own
+  // headlines with a canonical link back to economist.com (see partners.mjs).
+  "economist.com": {
+    name: "The Economist",
+    only: /(^|\.)livemint\.com$/,
+    credit: /\beconomist\b/i,
+    marks: [],
+    stamps: [/"name"\s*:\s*"(The )?Economist"/],
+  },
   // NYT licenses its stories to papers worldwide through its news service,
   // and every copy carries the service's line.
   "nytimes.com": {
@@ -76,8 +85,7 @@ export const publisherFor = (url) => {
 /**
  * Whether the partner marks its copy for subscribers only. Mint, for one,
  * sends the whole story to every visitor and hides it behind a sign-in in the
- * browser; taking the text a publisher has walled off is getting past its
- * paywall, so such a copy counts as walled whatever the page contains.
+ * browser. Such a copy is used only where the build can seal it (seal.mjs).
  */
 export const subscriberOnly = (html) => /"isAccessibleForFree"\s*:\s*(false|"false")/i.test(html);
 

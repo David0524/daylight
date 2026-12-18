@@ -25,6 +25,7 @@ import { pathToFileURL } from "node:url";
 import { findCoverage } from "./coverage.mjs";
 import { resolveArticle } from "./resolve.mjs";
 import { createJina } from "./jina.mjs";
+import { sealKey, seal, unseal } from "./seal.mjs";
 import { refreshIndex, licensedRule, headlineOverlap, slugify } from "./licensed.mjs";
 import { refreshListings, partnerFeed } from "./partners.mjs";
 import { isJunk, TOPICS, onTopic, eventGroups, pickDiverse, editorialScore, halfLifeHours } from "./editorial.mjs";
@@ -285,11 +286,13 @@ async function published(name) {
  * from an older way of reading (Jina markdown, or a miss recorded before the
  * current routes existed) is dropped so the story is read again.
  */
-async function carryForwardArticles(liveUrls, keepTrying = new Set(), stale = {}, retried = {}) {
+async function carryForwardArticles(liveUrls, keepTrying = new Set(), stale = {}, retried = {}, key = null) {
   const prev = await published("articles.json");
   const out = {};
-  for (const [k, v] of Object.entries(prev || {})) {
+  for (let [k, v] of Object.entries(prev || {})) {
     if (!liveUrls.has(k) || v?.relation) continue;
+    // Sealed text is opened to be carried; without the key it is read again.
+    if (v?.sealed && !(v = await unseal(v, key))) continue;
     // Read again under the current rules, but held on to in case the read
     // fails -- the archive throttles, and text it gave once is better than none.
     if (keepTrying.has(k) && v?.dv !== DEEP_VERSION) { if (v?.paragraphs) stale[k] = v; continue; }
@@ -597,7 +600,11 @@ async function main() {
   const liveUrls = new Set([...everything, ...deepItems].map(i => canonicalUrl(i.link)));
   const staleDeep = {};
   const retried = {};
-  const articles = await carryForwardArticles(liveUrls, new Set(deepItems.map(i => canonicalUrl(i.link))), staleDeep, retried);
+  // Text from a web archive, or from a partner's subscriber-only copy, is
+  // published sealed (scripts/seal.mjs); without SEAL_KEY those routes are off.
+  const SEAL = await sealKey(process.env.SEAL_KEY || "");
+  log(`  Sealed routes ${SEAL ? "on" : "off (no SEAL_KEY)"}`);
+  const articles = await carryForwardArticles(liveUrls, new Set(deepItems.map(i => canonicalUrl(i.link))), staleDeep, retried, SEAL);
   const carried = Object.keys(articles).length;
   // Copies read while checking a partner's list need not be read again.
   for (const [url, art] of partnerTexts) {
@@ -630,7 +637,7 @@ async function main() {
   }
   log(`  Articles: ${carried} carried forward, reading ${todo.length} (${Object.keys(retried).length} licensed misses retried)`);
   const t0 = Date.now();
-  const ctx = { jina, index, listings, log };
+  const ctx = { jina, index, listings, sealing: !!SEAL, log };
   let next = 0;
   // Stories are read best-first within a time budget, so a slow day leaves
   // the least important ones for the next build instead of overrunning the
@@ -699,17 +706,23 @@ async function main() {
     // Tried this build or recently and nothing could read it: the page goes
     // straight to the summary instead of spending half a minute finding out.
     if (e?.miss) i.am = 1;
-    if (!e?.paragraphs) continue;
+    if (!e?.paragraphs || (e.seal && !SEAL)) continue;
     // The item says its text is published, so the page knows to fetch it
     // rather than trying the live routes.
     i.a = articleId(key);
+    // Sealed: the page opens it only with the unlock key.
+    if (e.seal) i.as = 1;
     if (e.partial) i.ap = 1;
     // Another outlet's piece on the topic, not this story: it opens, but it
     // is not the story, so the page does not rank it as readable.
     if (e.relation === "related") i.ar = 1;
   }
+  // Nothing marked for sealing leaves this machine unsealed.
   for (const [key, e] of Object.entries(articles)) {
-    if (!e?.paragraphs) continue;
+    if (e?.seal && e.paragraphs) articles[key] = SEAL ? await seal(e, SEAL) : { miss: true, at: Date.now(), v: MISS_VERSION };
+  }
+  for (const [key, e] of Object.entries(articles)) {
+    if (!e?.paragraphs && !e?.sealed) continue;
     const { how, at, av, dv, sv, ...pub } = e;
     writeFileSync(join(OUT_DIR, "a", `${articleId(key)}.json`), JSON.stringify(pub));
   }
@@ -733,6 +746,8 @@ async function main() {
     // month-long category the way the build did.
     halfLife: Object.fromEntries(Object.entries(SOURCES.categories).map(([n, c]) => [n, halfLifeHours(c.maxAgeDays || 2)])),
     categories, papers, markets, deep,
+    // "ok", sealed: lets the page check an unlock key before saving it.
+    ...(SEAL ? { sealCheck: (await seal({ paragraphs: "ok" }, SEAL)).sealed } : {}),
     counts: {
       categories: Object.keys(categories).length,
       items: Object.values(categories).reduce((n, a) => n + a.length, 0),

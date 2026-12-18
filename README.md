@@ -52,7 +52,8 @@ way that actually works from a GitHub runner, measured with
 | The publisher's own page, parsed with Readability | most sites; WaPo answers Bing's crawler, The Hill Facebook's |
 | The publisher's feed (`content:encoded`) | Politico, The Atlantic, Fortune, Tech Review, Substack-style newsletters |
 | Licensed copies (Morningstar, Kanebridge, Livemint), free ones only | WSJ, MarketWatch, Barron's |
-| Partners' own lists of what they republish (Yahoo Finance, Mint, Ars Technica) | Bloomberg, WSJ, FT |
+| Partners' own lists of what they republish (Yahoo Finance, Mint, Ars Technica) | Bloomberg, WSJ, FT, The Economist |
+| Mint's subscriber-only copies, published sealed (needs `SEAL_KEY`) | WSJ, The Economist |
 | Jina Reader, as Discord's link crawler | NYT (see Known gaps) |
 | A partner's syndicated copy, found through Google News and credit-checked | Bloomberg, FT |
 | Jina Reader | last resort for anything else |
@@ -95,6 +96,20 @@ Text is carried forward between builds while its story is live, so anything
 read once stays readable. A story nothing could read is recorded as a miss and
 retried a few hours later; the page shows its summary at once, with a live
 retry and an archived-copy link, instead of half a minute of failed fetches.
+
+### Sealed text
+
+The `data` branch is public. Text from Mint's subscriber-only copies is
+published encrypted (AES-GCM, key derived from a passphrase; `scripts/seal.mjs`),
+so only the app can open it. To turn this route on:
+
+1. Choose a passphrase and add it as the `SEAL_KEY` repository secret
+   (Settings → Secrets and variables → Actions).
+2. In the app, Saved → Reading sources → Unlock key: enter the same passphrase.
+   The app checks it against the feed before saving it.
+
+Without `SEAL_KEY` the route is off and nothing is published unsealed. Without
+the key in the app, sealed stories show their summary like any other miss.
 
 `JINA_API_KEY` (Settings → Secrets and variables → Actions; free key at
 <https://jina.ai/reader>) is optional. With it, the Jina fallback is no longer
@@ -206,13 +221,24 @@ npm run e2e              # drive it in Chromium and report what rendered
   and must carry most of them as well as Bloomberg's credit. Newsletters,
   opinion and most exclusives are never republished: on a measured day, 1 or 2
   of 13 Bloomberg stories had a copy anywhere, and the rest show their summary.
-- **WSJ** is readable only where Dow Jones has licensed a free copy
-  (Morningstar, Kanebridge, Livemint): its markets and business news
-  sometimes, its features occasionally -- about one story in five. Mint carries
-  far more of WSJ, but marks most of it for its subscribers, and those copies
-  are never used: taking text a publisher has walled off is getting past its
-  paywall. The WSJ tab adds the free copies Mint and Kanebridge publish and
-  lists readable stories first. Morningstar's listing holds only a few hours
+- **WSJ** is readable only where Dow Jones licenses a copy (Morningstar,
+  Kanebridge, Livemint): its markets and business news sometimes, its features
+  occasionally. Mint marks most of its WSJ copies for subscribers but puts the
+  whole story in the page; with `SEAL_KEY` set those are read and published
+  sealed (see Sealed text). Mint runs only a couple of dozen WSJ stories a day,
+  mostly world and business, so most WSJ stories still have no copy: 1 of 32
+  on a measured day. Each Mint copy's canonical link is the WSJ URL, so it is
+  matched exactly. The WSJ tab adds the free copies Mint and Kanebridge publish
+  and lists readable stories first.
+- **The Economist** refuses every runner request (Cloudflare, every user agent
+  and Google's translation proxy alike). Mint runs its stories under licence
+  (`livemint.com/economist`) about a week after The Economist publishes them,
+  sealed like WSJ's, so only the older ones in the feed have a copy.
+- **Web archives don't work from a runner.** The Wayback Machine has same-day
+  captures of many walled stories, but answers a runner with 429s and dropped
+  connections (`research/archive-survey.mjs`), and archive.today answers with a
+  CAPTCHA page. Only the Deep tab's hand-picked pieces use the Wayback Machine,
+  slowly. Morningstar's listing holds only a few hours
   of newswire, so each build adds to an index (`licensed-index.json`) that is
   carried forward.
 - **AP and Reuters** have no feed that answers anywhere any more. AP's

@@ -21,7 +21,7 @@ import { syndicatedCopy } from "./syndicated.mjs";
 const whole = (a) => a && !a.partial && a.words >= 250;
 const better = (a, b) => a && (!b || (b.partial && !a.partial) || (a.partial === b.partial && a.words > b.words));
 
-export async function resolveArticle(item, { jina, index = [], listings = [], skipSearch = false, log = () => {} } = {}) {
+export async function resolveArticle(item, { jina, index = [], listings = [], skipSearch = false, sealing = false, log = () => {} } = {}) {
   const notes = [];
   let best = null;
   // A hand-picked long read sets its own floor: a few hundred words of it is
@@ -45,7 +45,7 @@ export async function resolveArticle(item, { jina, index = [], listings = [], sk
     // 2. WSJ, Barron's and MarketWatch: licensed copies only -- a partner's
     //    listed copy first (one fetch), then the newswire index and searches.
     if (licensedRule(item.link)) {
-      if (take(await listedCopy(item, { index: listings, log: (s) => notes.push(s) }), "listed")) return finish(best, item);
+      if (take(await listedCopy(item, { index: listings, sealing, log: (s) => notes.push(s) }), "listed")) return finish(best, item);
       // A story searched for in the last couple of hours gets only the cheap
       // checks; see LICENSED_SEARCH_MS in build-feed.mjs.
       const copy = await licensedCopy(item, { index, search: skipSearch ? null : jina?.search,
@@ -61,7 +61,7 @@ export async function resolveArticle(item, { jina, index = [], listings = [], sk
       if (route === "direct" || route === "translate") {
         art = await readPage(item.link, { via: route, log: (s) => notes.push(s) });
       } else if (route === "listed") {
-        art = await listedCopy(item, { index: listings, log: (s) => notes.push(s) });
+        art = await listedCopy(item, { index: listings, sealing, log: (s) => notes.push(s) });
       } else if (route === "syndicated") {
         art = await syndicatedCopy(item, { log: (s) => notes.push(s.trim()) });
       } else if (route === "jina" && jina) {

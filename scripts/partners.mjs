@@ -4,11 +4,14 @@
  * Searching for a partner's copy of a story goes through Google News, whose
  * index misses many copies and whose link resolver throttles a runner; a
  * partner that keeps a page listing what it republishes can be read directly.
- * Three do, measured from a runner:
+ * Four lists do, measured from a runner:
  *
- *   Mint      livemint.com/wsj -- WSJ stories, under WSJ's own headlines.
- *             Most are for Mint's subscribers (marked isAccessibleForFree:
- *             false); only the free ones are read.
+ *   Mint      livemint.com/wsj and livemint.com/economist -- WSJ and Economist
+ *             stories. Each copy's canonical link is the original's own URL,
+ *             so it is matched exactly. Most are marked for Mint's
+ *             subscribers (isAccessibleForFree: false) though the page holds
+ *             the whole story; those are taken only when the build can seal
+ *             them (seal.mjs).
  *   Yahoo     finance.yahoo.com/topic/bloomberg -- Bloomberg's wire as Yahoo
  *             Finance runs it, including stories Google News never shows.
  *   Ars       arstechnica.com/author/financialtimes -- FT stories Ars
@@ -28,9 +31,15 @@ import { extractFromHtml, fetchHtml, hostOf, headlineOverlap } from "./extract.m
 import { credits, publisherFor, subscriberOnly } from "./syndicated.mjs";
 
 export const LISTINGS = [
+  // Mint's section pages link its own stories as well; reading each new
+  // entry's canonical link (`originalId`) sorts the copies from the rest.
   { list: "mint-wsj", page: "https://www.livemint.com/wsj", original: /(^|\.)wsj\.com$/, via: "Mint (WSJ)",
     link: /(?:https:\/\/www\.livemint\.com)?(\/[a-z0-9-]+\/(?:[a-z0-9-]+\/)?([a-z0-9-]+)-(\d{12,})\.html)/g,
-    url: (m) => `https://www.livemint.com${m[1]}` },
+    url: (m) => `https://www.livemint.com${m[1]}`, slug: (m) => m[2], originalId: true },
+  { list: "mint-economist", page: "https://www.livemint.com/economist", original: /(^|\.)economist\.com$/,
+    via: "Mint (The Economist)",
+    link: /(?:https:\/\/www\.livemint\.com)?(\/[a-z0-9-]+\/(?:[a-z0-9-]+\/)?([a-z0-9-]+)-(\d{12,})\.html)/g,
+    url: (m) => `https://www.livemint.com${m[1]}`, slug: (m) => m[2], originalId: true },
   { list: "yahoo-bloomberg", page: "https://finance.yahoo.com/topic/bloomberg/", original: /(^|\.)bloomberg\.com$/,
     via: "Yahoo Finance (Bloomberg)",
     link: /https:\/\/finance\.yahoo\.com\/(?:[a-z0-9-]+\/)*articles\/([a-z0-9-]+)-(\d{6,})\.html/g,
@@ -49,15 +58,28 @@ export const LISTINGS = [
 // The FT's id for a story: the UUID in ft.com/content/<id>.
 export const ftId = (url) => (String(url || "").match(/ft\.com\/content\/([0-9a-f-]{36})/i) || [])[1]?.toLowerCase() || "";
 
-// The original a partner's page says it republishes. Ars Technica writes it
-// into the page's data as syndication_url.
-async function originalOf(url) {
+// A story's key for exact matching: the FT's id, or host and path.
+export function originalKey(url) {
+  const id = ftId(url);
+  if (id) return id;
+  try { const u = new URL(url); return (hostOf(url) + u.pathname).replace(/\/$/, "").toLowerCase(); } catch { return ""; }
+}
+
+// The original a partner's page says it republishes: Ars Technica writes it
+// into the page's data as syndication_url, Mint as the canonical link.
+async function originalOf(url, spec) {
   const got = await fetchHtml(url, "browser", 20000).catch(() => ({}));
   if (!got.html) return null;
-  const m = got.html.match(/"syndication_url"\s*:\s*"([^"]+)"/);
-  // null: the page did not answer, ask again; "": it names no FT original.
-  return m ? ftId(m[1].replace(/\\\//g, "/")) : "";
+  const m = got.html.match(/"syndication_url"\s*:\s*"([^"]+)"/) ||
+            got.html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i) ||
+            got.html.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i);
+  const orig = m ? m[1].replace(/\\\//g, "/") : "";
+  // null: the page did not answer, ask again; "": it names no original.
+  return orig && spec.original.test(hostOf(orig)) ? originalKey(orig) : "";
 }
+// Pages read per list per build to find their originals, newest first; the
+// rest wait for the next build.
+const ORIGINALS_PER_BUILD = 40;
 const INDEX_DAYS = 4;
 // Ars runs FT stories days after the FT does, and a story stays in a
 // month-long category for weeks; its entries are kept long enough to match.
@@ -73,7 +95,7 @@ async function listing(spec) {
   const out = new Map();
   for (const m of got.html.matchAll(spec.link)) {
     const url = spec.url(m);
-    const slug = spec.slug ? spec.slug(m) : spec.list === "mint-wsj" ? m[2] : m[1];
+    const slug = spec.slug ? spec.slug(m) : m[1];
     if (spec.list === "kanebridge-wsj" && /^(advertise|about|contact|privacy|terms|subscribe|category|tag|author)/.test(slug)) continue;
     if (!out.has(url)) out.set(url, { list: spec.list, url, words: slugWords(slug), at: new Date().toISOString() });
   }
@@ -93,9 +115,13 @@ export async function refreshListings(prev = [], log = () => {}) {
       // for it; an entry whose page did not answer is asked again next build.
       let named = 0;
       if (spec.originalId) {
-        for (const e of byUrl.values()) {
-          if (e.list !== spec.list || e.orig !== undefined) continue;
-          const id = await originalOf(e.url);
+        // What the list shows now first, then older entries newest first.
+        const onPage = new Set(got.map(e => e.url));
+        const todo = [...byUrl.values()].filter(e => e.list === spec.list && e.orig === undefined)
+          .sort((a, b) => onPage.has(b.url) - onPage.has(a.url) || (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0))
+          .slice(0, ORIGINALS_PER_BUILD);
+        for (const e of todo) {
+          const id = await originalOf(e.url, spec);
           if (id !== null) { e.orig = id; if (id) named++; }
         }
       }
@@ -120,7 +146,7 @@ export function findListed(item, index) {
   const T = new Set(words(title));
   const pub = Date.parse(item.pubDate || "") || Date.now();
   // A copy that names its original is matched on that alone.
-  const id = ftId(item.link);
+  const id = originalKey(item.link);
   const exact = id ? index.filter(e => specs.includes(e.list) && e.orig === id) : [];
   if (exact.length) return exact.slice(0, 1);
   return index
@@ -133,7 +159,10 @@ export function findListed(item, index) {
     .map(x => x.e);
 }
 
-export async function listedCopy(item, { index = [], log = () => {} } = {}) {
+// `sealing`: the build can publish text sealed (see seal.mjs), so a copy the
+// partner marks subscriber-only -- Mint puts the whole of it in the page and
+// hides it with script -- is taken, marked to be sealed.
+export async function listedCopy(item, { index = [], sealing = false, log = () => {} } = {}) {
   const pub = publisherFor(item.link);
   if (!pub) return null;
   const title = String(item.title || "").replace(/^opinion\s*\|\s*/i, "");
@@ -141,14 +170,15 @@ export async function listedCopy(item, { index = [], log = () => {} } = {}) {
     const spec = LISTINGS.find(s => s.list === e.list);
     let got = await fetchHtml(e.url, "browser", 20000).catch(() => ({}));
     if (!got.html) { log(`listed:${e.list}:http${got.status || "-"}`); continue; }
-    if (subscriberOnly(got.html)) { log(`listed:${e.list}:subscriber-only`); continue; }
+    const locked = subscriberOnly(got.html);
+    if (locked && !sealing) { log(`listed:${e.list}:subscriber-only`); continue; }
     const art = extractFromHtml(got.html, got.url || e.url);
     if (!art || art.partial || art.words < 150) { log(`listed:${e.list}:${art ? art.words + "w" : "unreadable"}`); continue; }
     // A copy matched by the original's own id may carry the partner's headline.
     if (!e.orig && headlineOverlap(title, art.headline || "") < 0.6) { log(`listed:${e.list}:another story`); continue; }
     if (!credits(got.html, art, pub, got.url || e.url)) { log(`listed:${e.list}:uncredited`); continue; }
-    log(`listed:${e.list}:${art.words}w`);
-    return { type: "article", ...art, source: got.url || e.url, via: spec.via };
+    log(`listed:${e.list}:${art.words}w${locked ? "(sealed)" : ""}`);
+    return { type: "article", ...art, source: got.url || e.url, via: spec.via, ...(locked ? { seal: 1 } : {}) };
   }
   return null;
 }
@@ -211,6 +241,8 @@ export async function partnerFeed(name, index, { log = () => {}, limit = 30 } = 
   let fresh = 0;
   for (const e of entries) {
     if (e.checked && e.cv === CHECK_VERSION) continue;
+    // A link on the list's page that names no original is Mint's own story.
+    if (e.orig === "") { e.ok = false; e.why = "not a copy"; e.checked = new Date().toISOString(); e.cv = CHECK_VERSION; continue; }
     const spec = LISTINGS.find(s => s.list === e.list);
     const art = await check(e, feed.origin, spec.via);
     fresh++;

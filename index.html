@@ -1324,6 +1324,19 @@
               <button class="worker-save" onclick="saveJinaKey()">Save</button>
             </div>
             <div class="worker-status" id="jinaStatus"></div>
+
+            <div class="worker-help" style="margin-top:16px">
+              Unlock key. Stories read from web archives or from partners'
+              subscriber copies are published encrypted; this is the passphrase
+              set as the build's <span class="mono">SEAL_KEY</span> secret.
+              Stored only in this browser.
+            </div>
+            <div class="worker-row">
+              <input id="sealInput" class="worker-input" type="password" spellcheck="false"
+                     placeholder="Passphrase" aria-label="Unlock key">
+              <button class="worker-save" onclick="saveSealKey()">Save</button>
+            </div>
+            <div class="worker-status" id="sealStatus"></div>
           </div>
         </details>
       </div>
@@ -2156,8 +2169,8 @@ const QUALITY_DOMAINS = new Set([
 // Not stories, and off-topic AI items: the live fallback filters as the build
 // does. Copies of JUNK_TITLE, JUNK_URL and TOPICS.ai in scripts/editorial.mjs,
 // which explains each rule; test/editorial.test.mjs keeps them equal.
-const JUNK_TITLE = /\bwatch live\b|^(watch|listen)\s*(live)?\s*[:|—–-]|\blive ?stream\b|\bhow to watch\b|\bwhere to watch\b|\bwhat channel\b|\b(tv|radio)( and radio)? listings\b|\bstreaming guide\b|\bodds\b.*\b(pick|prediction|spread|bets?)\b|\b(pick|prediction)s?,.*\bodds\b|\bbest bets?\b|\bparlay\b|\bplayer props\b|\bdfs\b|\bfantasy (football|baseball|basketball|hockey)\b.*\b(rankings|start|sit|waiver)|^podcast\b|\bpodcast:|\b(our|the|this week's) podcast\b|\bad[- ]free\b|\bepisode \d+\b|^the download:|\bnewsletter\b|^(the )?(morning|evening|weekend|daily) (briefing|edition|report|digest)\b|\bopen thread\b|\bdiscussion (post|thread)\b|\bgift subscriptions?\b|\bgive the gift of\b|\bsubscription discount\b|\bmost rec.d users\b|\bweek in review\b|\bwhat we're reading\b|\blinks for\b|\bcrossword\b|\bwordle\b|\bconnections (hints|answers)\b|\bspelling bee\b|\bsudoku\b|\bhoroscope|\bnews quiz\b|\b\d+\s?(%|percent) off\b|\bdeals? (on|of the day)\b|\bblack friday\b|\bcyber monday\b|\bprime day\b|\bpromo codes?\b|\bcoupon codes?\b|\bgift guide\b|\bphotos? of the (day|week)\b|\bpictures of the (day|week)\b|^(in pictures|photos)\s*[:|—–-]|^best of 20\d\d:.*\bpicks\b|\bto join the atlantic\b|\bjoins? (our|the) (staff|masthead)\b|^sponsored\b|\(sponsored\)|\bsponsored content\b|\bpaid post\b|\bpartner content\b/i;
-const JUNK_URL = /\/(videos?|audio|podcasts?|newsletters?|coupons|shopping|crosswords?|puzzles|sponsored|paid-post|partner-content|press-releases?|betting|picks)\//i;
+const JUNK_TITLE = /\bwatch live\b|^(watch|listen)\s*(live)?\s*[:|—–-]|\blive ?stream\b|\bhow to watch\b|\bwhere to watch\b|\bwhat channel\b|\b(tv|radio)( and radio)? listings\b|\bstreaming guide\b|\bodds\b.*\b(pick|prediction|spread|bets?)\b|\b(pick|prediction)s?,.*\bodds\b|\bbest bets?\b|\bparlay\b|\bplayer props\b|\bdfs\b|\bfantasy (football|baseball|basketball|hockey)\b.*\b(rankings|start|sit|waiver)|^podcast\b|\bpodcast:|\b(our|the|this week's) podcast\b|\bad[- ]free\b|\bepisode \d+\b|^the download:|\bnewsletter\b|^(the )?(morning|evening|weekend|daily) (briefing|edition|report|digest)\b|\bopen thread\b|\bdiscussion (post|thread)\b|\bgift subscriptions?\b|\bgive the gift of\b|\bsubscription discount\b|\bmost rec.d users\b|\bweek in review\b|\bwhat we're reading\b|\blinks for\b|\bcrossword\b|\bwordle\b|\bconnections (hints|answers)\b|\bspelling bee\b|\bsudoku\b|\bhoroscope|\bquiz(zes)?\b|\badvent calendar\b|\b\d+\s?(%|percent) off\b|\bdeals? (on|of the day)\b|\bblack friday\b|\bcyber monday\b|\bprime day\b|\bpromo codes?\b|\bcoupon codes?\b|\bgift guide\b|\bphotos? of the (day|week)\b|\bpictures of the (day|week)\b|^(in pictures|photos)\s*[:|—–-]|^best of 20\d\d:.*\bpicks\b|\bto join the atlantic\b|\bjoins? (our|the) (staff|masthead)\b|^sponsored\b|\(sponsored\)|\bsponsored content\b|\bpaid post\b|\bpartner content\b/i;
+const JUNK_URL = /\/(videos?|audio|podcasts?|newsletters?|coupons|shopping|crosswords?|puzzles|quiz(zes)?|galler(y|ies)|sponsored|paid-post|partner-content|press-releases?|betting|picks)\//i;
 const AI_TOPIC = /\b(AI|A\.I\.|artificial intelligence|machine learning|deep learning|LLMs?|large language models?|chatbots?|ChatGPT|GPT-?\d\w*|OpenAI|Anthropic|Claude|Gemini|DeepMind|Copilot|Mistral|Llama|xAI|Grok|Perplexity|Hugging ?Face|neural (net|network)s?|generative|deepfakes?|superintelligence|AGI|data cent(er|re)s?|Nvidia|GPUs?|frontier (model|lab)s?|AI agents?|agentic)\b/i;
 function isJunkStory(item) {
   if (JUNK_TITLE.test(item.title || "")) return true;
@@ -2939,7 +2952,8 @@ function clusterStories(items, threshold = 1.8) {
 }
 
 // A story the build read in full, from a quality source, with a picture.
-const storyReadable = (i) => Boolean(i.a) && !i.am && !i.ar;
+// A sealed story (`as`) opens only with the unlock key saved.
+const storyReadable = (i) => Boolean(i.a) && !i.am && !i.ar && (!i.as || hasSealKey());
 function repScore(i) {
   return (storyReadable(i) ? 30 : 0) + (isQualitySource(i.link) ? 10 : 0)
     + (i.image ? 6 : 0) + rankScore(i) * 0.2;
@@ -4181,6 +4195,7 @@ async function loadFeed() {
     PREBUILT_MARKETS = prebuilt.markets || null;
     if (prebuilt.deep?.length) PREBUILT_DEEP = prebuilt.deep;
     CAT_HALFLIFE = prebuilt.halfLife || {};
+    SEAL_CHECK = prebuilt.sealCheck || null;
     renderFeed(prebuilt.categories);
     document.getElementById("feedNotice")?.remove();
     showFeedAge(prebuilt.generatedAt);
@@ -6072,7 +6087,12 @@ async function fetchArticle(url, _isRetry = false) {
   // costs one small request, and paywalled pieces are already resolved.
   try {
     loadingSub.textContent = "Opening…";
-    const entry = await loadPrebuiltArticle(url);
+    let entry = await loadPrebuiltArticle(url);
+    if (entry?.sealed) {
+      const open = await unsealEntry(entry);
+      logMethod("prefetched", open ? "ok" : "fail", open ? "Unsealed" : hasSealKey() ? "Unlock key doesn't open it" : "Sealed: no unlock key saved");
+      entry = open;
+    }
     const article = entry && articleFromEntry(entry, url);
     if (article) {
       logMethod("prefetched", "ok", `${article.paragraphs.length} paragraphs`);
@@ -6642,6 +6662,8 @@ function renderPanel() {
   if (WORKER_BASE) setWorkerStatus("ok", `Using ${WORKER_BASE.replace(/^https?:\/\//, "")}`);
   const jinaEl = document.getElementById("jinaStatus");
   if (jinaEl && getJinaKey()) { jinaEl.className = "worker-status ok"; jinaEl.textContent = "Key configured."; }
+  const sealEl = document.getElementById("sealStatus");
+  if (sealEl && hasSealKey()) { sealEl.className = "worker-status ok"; sealEl.textContent = "Unlock key saved."; }
 }
 
 function setWorkerStatus(kind, msg) {
@@ -6688,6 +6710,60 @@ async function saveWorkerBase() {
   } catch (e) {
     setWorkerStatus("bad", `Couldn't reach it: ${e.message || e}`);
   }
+}
+
+// ── Sealed articles ──────────────────────────────────────────────────────
+// The same derivation as scripts/seal.mjs: PBKDF2-SHA256 over the passphrase,
+// then AES-GCM. Change both together.
+const SEAL_SALT = "daylight-seal-v1";
+const SEAL_ROUNDS = 150000;
+var SEAL_CHECK = null;                 // var: set by the feed loader, which may run first
+var SEAL_KEY_CACHE = null;             // [passphrase, CryptoKey]
+function hasSealKey() { return !!DB.get("sealKey", ""); }
+function unb64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+
+async function sealKeyFor(pass) {
+  if (!pass || !crypto?.subtle) return null;
+  if (SEAL_KEY_CACHE?.[0] === pass) return SEAL_KEY_CACHE[1];
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: enc.encode(SEAL_SALT), iterations: SEAL_ROUNDS, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  SEAL_KEY_CACHE = [pass, key];
+  return key;
+}
+
+async function openSealed(sealed, key) {
+  if (!key || sealed?.v !== 1) return null;
+  try {
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(sealed.iv) }, key, unb64(sealed.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  } catch { return null; }
+}
+
+/** A sealed entry with its paragraphs restored, or null. */
+async function unsealEntry(entry) {
+  const paragraphs = await openSealed(entry.sealed, await sealKeyFor(DB.get("sealKey", "")));
+  if (!Array.isArray(paragraphs)) return null;
+  const { sealed, ...rest } = entry;
+  return { ...rest, paragraphs };
+}
+
+async function saveSealKey() {
+  const input = document.getElementById("sealInput");
+  const el = document.getElementById("sealStatus");
+  const set = (kind, msg) => { if (el) { el.className = "worker-status " + kind; el.textContent = msg; } };
+  const raw = (input?.value || "").trim();
+  if (!raw) { DB.set("sealKey", ""); set("busy", "Cleared."); return; }
+  set("busy", "Checking…");
+  if (SEAL_CHECK && (await openSealed(SEAL_CHECK, await sealKeyFor(raw))) !== "ok") {
+    set("bad", "That passphrase doesn't match the build's SEAL_KEY.");
+    return;
+  }
+  DB.set("sealKey", raw);
+  if (input) input.value = "";
+  set("ok", SEAL_CHECK ? "Saved. Sealed stories will open." : "Saved (not checked: the feed carries no sealed stories yet).");
 }
 
 async function saveJinaKey() {
