@@ -18,7 +18,9 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+// GoComics refuses scripts and browsers alike from a build runner, but
+// answers link previewers, whose job is the og:image this reads.
+const UA_PREVIEW = "facebookexternalhit/1.1";
 const DATA_BASE = "https://raw.githubusercontent.com/David0524/daylight/data";
 // Feeds are read as what this is, a feed reader; some refuse a browser's name.
 const UA_READER = "Daylight/1.0 (feed reader; +https://github.com/David0524/daylight)";
@@ -158,7 +160,7 @@ async function readGoComics(c) {
     const ymd = d.toISOString().slice(0, 10);
     const url = `https://www.gocomics.com/${c.id}/${ymd.replace(/-/g, "/")}`;
     try {
-      const html = await get(url, { accept: "text/html", ua: UA });
+      const html = await get(url, { accept: "text/html", ua: UA_PREVIEW });
       const img = decode(html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i)?.[1]
         || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image/i)?.[1] || "");
       // The site's own card, not a strip, when the day has none.

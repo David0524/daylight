@@ -244,7 +244,7 @@ has room to open. A change of screen size or type size re-sets the edition.
 | Part | Source |
 |---|---|
 | Stories | the published feed and its article text (`a/<id>.json`) |
-| Comics, word of the day | `paper.json` on the `data` branch, written by `scripts/paper.mjs` during the feed build: xkcd (JSON API), SMBC, Cyanide & Happiness, Poorly Drawn Lines and PBF (their feeds), GoComics strips and The New Yorker's daily cartoon when they answer (they refuse some clients), and Merriam-Webster's word-of-the-day feed. Each is carried over from the last build when it fails. |
+| Comics, word of the day | `paper.json` on the `data` branch, written by `scripts/paper.mjs` during the feed build: xkcd (JSON API), SMBC, Cyanide & Happiness, Poorly Drawn Lines and PBF (their feeds), GoComics strips (Calvin and Hobbes, Peanuts, Garfield, Pearls Before Swine; their pages answer only link previewers, so the build asks as one, for the `og:image`) and The New Yorker's daily cartoon when it answers, and Merriam-Webster's word-of-the-day feed. Each is carried over from the last build when it fails. |
 | Meditation | `paper/stoic.json`: 415 passages from George Long's public-domain translations of the *Meditations* and the *Enchiridion* (Project Gutenberg #15877 and #10661), cut by `research/stoic-extract.mjs` |
 | Prompts | `paper/prompts.json`: 60 writing prompts and 39 thought experiments, each credited |
 | On This Day | Wikipedia's REST feed, fetched by the phone |
