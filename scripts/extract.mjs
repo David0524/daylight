@@ -288,9 +288,14 @@ const JUNK = [
   /^\d{1,2}:\d{2} [AP]M [A-Z]{2,4} · /,                       // "1:31 PM PDT · October 4, 2026"
 ];
 
+// Headings of the page's own boxes of other stories. Skipped, never taken as
+// the end of the story: Al Jazeera puts its box inside the article.
+const SECTION_HEADS = [
+  /^(most popular|most read|more from [\w' ]{2,30}|recommended( stories)?|you might also like|read next|up next)$/i,
+];
+
 // Everything from one of these on is after the article.
 const TERMINATORS = [
-  /^(most popular|most read|more from [\w' ]{2,30}|recommended( stories)?|you might also like|read next|up next)$/i,
   /^citation: .{10,300}\bretrieved \d{1,2} [a-z]+ \d{4}/i,      // phys.org's footer
   /^this document is subject to copyright\b/i,
   /^who'?s behind this story\??$/i,
@@ -380,6 +385,7 @@ function blocksFrom(root, skip = []) {
       if (linkText.length > text.length * 0.6) continue;
     }
     if (TERMINATORS.some(re => re.test(text))) break;
+    if (SECTION_HEADS.some(re => re.test(text))) continue;
     if (JUNK.some(re => re.test(text)) || skip.some(re => re.test(text))) continue;
     if (WALL.some(w => text.toLowerCase().includes(w)) && text.length < 300) continue;
     const key = text.toLowerCase();
