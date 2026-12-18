@@ -894,6 +894,10 @@
     background: linear-gradient(transparent, var(--bg));
   }
   .reader-body { padding: 24px 24px 0; }
+  .send-bookmarklet {
+    display: inline-block; margin-left: 4px; padding: 3px 10px; border-radius: 999px;
+    background: var(--input-bg); color: var(--gold); text-decoration: none; cursor: grab;
+  }
   .reader-meta-pill {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 3px 10px; border-radius: 20px;
@@ -1390,6 +1394,33 @@
           </div>
           <div class="group" id="historyList"><div class="panel-empty">No history yet</div></div>
         </div>
+        <details class="panel-section settings" id="sendSection">
+          <summary class="panel-heading"><span>Send to Daylight</span><span class="settings-hint">From your browser</span></summary>
+          <div class="group group-pad">
+            <div class="worker-help">
+              Some sites let people read them but turn servers away, and a
+              paper you subscribe to shows its whole story only in your own
+              browser. This bookmark brings the page you're reading into
+              Daylight. The page goes straight from your browser to this one,
+              through no server.
+            </div>
+            <div class="worker-help" style="margin-top:12px">
+              On a computer, drag this to your bookmarks bar:
+              <a id="sendBookmarklet" class="send-bookmarklet" href="#" onclick="event.preventDefault()">Send to Daylight</a>
+            </div>
+            <div class="worker-help" style="margin-top:12px">
+              On iPhone or iPad: tap Copy, bookmark any page in Safari, then
+              edit the bookmark: name it Send to Daylight and paste over its
+              address.
+            </div>
+            <div class="worker-row">
+              <button class="worker-save" id="sendCopyBtn" onclick="copySendBookmarklet()">Copy</button>
+            </div>
+            <div class="worker-help" style="margin-top:12px">
+              Then, on any article, tap the bookmark.
+            </div>
+          </div>
+        </details>
         <details class="panel-section settings" id="workerSection">
           <summary class="panel-heading"><span>Reading sources</span><span class="settings-hint">Advanced</span></summary>
           <div class="group group-pad">
@@ -4728,6 +4759,128 @@ feedLoaded.then(() => {
   });
 })();
 
+// ── Send to Daylight ──────────────────────────────────────────────────────────
+// Some sites let any person read them but refuse servers (Forbes, Politico,
+// Reuters), and a subscriber's own browser already has the whole of a paper
+// they pay for. The Send to Daylight bookmark hands Daylight the page the
+// browser has open: it keeps the page's body and its metadata, compresses
+// them, and opens Daylight with them after the # of the address -- the part
+// of an address a browser never sends to any server -- so the text goes from
+// the reader's browser to the same browser's Daylight and nowhere else.
+
+function sendBookmarkletSource(app) {
+  // Plain ES2017 and no outside names: this runs on the article's own page.
+  return `(async function(){
+var app=${JSON.stringify(app)},w=null;
+try{w=window.open("about:blank","_blank")}catch(e){}
+function pack(root){
+  var c=root.cloneNode(true);
+  c.querySelectorAll("script,style,link,svg,template,canvas,form,button,input,select,textarea").forEach(function(e){e.remove()});
+  var head=[].slice.call(document.querySelectorAll('title,meta,link[rel="canonical"],script[type="application/ld+json"]')).map(function(e){return e.outerHTML}).join("");
+  return JSON.stringify({u:location.href,h:"<html><head>"+head+"</head><body>"+c.innerHTML+"</body></html>"});
+}
+async function code(s){
+  var b,t="",k="p";
+  if(window.CompressionStream){b=new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());k="g"}
+  else b=new TextEncoder().encode(s);
+  for(var i=0;i<b.length;i+=8192)t+=String.fromCharCode.apply(null,b.subarray(i,i+8192));
+  return k+btoa(t).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+}
+var d=await code(pack(document.body));
+if(d.length>1500000)d=await code(pack(document.querySelector("article")||document.querySelector("main")||document.body));
+var to=app+"#page="+d;
+if(w&&!w.closed)w.location.href=to;else location.href=to;
+})()`;
+}
+
+function sendBookmarkletHref() {
+  const app = location.origin + location.pathname.replace(/index\.html$/, "");
+  return "javascript:" + encodeURIComponent(sendBookmarkletSource(app).replace(/\n\s*/g, ""));
+}
+
+// The article in a page sent from the reader's browser. The page is whatever
+// the browser showed, so a subscriber's paper arrives whole and anyone else's
+// arrives as the preview its site shows them, labelled as one.
+function articleFromSentPage(url, html) {
+  let u;
+  try { u = new URL(url); if (!/^https?:$/.test(u.protocol)) return null; } catch { return null; }
+  let article = null;
+  try { article = extractArticle(html, u.href); } catch {}
+  if (!article || !(article.paragraphs || []).some(p => (p.text || "").length > 40)) return null;
+  // A wall page sent by mistake ("Access Denied", a bot check) isn't a story.
+  if (articleWords(article) < 40) return null;
+  const said = ((article.headline || "") + " " + article.paragraphs.slice(0, 3).map(p => p.text || "").join(" ")).toLowerCase();
+  if (articleWords(article) < 300 && (CHALLENGE_SIGNALS.some(sig => said.includes(sig))
+      || /\baccess (to this page )?(has been |is )?(blocked|denied)|checking your (connection|browser)|are you a robot|just a moment/.test(said))) return null;
+  article.url = u.href;
+  withPagePictures(article, { type: "html", text: html }, u.href);
+  const tail = article.paragraphs.filter(p => p.tag !== "img").slice(-3).map(p => p.text || "").join(" ");
+  if (WALL_TAIL_RE.test(tail)) article.partial = true;
+  article.fromBrowser = true;
+  article.wordCount = articleWords(article);
+  article.readTime = Math.max(1, Math.round(article.wordCount / 230));
+  return article;
+}
+
+// Sent pages are kept on this device (only), so going back to one, or
+// opening it again from history, doesn't ask a site that refuses servers.
+const SENT_KEY = "sentPages";
+function rememberSentPage(article) {
+  const keep = DB.get(SENT_KEY, []).filter(a => a.url !== article.url);
+  keep.unshift({ ...article, paragraphs: article.paragraphs, sentAt: Date.now() });
+  while (keep.length && JSON.stringify(keep).length > 2_000_000) keep.pop();
+  DB.set(SENT_KEY, keep.slice(0, 25));
+}
+function sentPageFor(url) {
+  const key = u => { try { const x = new URL(u); return x.hostname.replace(/^www\./, "") + x.pathname.replace(/\/$/, ""); } catch { return u; } };
+  const hit = DB.get(SENT_KEY, []).find(a => key(a.url) === key(url));
+  return hit ? { ...hit, fromBrowser: true } : null;
+}
+
+async function decodeSentPage(code) {
+  const kind = code[0], b64 = code.slice(1).replace(/-/g, "+").replace(/_/g, "/");
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  let stream = new Blob([bytes]).stream();
+  if (kind === "g") stream = stream.pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(stream).text());
+}
+
+function showSentPage(url, html) {
+  const article = articleFromSentPage(url, html);
+  urlInput.value = article ? article.url : url;
+  state.lastUrl = url;
+  pushHistory(url);
+  if (!article) {
+    const hintEl = document.getElementById("errorHint");
+    if (hintEl) hintEl.textContent = "Daylight couldn't find an article in the page your browser sent. If the story is still loading there, wait for it, then send it again.";
+    const errorLogEl = document.getElementById("errorLog");
+    if (errorLogEl) errorLogEl.innerHTML = "";
+    showView("error");
+    return;
+  }
+  rememberSentPage(article);
+  renderReader(article);
+}
+
+async function copySendBookmarklet() {
+  const btn = document.getElementById("sendCopyBtn");
+  const text = sendBookmarkletHref();
+  try { await navigator.clipboard.writeText(text); if (btn) { btn.textContent = "✓ Copied"; setTimeout(() => btn.textContent = "Copy", 1800); } }
+  catch { window.prompt("Copy:", text); }
+}
+{ const a = document.getElementById("sendBookmarklet"); if (a) a.href = sendBookmarkletHref(); }
+
+(async function openSentPage() {
+  const m = location.hash.match(/^#page=([gp][A-Za-z0-9_-]+)$/);
+  if (!m) return;
+  try { history.replaceState(null, "", location.pathname); } catch {}
+  let data;
+  try { data = await decodeSentPage(m[1]); } catch { return; }
+  if (!data || typeof data.u !== "string" || typeof data.h !== "string") return;
+  await Promise.race([feedLoaded, new Promise(r => setTimeout(r, 4000))]);
+  showSentPage(data.u, data.h);
+})();
+
 // ── Render reader ─────────────────────────────────────────────────────────────
 
 function escHtml(str) {
@@ -4765,6 +4918,8 @@ function renderReader(article) {
     ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">${{ audio: "🎧 A radio story — this is the text published with it", gallery: "▦ A gallery — its pictures and captions", quiz: "? A puzzle — its questions and clues" }[article.media] || "▶ A video story — this is the text published with it"} · <a href="${escHtml(article.url)}" target="_blank" rel="noopener">${{ audio: "Listen", gallery: "See the photos", quiz: "Play it" }[article.media] || "Watch"}</a></div>`
     : article.via
     ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Licensed copy via ${escHtml(article.via)}</div>`
+    : article.fromBrowser && !article.partial
+    ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> From your browser</div>`
     : article.archived && !article.partial
     ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Archived copy · Internet Archive, ${escHtml(new Date(article.archived + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", year: "numeric" }))}</div>`
     : article.partial
@@ -7099,7 +7254,7 @@ async function licensedCopyLive(url) {
 // MSN or in another outlet that runs it with credit. The longer one is shown.
 async function fetchArticle(url, _isRetry = false) {
   const article = await fetchArticleOnce(url, _isRetry);
-  if (_isRetry || !article || article.metaOnly || article.media || article.copyTried || article.fromBuild && !article.partial) return article;
+  if (_isRetry || !article || article.metaOnly || article.media || article.copyTried || (article.fromBuild || article.fromBrowser) && !article.partial) return article;
   const tail = (article.paragraphs || []).slice(-3).map(p => p.text || "").join(" ");
   let host = "";
   try { host = new URL(url).hostname.replace(/^www\./, ""); } catch {}
@@ -7128,6 +7283,9 @@ async function fetchArticleOnce(url, _isRetry = false) {
   } catch {}
   const loadingSub = document.getElementById("loadingSub");
   const host = (() => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+
+  // A page sent from this browser (Send to Daylight) is the reader's own copy.
+  if (!state.forceLive) { const sent = sentPageFor(url); if (sent) return sent; }
 
   // ── Prefetched text ──────────────────────────────────────────────────────
   // The build reads every story in the feed ahead of time, from the server
@@ -7518,7 +7676,7 @@ function readerFailureNote() {
   if (rateLimited && onSharedKey) {
     return "Couldn't load the full text — the shared reader key is being rate-limited. Adding your own free key under the ⋯ tab fixes this for paywalled sites.";
   }
-  return "Couldn't load the full text for this one. Open the original to read it.";
+  return "Couldn't load the full text for this one. Open the original, then use Send to Daylight (set it up under Saved) to read it here.";
 }
 
 async function startRead(rawUrl, addToHistory = true, opts = {}) {

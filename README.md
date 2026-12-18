@@ -68,6 +68,17 @@ logos, icons, author photos and tracking pixels. Datawrapper and Flourish
 charts become pictures of themselves, and MSN copies get their pictures from
 MSN's own image list.
 
+**Send to Daylight.** Some sites let people read them but turn servers away
+(Forbes, Politico, Reuters), and a paper the reader subscribes to shows its
+whole story only in their own browser. The Send to Daylight bookmark, set up
+under Saved, hands Daylight the page the browser has open: its body and
+metadata, without scripts, compressed and put after the `#` of a Daylight
+address, the part a browser never sends to a server. Daylight reads the story
+out of it with the same extractor (pictures included), labels it "From your
+browser", and keeps it on the device so the link opens it again. A bot-check
+or "access denied" page is refused rather than shown. Tested in
+`test/send.test.mjs`.
+
 ### What makes the cut
 
 Each build gathers every candidate its feeds offer, then decides what to show
