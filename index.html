@@ -1273,6 +1273,436 @@
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
     transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+  /* ── The morning paper ──────────────────────────────────────────────────
+     The Daylight: a newspaper printed once a day, at 7:30, on the Day
+     paper only. Set as a newspaper is set, not as a feed: a nameplate with
+     its ears, a dateline bar, a folio on every inside page, section flags,
+     stories that start on a section front and jump inside ("Continued on
+     Page A4"), justified two-column body type at about thirty characters
+     a line, as a news column is, and pictures halftoned onto the sheet.
+     Each page is exactly one screen, laid out by measuring (see "Morning
+     paper" in the script), and turned like a Kindle's: instantly, with the
+     e-ink blink.
+       Type: a blackletter nameplate; Playfair Display for flags and
+       headlines; Source Serif 4 for body and decks; Libre Franklin --
+       Franklin Gothic being the newspaper's own sans -- for kickers,
+       bylines, folios and jump lines. */
+  .np {
+    --s: 1;
+    --np-ink: oklch(22% 0.012 60);
+    --np-grey: oklch(42% 0.012 65);
+    --np-hair: color-mix(in srgb, var(--np-ink) 38%, transparent);
+    --np-m: calc(15px * var(--s));
+    --np-gut: calc(13px * var(--s));
+    --np-head: 'Playfair Display', Georgia, serif;
+    --np-body: 'Source Serif 4', Georgia, serif;
+    --np-sans: 'Libre Franklin', 'Franklin Gothic Medium', 'Helvetica Neue', Arial, sans-serif;
+    --np-black: 'UnifrakturMaguntia', 'Old English Text MT', serif;
+    position: absolute; inset: 0; z-index: 60;
+    background-color: var(--bg);
+    background-image: var(--fibers), var(--grain), var(--mottle);
+    background-size: 360px 360px, 128px 128px, 640px 640px;
+    color: var(--np-ink);
+    overflow: hidden; touch-action: pan-y pinch-zoom;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    font-synthesis: none;
+  }
+  .np[hidden] { display: none; }
+  .np-pages { position: absolute; inset: 0; }
+  .np-pages.setting { visibility: hidden; }
+  .np-page {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    padding: calc(var(--safe-top) + 8px) var(--np-m) calc(var(--safe-bottom) + 8px);
+    max-width: 720px; margin: 0 auto;
+  }
+  .np-page.on, .np-page.measuring { display: flex; }
+  /* Each page its own sheet: the Day paper's grain (the same tiles as
+     .paper-sheet), laid behind the type across the whole screen and moved
+     to a different part of the tile on every page, so turning a page
+     brings a new piece of paper rather than the same grain under new words.
+     The glass's etch stays still over it. */
+  body.matte .np-page::before {
+    content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 50vw); width: 100vw; z-index: -1; pointer-events: none;
+    background: var(--paper-fibres, none) var(--gx, 0) var(--gy, 0) / var(--paper-fibres-size, auto),
+                var(--paper-floc, none) var(--fx, 0) var(--fy, 0) / var(--paper-floc-size, auto);
+  }
+  .np-page { isolation: isolate; }
+  .np-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Shared type */
+  .np-kicker, .np-folio, .np-byline, .np-jump, .np-foot, .np-label, .np-credit, .np-dateline, .np-meta {
+    font-family: var(--np-sans); text-transform: uppercase; font-feature-settings: "lnum";
+  }
+  .np-kicker { font-weight: 700; font-size: calc(9.5px * var(--s)); letter-spacing: 0.13em; margin-bottom: calc(3px * var(--s)); }
+  .np-hed {
+    font-family: var(--np-head); font-weight: 700; line-height: 1.07; letter-spacing: -0.012em;
+    text-wrap: balance; color: var(--np-ink);
+  }
+  .np-deck { font-family: var(--np-body); font-style: italic; font-size: calc(13.5px * var(--s)); line-height: 1.3; color: var(--np-grey); text-wrap: pretty; }
+  .np-byline { font-weight: 600; font-size: calc(8.8px * var(--s)); letter-spacing: 0.11em; color: var(--np-grey); margin: calc(5px * var(--s)) 0 calc(6px * var(--s)); }
+  .np-byline b { color: var(--np-ink); font-weight: 700; }
+  .np-label { font-weight: 800; font-size: calc(10px * var(--s)); letter-spacing: 0.16em; }
+  .np-ref {
+    display: inline-block; font-family: var(--np-sans); font-weight: 700; font-size: calc(8.3px * var(--s));
+    letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid currentColor; padding: 0 calc(3px * var(--s));
+    line-height: 1.45; vertical-align: 0.12em; white-space: nowrap; font-style: normal;
+  }
+  .np-ref:empty { display: none; }
+
+  /* Folio: the line at the head of every inside page. */
+  .np-folio {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    font-weight: 600; font-size: calc(8.8px * var(--s)); letter-spacing: 0.12em;
+    border-bottom: 2px solid var(--np-ink); padding-bottom: calc(4px * var(--s)); flex: none;
+  }
+  .np-mini { font-family: var(--np-black); text-transform: none; font-size: calc(17px * var(--s)); letter-spacing: 0; font-weight: 400; line-height: 1; }
+  .np-folio b { font-weight: 800; }
+
+  /* Section flag: the section's name set large, a line of italic beside it. */
+  .np-flag {
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
+    border-bottom: 1px solid var(--np-ink); padding: calc(7px * var(--s)) 0 calc(6px * var(--s)); margin-bottom: calc(9px * var(--s)); flex: none;
+  }
+  .np-flag h2 {
+    font-family: var(--np-head); font-style: italic; font-weight: 900; font-size: calc(35px * var(--s));
+    line-height: 0.95; letter-spacing: -0.02em; white-space: nowrap;
+  }
+  .np-flag p { font-family: var(--np-body); font-style: italic; font-size: calc(11.5px * var(--s)); line-height: 1.25; color: var(--np-grey); text-align: right; max-width: 48%; text-wrap: balance; }
+  .np-flag.small h2 { font-size: calc(25px * var(--s)); }
+
+  /* Footer: the edition box and the page count. */
+  .np-foot {
+    display: flex; justify-content: space-between; align-items: center; flex: none;
+    border-top: 1px solid var(--np-ink); padding-top: calc(5px * var(--s)); margin-top: calc(6px * var(--s));
+    font-weight: 700; font-size: calc(8.5px * var(--s)); letter-spacing: 0.15em;
+  }
+  .np-ed { border: 1.25px solid var(--np-ink); padding: calc(2px * var(--s)) calc(6px * var(--s)); }
+  .np-pn { font-family: var(--np-body); text-transform: none; letter-spacing: 0; font-weight: 600; font-size: calc(12px * var(--s)); font-variant-numeric: oldstyle-nums; }
+
+  /* Body type: a news column. Justified and hyphenated, paragraphs
+     indented rather than spaced, old-style figures, a rule between columns. */
+  .np-text { font-family: var(--np-body); font-size: calc(13.4px * var(--s)); line-height: 1.37; font-variant-numeric: oldstyle-nums proportional-nums; }
+  .np-cols {
+    column-count: 2; column-gap: var(--np-gut); column-fill: auto;
+    column-rule: 0.5px solid var(--np-hair); overflow: hidden; flex: 1 1 auto; min-height: 0;
+  }
+  .np-cols.one { column-count: 1; }
+  .np-text p {
+    text-align: justify; -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 6 3 3;
+    text-indent: 1.15em; widows: 2; orphans: 2; overflow-wrap: break-word;
+    font-variant-numeric: oldstyle-nums proportional-nums;
+  }
+  .np.hy .np-text p { -webkit-hyphens: manual; hyphens: manual; }
+  .np-text p.np-first, .np-text p.np-cont, .np-text h4 + p, .np-text blockquote + p, .np-text figure + p { text-indent: 0; }
+  .np-text p.np-split { text-align-last: justify; }
+  .np-text p.np-first::first-letter {
+    float: left; font-family: var(--np-head); font-weight: 700; font-size: 3.28em; line-height: 0.8;
+    margin: 0.07em 0.07em -0.05em 0; padding: 0;
+  }
+  .np-dl { font-family: var(--np-sans); font-weight: 700; font-size: 0.78em; letter-spacing: 0.06em; text-transform: uppercase; }
+  .np-text h4 {
+    font-family: var(--np-sans); font-weight: 800; font-size: calc(9.5px * var(--s)); letter-spacing: 0.12em; text-transform: uppercase;
+    margin: 0.75em 0 0.25em; break-after: avoid;
+  }
+  .np-text blockquote { font-style: italic; margin: 0.35em 0 0.35em 0.9em; text-align: left; }
+  .np-endmark { font-size: 0.7em; margin-left: 0.35em; vertical-align: 0.1em; }
+  .np-endnote {
+    font-family: var(--np-sans); font-weight: 700; font-size: calc(8.4px * var(--s)); letter-spacing: 0.1em;
+    text-transform: uppercase; margin-top: 0.7em; color: var(--np-grey); text-indent: 0 !important; text-align: left !important;
+  }
+  .np-m { display: inline-block; width: 0; height: 1em; vertical-align: baseline; }
+
+  /* Pictures: grey on the sheet; the Day finish's print screen ("print
+     screen" in the script) dots them as newsprint takes a photograph. */
+  .np-photo { position: relative; overflow: hidden; background: color-mix(in srgb, var(--np-ink) 12%, transparent); }
+  .np .np-photo img {
+    display: block; width: 100%; height: 100%; object-fit: cover;
+    filter: grayscale(1) contrast(1.14) brightness(1.03); mix-blend-mode: multiply;
+  }
+  .np-cap { font-family: var(--np-body); font-style: italic; font-size: calc(10.8px * var(--s)); line-height: 1.28; color: var(--np-grey); margin-top: calc(4px * var(--s)); text-align: left; text-indent: 0; }
+  .np-byrow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 10px; margin: calc(5px * var(--s)) 0 calc(7px * var(--s)); }
+  .np-byrow .np-byline { margin: 0; }
+  .np-byrow .np-credit { margin-left: auto; font-weight: 600; color: var(--np-grey); }
+  .np-credit { font-style: normal; font-weight: 700; font-size: calc(8px * var(--s)); letter-spacing: 0.1em; color: var(--np-ink); }
+  .np-fig { break-inside: avoid; margin: 0.3em 0 0.65em; }
+  .np-fig .np-photo { margin: 0 auto; }
+
+  .np-jump {
+    flex: none; font-weight: 700; font-size: calc(8.6px * var(--s)); letter-spacing: 0.12em; text-align: right;
+    padding-top: calc(4px * var(--s));
+  }
+  .np-jump span { cursor: pointer; }
+
+  /* ── Front page ── */
+  .np-nameplate {
+    font-family: var(--np-black); font-weight: 400; text-align: center; line-height: 1; white-space: nowrap;
+    margin: calc(2px * var(--s)) 0 calc(4px * var(--s)); flex: none; letter-spacing: 0.005em;
+  }
+  .np-dateline {
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; flex: none; white-space: nowrap;
+    border-top: 1px solid var(--np-ink); border-bottom: 1px solid var(--np-ink);
+    box-shadow: 0 2px 0 -0.5px var(--bg), 0 3px 0 -0.5px var(--np-ink);
+    padding: calc(3px * var(--s)) 0; margin-bottom: calc(8px * var(--s));
+    font-weight: 600; font-size: calc(8px * var(--s)); letter-spacing: 0.1em;
+  }
+  .np-dateline > :nth-child(2) { text-align: center; }
+  .np-dateline > :last-child { text-align: right; }
+  .np-banner { font-size: calc(27px * var(--s)); line-height: 1.04; letter-spacing: -0.02em; }
+  .np-lead-deck { margin: calc(5px * var(--s)) 0 calc(7px * var(--s)); }
+  .np-lead .np-photo { width: 100%; }
+  .np-lead { flex: none; }
+  .np-second {
+    flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--np-gut);
+    border-top: 2px solid var(--np-ink); margin-top: calc(7px * var(--s)); padding-top: calc(6px * var(--s));
+    background: linear-gradient(var(--np-hair), var(--np-hair)) center / 0.5px 100% no-repeat;
+  }
+  .np-second.solo { grid-template-columns: 1fr; background: none; }
+  .np-second.solo .np-deck { max-width: 34em; }
+  .np-second .np-hed { font-size: calc(15.5px * var(--s)); line-height: 1.12; }
+  .np-second .np-deck { font-size: calc(11.5px * var(--s)); margin-top: 3px; }
+  .np-inside {
+    flex: none; margin-top: calc(7px * var(--s)); border-top: 1px solid var(--np-ink); padding-top: calc(4px * var(--s));
+    font-family: var(--np-sans); font-size: calc(8.6px * var(--s)); line-height: 1.6; letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .np-inside b { font-weight: 800; letter-spacing: 0.14em; margin-right: 4px; }
+  .np-inside-list > span { white-space: nowrap; margin-right: 8px; font-weight: 600; }
+  .np-inside em { font-style: normal; font-weight: 800; }
+
+  /* ── Section front ── */
+  .np-sec-lead { flex: none; padding-top: calc(7px * var(--s)); }
+  .np-sec-lead .np-hed { font-size: calc(23px * var(--s)); }
+  .np-sec-lead .np-deck { margin-top: calc(4px * var(--s)); }
+  .np-sec-lead .np-photo { margin-top: calc(7px * var(--s)); }
+  .np-briefs {
+    flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--np-gut);
+    border-top: 2px solid var(--np-ink); margin-top: calc(6px * var(--s));
+    background: linear-gradient(var(--np-hair), var(--np-hair)) center / 0.5px 100% no-repeat;
+  }
+  .np-briefs .np-label { grid-column: 1 / -1; padding: calc(5px * var(--s)) 0 calc(1px * var(--s)); background: var(--bg); }
+  .np-brief { padding: calc(5px * var(--s)) 0; border-bottom: 0.5px solid var(--np-hair); }
+  .np-brief .np-kicker { font-size: calc(8px * var(--s)); margin-bottom: 2px; color: var(--np-grey); }
+  .np-brief .np-t { font-family: var(--np-body); font-weight: 700; font-size: calc(13px * var(--s)); line-height: 1.2; text-wrap: pretty; }
+
+  /* ── Jump page: a story continued ── */
+  .np-jumphead { flex: none; padding: calc(7px * var(--s)) 0 calc(6px * var(--s)); border-bottom: 0.5px solid var(--np-hair); margin-bottom: calc(7px * var(--s)); }
+  .np-jumphead .np-kicker { display: flex; justify-content: space-between; color: var(--np-grey); }
+  .np-jumphead .np-hed { font-size: calc(19px * var(--s)); font-style: italic; }
+
+  /* ── Lists: the Briefing and "More in" ── */
+  .np-list { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .np-wire { display: grid; grid-template-columns: calc(22px * var(--s)) 1fr; gap: 0 calc(8px * var(--s)); padding: calc(7px * var(--s)) 0; border-bottom: 0.5px solid var(--np-hair); }
+  .np-wire .np-n { font-family: var(--np-head); font-weight: 700; font-size: calc(22px * var(--s)); line-height: 0.95; font-variant-numeric: lining-nums; }
+  .np-wire .np-t { font-family: var(--np-body); font-weight: 700; font-size: calc(14.5px * var(--s)); line-height: 1.2; text-wrap: pretty; }
+  .np-wire .np-deck { font-size: calc(12px * var(--s)); margin-top: 2px; }
+  .np-meta { font-weight: 700; font-size: calc(8px * var(--s)); letter-spacing: 0.1em; color: var(--np-grey); margin-top: 3px; }
+  .np-meta .np-ref { color: var(--np-ink); margin-left: 4px; }
+  .np-more-item { padding: calc(7px * var(--s)) 0; border-bottom: 0.5px solid var(--np-hair); }
+  .np-more-item .np-t { font-family: var(--np-body); font-weight: 700; font-size: calc(15px * var(--s)); line-height: 1.18; text-wrap: pretty; }
+  .np-more-item .np-deck { font-size: calc(12px * var(--s)); margin-top: 2px; }
+  .np-index { margin-top: calc(8px * var(--s)); border: 1.25px solid var(--np-ink); padding: calc(6px * var(--s)) calc(8px * var(--s)); }
+  .np-index-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; margin-top: 4px; }
+  .np-index-grid span { display: flex; justify-content: space-between; font-family: var(--np-body); font-size: calc(12px * var(--s)); border-bottom: 0.5px dotted var(--np-hair); }
+  .np-index-grid em { font-style: normal; font-family: var(--np-sans); font-weight: 700; font-size: 0.78em; letter-spacing: 0.06em; }
+
+  /* ── The Almanac ── */
+  .np-blocks { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .np-blk { padding: calc(8px * var(--s)) 0; border-bottom: 2px solid var(--np-ink); }
+  /* Whatever opens a page sits the flag's own distance under it. */
+  .np-list > :first-child, .np-blocks > :first-child { padding-top: 0; }
+  .np-blk:last-child { border-bottom: 0; }
+  .np-word { display: grid; grid-template-columns: 38% 1fr; gap: 12px; }
+  .np-word h3 { font-family: var(--np-body); font-weight: 700; font-size: calc(25px * var(--s)); line-height: 1.05; margin-top: 4px; overflow-wrap: anywhere; }
+  .np-word .np-say { font-family: var(--np-body); font-size: calc(10.5px * var(--s)); color: var(--np-grey); margin-top: 3px; }
+  .np-word .np-say i { font-style: italic; }
+  .np-word p { font-family: var(--np-body); font-size: calc(12.5px * var(--s)); line-height: 1.32; }
+  .np-word p.np-use { font-style: italic; color: var(--np-grey); margin-top: 4px; font-size: calc(11.5px * var(--s)); }
+  .np-stoic .np-pull {
+    font-family: var(--np-head); font-style: italic; font-weight: 700; font-size: calc(21px * var(--s)); line-height: 1.12;
+    margin: calc(5px * var(--s)) 0 calc(6px * var(--s)); text-wrap: balance;
+  }
+  .np-stoic .np-text p { font-size: calc(12.4px * var(--s)); line-height: 1.36; }
+  .np-stoic .np-cols { height: auto; overflow: visible; column-fill: balance; }
+  .np-stoic .np-src { font-family: var(--np-sans); font-weight: 700; font-size: calc(8.6px * var(--s)); letter-spacing: 0.12em; text-transform: uppercase; margin-top: calc(6px * var(--s)); }
+  .np-stoic .np-src i { font-family: var(--np-body); text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 1.2em; color: var(--np-grey); }
+  .np-prompt { position: relative; border: 2.5px solid var(--np-ink); padding: calc(15px * var(--s)) calc(11px * var(--s)) calc(9px * var(--s)); margin: calc(9px * var(--s)) 0 calc(2px * var(--s)); }
+  .np-blk.np-has-prompt { border-bottom: 0; }
+  .np-prompt .np-tab {
+    position: absolute; top: calc(-9px * var(--s)); left: calc(9px * var(--s)); background: var(--np-ink); color: var(--bg);
+    font-family: var(--np-sans); font-weight: 800; font-size: calc(9.5px * var(--s)); letter-spacing: 0.15em; text-transform: uppercase;
+    padding: calc(2px * var(--s)) calc(7px * var(--s));
+  }
+  .np-prompt h3 { font-family: var(--np-head); font-weight: 700; font-size: calc(16px * var(--s)); line-height: 1.22; }
+  .np-prompt .np-exp-name { font-family: var(--np-head); font-style: italic; font-weight: 800; font-size: calc(19px * var(--s)); }
+  .np-prompt p { font-family: var(--np-body); font-size: calc(12.6px * var(--s)); line-height: 1.34; margin-top: 4px; }
+  .np-prompt .np-how { font-style: italic; font-size: calc(10.5px * var(--s)); color: var(--np-grey); margin-top: 6px; }
+  .np-otd li { list-style: none; display: grid; grid-template-columns: calc(40px * var(--s)) 1fr; gap: 8px; padding: calc(4px * var(--s)) 0; border-bottom: 0.5px solid var(--np-hair); }
+  .np-otd li:last-child { border-bottom: 0; }
+  .np-otd .np-yr { font-family: var(--np-head); font-weight: 700; font-size: calc(15px * var(--s)); font-variant-numeric: lining-nums; }
+  .np-otd p { font-family: var(--np-body); font-size: calc(12.2px * var(--s)); line-height: 1.3; }
+  .np-sky { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; }
+  .np-sky-now { display: flex; align-items: flex-start; gap: 8px; }
+  .np-temp { font-family: var(--np-head); font-weight: 700; font-size: calc(40px * var(--s)); line-height: 0.9; font-variant-numeric: lining-nums; }
+  .np-temp sup { font-size: 0.45em; vertical-align: 0.95em; margin-left: 1px; }
+  .np-sky-words { font-family: var(--np-body); font-size: calc(12px * var(--s)); line-height: 1.32; }
+  .np-sky-words b { font-family: var(--np-head); font-size: 1.2em; display: block; }
+  .np-moon { text-align: center; font-family: var(--np-sans); font-weight: 700; font-size: calc(8px * var(--s)); letter-spacing: 0.1em; text-transform: uppercase; }
+  .np-moon svg { width: calc(46px * var(--s)); height: calc(46px * var(--s)); display: block; margin: 0 auto 3px; }
+  .np-hours { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 0.5px solid var(--np-hair); margin-top: calc(8px * var(--s)); padding-top: calc(5px * var(--s)); text-align: center; }
+  .np-hours div { font-family: var(--np-sans); font-weight: 700; font-size: calc(8.5px * var(--s)); letter-spacing: 0.06em; }
+  .np-hours svg { width: calc(20px * var(--s)); height: calc(20px * var(--s)); display: block; margin: 3px auto; }
+  .np-hours span { font-family: var(--np-body); font-weight: 600; font-size: calc(12px * var(--s)); letter-spacing: 0; }
+  .np-sun { display: flex; justify-content: space-between; font-family: var(--np-sans); font-size: calc(8.6px * var(--s)); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-top: calc(6px * var(--s)); }
+  .np-sun span { font-family: var(--np-body); text-transform: none; font-weight: 600; letter-spacing: 0; font-size: 1.35em; }
+  .np-wx { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ── Comics ── */
+  .np-strip { padding: calc(7px * var(--s)) 0 calc(9px * var(--s)); border-bottom: 1px solid var(--np-ink); }
+  .np-strip:last-child { border-bottom: 0; }
+  .np-strip header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: calc(5px * var(--s)); }
+  .np-strip h3 { font-family: var(--np-body); font-weight: 700; font-size: calc(15px * var(--s)); }
+  .np-strip header span { font-family: var(--np-sans); font-weight: 700; font-size: calc(8.2px * var(--s)); letter-spacing: 0.12em; text-transform: uppercase; text-align: right; }
+  .np-strip .np-art { margin: 0 auto; background: #fff; flex: none; }
+  /* A daily strip runs at the size it would have in print and slides past
+     under the finger, panel by panel, off both edges of the page: read along
+     the row as along a paper's, never turned on its side to fit. */
+  .np-reel {
+    display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+    margin: 0 calc(-1 * var(--np-m)); padding: 0 var(--np-m); scroll-padding: 0 var(--np-m);
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x;
+  }
+  .np-reel::-webkit-scrollbar { display: none; }
+  .np-reel .np-art { margin: 0; }
+  .np-reel::after { content: ""; flex: none; width: var(--np-m); }
+  .np-strip header em { font-family: var(--np-sans); font-style: normal; font-weight: 700; font-size: calc(8.2px * var(--s)); letter-spacing: 0.12em; text-transform: uppercase; color: var(--np-grey); white-space: nowrap; }
+  .np-reel-bar { height: 2px; margin-top: calc(5px * var(--s)); background: color-mix(in srgb, var(--np-ink) 14%, transparent); }
+  .np-reel-bar i { display: block; height: 100%; width: var(--seen, 30%); background: var(--np-ink); transition: width 0.08s linear; }
+  /* Line art is printed solid, not through a photograph's screen. */
+  body.matte .np .np-strip img, body.matte .np .np-zoom img { -webkit-mask-image: none; mask-image: none; }
+  .np .np-strip .np-art img { display: block; width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) contrast(1.06); mix-blend-mode: multiply; }
+  .np-strip .np-cap { text-align: center; }
+
+  /* ── Back page ── */
+  .np-back { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; text-align: center; gap: calc(12px * var(--s)); }
+  .np-back .np-nameplate { font-size: calc(44px * var(--s)); }
+  .np-back h3 { font-family: var(--np-head); font-style: italic; font-weight: 800; font-size: calc(24px * var(--s)); }
+  .np-back p { font-family: var(--np-body); font-size: calc(13.5px * var(--s)); line-height: 1.4; max-width: 30em; margin: 0 auto; }
+  .np-back .np-stats { font-family: var(--np-sans); font-weight: 700; font-size: calc(9px * var(--s)); letter-spacing: 0.13em; text-transform: uppercase; line-height: 1.8; }
+  .np-back .np-btns { display: flex; flex-direction: column; gap: 8px; align-items: center; margin-top: 6px; }
+  .np-btn {
+    font-family: var(--np-sans); font-weight: 800; font-size: calc(10px * var(--s)); letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--np-ink); background: none; border: 1.5px solid var(--np-ink); padding: calc(9px * var(--s)) calc(16px * var(--s)); cursor: pointer;
+  }
+  .np-btn.solid { background: var(--np-ink); color: var(--bg); }
+
+  /* Tappable things stay quiet, as print does; a press shows they answer. */
+  .np [data-read], .np [data-goto], .np [data-zoom] { cursor: pointer; }
+  .np [data-read]:active, .np [data-goto]:active { opacity: 0.55; }
+
+  /* ── The reading bar: shown by a tap at the top, as on a Kindle ── */
+  .np-bar {
+    position: absolute; left: 0; right: 0; top: 0; z-index: 5;
+    padding: calc(var(--safe-top) + 6px) 12px 10px;
+    background: var(--bg); border-bottom: 1.5px solid var(--np-ink);
+    display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px;
+    transform: translateY(-102%); visibility: hidden;
+  }
+  .np.bar-on .np-bar { transform: none; visibility: visible; }
+  .np-bar-title { text-align: center; font-family: var(--np-black); font-size: 22px; line-height: 1; }
+  .np-bar-title small { display: block; font-family: var(--np-sans); font-weight: 700; font-size: 8.5px; letter-spacing: 0.14em; text-transform: uppercase; margin-top: 3px; }
+  .np-bar button {
+    font-family: var(--np-sans); font-weight: 800; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+    background: none; border: 1.5px solid var(--np-ink); color: var(--np-ink); padding: 7px 9px; cursor: pointer;
+  }
+  .np-bar .np-bar-close { background: var(--np-ink); color: var(--bg); }
+  .np-progress { position: absolute; left: 0; bottom: -1.5px; height: 3px; background: var(--np-ink); width: var(--np-p, 0%); }
+  .np-sheet {
+    position: absolute; left: 0; right: 0; z-index: 4; top: 0; bottom: 0;
+    padding: calc(var(--safe-top) + 72px) 22px calc(var(--safe-bottom) + 20px);
+    background: var(--bg); overflow-y: auto; display: none;
+  }
+  .np.contents-on .np-sheet { display: block; }
+  .np-sheet h3 { font-family: var(--np-head); font-style: italic; font-weight: 900; font-size: 30px; border-bottom: 2px solid var(--np-ink); padding-bottom: 6px; margin-bottom: 4px; }
+  .np-toc { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 11px 0; border-bottom: 0.5px solid var(--np-hair); cursor: pointer; }
+  .np-toc b { font-family: var(--np-head); font-weight: 700; font-size: 19px; }
+  .np-toc small { display: block; font-family: var(--np-body); font-style: italic; font-size: 12.5px; color: var(--np-grey); margin-top: 1px; }
+  .np-toc span { font-family: var(--np-sans); font-weight: 800; font-size: 11px; letter-spacing: 0.1em; white-space: nowrap; }
+  .np-toc.here b { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+
+  /* The press: shown while an edition is set. */
+  .np-press {
+    position: absolute; inset: 0; z-index: 6; display: none; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 30px; text-align: center; background: inherit;
+  }
+  .np.pressing .np-press { display: flex; }
+  .np-press .np-nameplate { font-size: 46px; }
+  .np-press-line { font-family: var(--np-sans); font-weight: 700; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; min-height: 1.4em; }
+  .np-press-rule { width: 180px; height: 2px; background: var(--np-hair); position: relative; overflow: hidden; }
+  .np-press-rule::after { content: ""; position: absolute; inset: 0; background: var(--np-ink); transform-origin: left; transform: scaleX(var(--np-press, 0.04)); transition: transform 0.4s ease; }
+  .np-press p { font-family: var(--np-body); font-style: italic; font-size: 14px; color: var(--np-grey); max-width: 22em; }
+  .np-press .np-btn { margin-top: 8px; }
+
+  /* A panel cartoon held up close. (A strip is never turned sideways: it
+     slides along its row instead, see .np-reel.) */
+  .np-zoom { position: absolute; inset: 0; z-index: 7; display: none; background: var(--bg); align-items: center; justify-content: center; }
+  .np.zoom-on .np-zoom { display: flex; }
+  .np-zoom img { max-width: 94%; max-height: 88%; filter: grayscale(1) contrast(1.06); mix-blend-mode: multiply; }
+  .np-zoom small { z-index: 1; background: var(--bg); padding: 4px 8px; position: absolute; bottom: calc(var(--safe-bottom) + 18px); font-family: var(--np-sans); font-weight: 700; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--np-grey); }
+
+  /* First time in: how to turn the page. */
+  .np-hint {
+    position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 46px); transform: translateX(-50%); z-index: 3;
+    background: var(--np-ink); color: var(--bg); padding: 9px 14px; width: max-content; max-width: 86%;
+    font-family: var(--np-sans); font-weight: 700; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; text-align: center; line-height: 1.5;
+    pointer-events: none; transition: opacity 0.6s ease;
+  }
+.np-hint.gone { opacity: 0; }
+
+  /* Gestures. The page is the reader's to handle: no system callout or
+     text selection on a long press (that press clips the story). */
+  .np-pages { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
+  .np-reel { touch-action: pan-x; }
+  .np.dragging { transition: none; box-shadow: 0 -12px 40px oklch(20% 0.01 60 / calc(var(--fold, 0) * 0.35)); }
+  .np-pull {
+    position: absolute; left: 50%; z-index: 6; transform: translateX(-50%); pointer-events: none;
+    font-family: var(--np-sans); font-weight: 700; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 7px 12px; border: 1px solid var(--np-ink); background: var(--bg); color: var(--np-ink);
+    opacity: 0; transition: opacity 0.15s ease; white-space: nowrap;
+  }
+  .np-pull.ready { background: var(--np-ink); color: var(--bg); }
+  .np.dragging .np-pull { opacity: max(var(--fold, 0), var(--lift, 0)); }
+  .np.dragging:not([style*="--lift"]) .np-pull { top: calc(var(--safe-top) + 10px); }
+  .np.dragging[style*="--lift"] .np-pull { bottom: calc(var(--safe-bottom) + 40px); }
+  /* The scissors' line: a dashed rule around what was just cut out. */
+  .np-cut { outline: 1.5px dashed var(--np-ink); outline-offset: 3px; animation: npCut 1.1s ease forwards; }
+  @keyframes npCut { 0%, 70% { outline-color: var(--np-ink); } 100% { outline-color: transparent; } }
+  .np-toast {
+    position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 46px); transform: translateX(-50%); z-index: 6;
+    background: var(--np-ink); color: var(--bg); padding: 8px 14px; pointer-events: none;
+    font-family: var(--np-sans); font-weight: 700; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+    transition: opacity 0.35s ease;
+  }
+  .np-toast.gone { opacity: 0; }
+  .np-photo[data-zoom] { cursor: zoom-in; }
+  .np-zoom { overflow: hidden; touch-action: none; }
+  .np-zoom img { will-change: transform; }
+  .np-zoom.photo img { filter: grayscale(1) contrast(1.14) brightness(1.03); }
+
+  /* The entry on Today: the folded paper on the doorstep. Day paper only. */
+  .paper-entry { display: none; }
+  body.matte .paper-entry {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; width: calc(100% - 40px);
+    margin: 4px 20px 14px; padding: 10px 14px 11px; text-align: left; cursor: pointer;
+    background: var(--card); color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 70%, transparent);
+    box-shadow: 3px 3px 0 color-mix(in srgb, var(--text) 18%, transparent);
+    font: inherit;
+  }
+  .paper-entry:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 color-mix(in srgb, var(--text) 18%, transparent); }
+  .pe-name { font-family: 'UnifrakturMaguntia', var(--display); font-size: 24px; line-height: 1.05; }
+  .pe-line { grid-column: 1; font-family: 'Libre Franklin', var(--ui); font-weight: 700; font-size: 9.5px; letter-spacing: 0.13em; text-transform: uppercase; color: var(--sub); }
+  .pe-hed { grid-column: 1; font-family: 'Playfair Display', var(--display); font-weight: 700; font-size: 15.5px; line-height: 1.2; margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pe-go { grid-column: 2; grid-row: 1 / span 3; font-family: 'Libre Franklin', var(--ui); font-weight: 800; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; border-left: 1px solid color-mix(in srgb, var(--text) 30%, transparent); padding-left: 12px; align-self: stretch; display: flex; align-items: center; }
+
 </style>
 </head>
 <body>
@@ -1520,6 +1950,32 @@
       <svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
     </button>
   </nav>
+
+  <!-- The morning paper (see "Morning paper" in the script): over
+       everything but the e-ink sheet, which lies over it as over the rest. -->
+  <div class="np" id="paper" hidden aria-label="The Daylight, this morning's paper">
+    <div class="np-pages" id="npPages"></div>
+    <div class="np-bar" id="npBar">
+      <button class="np-bar-close" type="button" data-act="close">Close</button>
+      <div class="np-bar-title">The Daylight<small id="npBarPage"></small></div>
+      <button type="button" data-act="size" aria-label="Change type size">Aa</button>
+      <button type="button" data-act="contents">Sections</button>
+      <div class="np-progress"></div>
+    </div>
+    <div class="np-sheet" id="npSheet"></div>
+    <div class="np-press" id="npPress">
+      <div class="np-nameplate">The Daylight</div>
+      <div class="np-press-line" id="npPressNo"></div>
+      <div class="np-press-rule"></div>
+      <div class="np-press-line" id="npPressLine"></div>
+      <p id="npPressNote"></p>
+      <button class="np-btn" type="button" data-act="close">Close</button>
+    </div>
+    <div class="np-zoom" id="npZoom"><img alt=""><small>Pinch or double-tap to look closer · tap to put it down</small></div>
+    <div class="np-pull" id="npPull" aria-hidden="true"></div>
+    <div class="np-toast" id="npToast" role="status" hidden></div>
+    <div class="np-hint" id="npHint" hidden>Tap the right side to turn the page, the left to go back, the top for sections.<br>Swipe up to follow a story · pull down to put the paper down · hold a story to clip it</div>
+  </div>
 
   <div class="matte-surface" id="matteSurface" aria-hidden="true"><div class="eink-light" id="einkLight"></div><div class="eink-glint"></div></div>
 </div>
@@ -3832,6 +4288,8 @@ function renderFeed(catMap) {
 
   html += `<div class="feed-end">You're up to date.</div>`;
   wrap.innerHTML = html;
+  // The morning paper's entry, under the masthead (Day paper only).
+  try { PAPER.mountEntry(); } catch {}
   fetchMarketData();
   fetchWeather();
 }
@@ -8508,6 +8966,1576 @@ async function copyHeadlineLink() {
   } catch { window.prompt("Copy:", text); }
 }
 
+
+// ── Morning paper ────────────────────────────────────────────────────────────
+// The Daylight: one edition a day, set at 7:30 a.m. in the reader's own time
+// zone and fixed until the next morning, read on the Day paper only.
+//
+// Two halves:
+//   · composing (once per edition): the day's stories are chosen from the
+//     published feed -- the strongest event leads the front page, each
+//     section front leads with its best story that the build read in full,
+//     and the rest run as headlines -- and the full text of the leads, the
+//     comics, the word of the day, a Stoic passage, the day's exercise, On
+//     This Day and the weather are gathered and kept, so the edition reads
+//     the same all day and offline;
+//   · setting (each time it is opened, at this screen's size): every page
+//     is exactly one screen, laid out by measuring -- text is poured into
+//     fixed columns until the last word that fits, then the story jumps to
+//     an inside page, as a printed story does.
+const PAPER = (() => {
+  const VERSION = 1;
+  const TURN_MIN = 7 * 60 + 30;          // the edition turns at 7:30 a.m.
+  const FONT_CSS = "https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Libre+Franklin:wght@500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,700;1,800;1,900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,600&display=swap";
+
+  // The paper's sections, in the order they print, with the feed's
+  // categories each one draws on and the letter of its pages.
+  const SECTIONS = [
+    { key: "world",    name: "The World",    cats: ["World"],               letter: "A", tag: "Dispatches from abroad, and what they mean at home." },
+    { key: "nation",   name: "The Nation",   cats: ["Politics"],            letter: "A", tag: "Washington, the courts and the country beyond them." },
+    { key: "business", name: "Business",     cats: ["Business", "Finance"], letter: "B", tag: "Markets, money and the companies that move them." },
+    { key: "tech",     name: "Technology",   cats: ["Technology", "AI"],    letter: "B", tag: "What is being built, and who it is built for." },
+    { key: "science",  name: "Science",      cats: ["Science", "Space"],    letter: "C", tag: "From the lab bench to the launch pad." },
+    { key: "sports",   name: "Sports",       cats: ["Sports"],              letter: "C", tag: "The scores, the stakes and the stories behind them." },
+    { key: "ideas",    name: "Arts & Ideas", cats: ["Ideas", "History"],    letter: "C", tag: "Long thoughts for a short morning." },
+  ];
+
+  // ── Dates ────────────────────────────────────────────────────────────────
+  const pad = (n) => String(n).padStart(2, "0");
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const dateOf = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d, 12); };
+  // Before 7:30 it is still yesterday's paper.
+  function editionDate(now = new Date()) {
+    const d = new Date(now);
+    if (d.getHours() * 60 + d.getMinutes() < TURN_MIN) d.setDate(d.getDate() - 1);
+    return ymd(d);
+  }
+  const dayNumber = (s) => Math.round(dateOf(s).getTime() / 864e5);
+  const longDate = (s) => dateOf(s).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  // A paper's dateline date, months abbreviated as AP style has them.
+  const AP_MONTHS = ["Jan.", "Feb.", "March", "April", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."];
+  const apDate = (s) => { const d = dateOf(s); return `${d.toLocaleDateString("en-US", { weekday: "long" })}, ${AP_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; };
+  const ROMAN = (n) => [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]
+    .reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, "");
+  const clockTime = (iso) => {
+    const d = new Date(iso);
+    if (isNaN(d)) return "";
+    let h = d.getHours(); const m = d.getMinutes(), ap = h < 12 ? "a.m." : "p.m.";
+    h = h % 12 || 12;
+    return `${h}:${pad(m)} ${ap}`;
+  };
+  const esc = (s) => escHtml(String(s ?? ""));
+
+  // ── Composing ────────────────────────────────────────────────────────────
+  const sid = (item) => articleId(canonicalUrl(item.link));
+
+  function storyRef(item, extra = {}) {
+    return {
+      id: sid(item), title: item.title, desc: cleanDeck(item.desc, item.title), link: item.link,
+      source: item.source || sourceDomain(item.link), cv: item.cv || 1, cat: item._cat || "", ...extra,
+    };
+  }
+  // A feed's description, as a deck: no trailing "Read more", no repeat of
+  // the headline, at most a sentence or two.
+  function cleanDeck(desc, title) {
+    let d = decodeEntities(String(desc || "").replace(/<[^>]+>/g, " ")).replace(/<[^>]+>/g, " ").replace(/<[^>]*$/, "").replace(/\s+/g, " ").replace(/\s*(Read more|Continue reading|The post .* appeared first on .*)\.?…?$/i, "").trim();
+    if (!d || d.toLowerCase().startsWith(String(title || "").toLowerCase().slice(0, 40))) return "";
+    if (d.length > 220) {
+      const cut = d.slice(0, 220), stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "));
+      d = stop > 80 ? cut.slice(0, stop + 1) : cut.replace(/\s+\S*$/, "") + "…";
+    }
+    return d;
+  }
+
+  // A picture's size, or null if it will not load or is too small to print.
+  function measureImage(src, minW = 300, ms = 7000) {
+    return new Promise(res => {
+      if (!src || !/^https?:\/\//.test(src)) return res(null);
+      const img = new Image();
+      const t = setTimeout(() => { img.src = ""; res(null); }, ms);
+      img.onload = () => { clearTimeout(t); res(img.naturalWidth >= minW ? { src, w: img.naturalWidth, h: img.naturalHeight } : null); };
+      img.onerror = () => { clearTimeout(t); res(null); };
+      img.referrerPolicy = "no-referrer";
+      img.src = src;
+    });
+  }
+  // The BBC's feed pictures are 240 pixels wide; its image service gives
+  // the same picture at any width.
+  const largerImage = (src) => String(src || "").replace(/(ichef\.bbci\.co\.uk\/(?:ace\/)?(?:standard|news))\/\d+\//, "$1/800/");
+
+  // The text of a story the build read, as the paper prints it.
+  async function fullText(item, cap = 1800) {
+    if (!storyReadable(item)) return null;
+    try {
+      let entry = await loadPrebuiltArticle(item.link);
+      if (entry?.sealed) entry = await unsealEntry(entry);
+      if (!entry) return null;
+      const art = articleFromEntry(entry, item.link);
+      if (!art || art.partial) return null;
+      const head = String(item.title || "").toLowerCase();
+      const paras = [];
+      let words = 0, figs = 0;
+      for (const p of art.paragraphs) {
+        if (p.tag === "img") {
+          if (figs < 2 && paras.length >= 2) { paras.push({ t: "img", src: p.src, cap: p.text || "" }); figs++; }
+          continue;
+        }
+        const text = String(p.text || "").replace(/\s+/g, " ").trim();
+        if (!text || text.toLowerCase() === head) continue;
+        if (p.tag === "h2") { paras.push({ t: "h", text }); continue; }
+        if (p.tag === "blockquote") { paras.push({ t: "q", text }); words += text.split(" ").length; continue; }
+        paras.push({ t: "p", text });
+        words += text.split(" ").length;
+        // A paper runs a long story to about four inside pages; the rest
+        // is a tap away in the reader.
+        if (words > cap) { paras.push({ t: "more" }); break; }
+      }
+      while (paras.length && paras[paras.length - 1].t !== "p" && paras[paras.length - 1].t !== "more") paras.pop();
+      if (words < 140) return null;
+      // Pictures are measured now, so the pages can be set before they load.
+      for (const p of paras) if (p.t === "img") Object.assign(p, await measureImage(p.src, 280) || { drop: true });
+      return {
+        author: String(art.author || "").replace(/^by\s+/i, "").slice(0, 80),
+        paras: paras.filter(p => !p.drop), words,
+        image: art.heroImage || "",
+      };
+    } catch { return null; }
+  }
+
+  async function getJson(url, ms = 9000) {
+    try {
+      const r = await withTimeout(fetch(url), ms, "paper fetch");
+      return r.ok ? await r.json() : null;
+    } catch { return null; }
+  }
+
+  // ── The weather and the sky ──
+  const WX = (code, night) => {
+    if (code === 0) return night ? ["clear", "moon"] : ["sunny", "sun"];
+    if (code === 1) return night ? ["mostly clear", "moon"] : ["mostly sunny", "sun"];
+    if (code === 2) return ["partly cloudy", "part"];
+    if (code === 3) return ["cloudy", "cloud"];
+    if (code <= 48) return ["fog", "fog"];
+    if (code <= 57) return ["drizzle", "rain"];
+    if (code <= 65) return [code === 61 ? "light rain" : code === 65 ? "heavy rain" : "rain", "rain"];
+    if (code <= 67) return ["freezing rain", "rain"];
+    if (code <= 77) return [code === 71 ? "light snow" : code === 75 ? "heavy snow" : "snow", "snow"];
+    if (code <= 82) return ["showers", "rain"];
+    if (code <= 86) return ["snow showers", "snow"];
+    return ["thunderstorms", "storm"];
+  };
+  // Where the paper is read, for its weather. The last place known stands
+  // in when the phone won't say (a slow fix, a denied prompt after travel).
+  function where() {
+    const last = DB.get("paperWhere", null);
+    return new Promise(res => {
+      if (!navigator.geolocation) return res(last);
+      navigator.geolocation.getCurrentPosition(p => {
+        const c = { latitude: p.coords.latitude, longitude: p.coords.longitude };
+        DB.set("paperWhere", { latitude: +c.latitude.toFixed(2), longitude: +c.longitude.toFixed(2) });
+        res(c);
+      }, () => res(last), { timeout: 8000, maximumAge: 6 * 3600e3 });
+    });
+  }
+  async function weather(date) {
+    const c = await where();
+    if (!c) return null;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${c.latitude.toFixed(2)}&longitude=${c.longitude.toFixed(2)}`
+      + "&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code"
+      + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max"
+      + "&temperature_unit=fahrenheit&timezone=auto&past_days=1&forecast_days=3";
+    const d = await getJson(url);
+    if (!d?.daily?.time) return null;
+    const di = d.daily.time.indexOf(date);
+    if (di < 0) return null;
+    const day = (k, i = di) => d.daily[k]?.[i];
+    const hourAt = (h) => {
+      const i = d.hourly.time.indexOf(`${date}T${pad(h)}:00`);
+      return i < 0 ? null : { h, t: Math.round(d.hourly.temperature_2m[i]), code: d.hourly.weather_code[i] };
+    };
+    const len = (i) => (Date.parse(day("sunset", i)) - Date.parse(day("sunrise", i))) / 60000;
+    return {
+      now: d.current ? { t: Math.round(d.current.temperature_2m), code: d.current.weather_code } : null,
+      code: day("weather_code"), hi: Math.round(day("temperature_2m_max")), lo: Math.round(day("temperature_2m_min")),
+      rain: day("precipitation_probability_max") ?? null,
+      night: hourAt(22),
+      tomorrow: d.daily.time[di + 1] ? { code: day("weather_code", di + 1), hi: Math.round(day("temperature_2m_max", di + 1)), lo: Math.round(day("temperature_2m_min", di + 1)) } : null,
+      hours: [7, 10, 13, 16, 19, 22].map(hourAt).filter(Boolean),
+      sunrise: day("sunrise"), sunset: day("sunset"),
+      daylight: Math.round(len(di)), gain: di > 0 ? Math.round(len(di) - len(di - 1)) : null,
+    };
+  }
+  // The moon's age in days, from a known new moon and the synodic month.
+  function moon(date) {
+    const age = (((dateOf(date).getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 864e5) % 29.530588853 + 29.530588853) % 29.530588853;
+    const lit = (1 - Math.cos(2 * Math.PI * age / 29.530588853)) / 2;
+    const names = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
+    return { age, lit, name: names[Math.floor(((age / 29.530588853) * 8) + 0.5) % 8] };
+  }
+
+  async function onThisDay(date) {
+    const [, m, d] = date.split("-");
+    const j = await getJson(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/${m}/${d}`);
+    const ev = (j?.selected || []).filter(e => e.year && e.text && e.text.length < 230);
+    // A spread of centuries, oldest first, as an almanac lists them.
+    const picked = [];
+    for (const e of ev.sort((a, b) => b.text.length - a.text.length)) {
+      if (picked.length >= 5) break;
+      if (picked.some(p => Math.abs(p.year - e.year) < 15)) continue;
+      picked.push({ year: e.year, text: e.text.replace(/\s*\((?:pictured|shown|illustrated)[^)]*\)/gi, "") });
+    }
+    return picked.sort((a, b) => a.year - b.year);
+  }
+
+  // The most quotable sentence of a passage, set large above it.
+  function pullQuote(text) {
+    const sentences = text.replace(/\n+/g, " ").match(/[^.!?;:]+[.!?]/g) || [];
+    const score = (s) => {
+      const w = s.trim().split(/\s+/).length;
+      if (w < 6 || w > 26) return -1;
+      return (/^(Remember|Consider|Begin|Think|Do |Let |Never|Look|Observe|Be |Take|Live|Waste|Accept|Short|Very little|How|If |When|Everything|No man|Nothing|Thou)/.test(s.trim()) ? 6 : 0) + (20 - Math.abs(w - 14)) / 4;
+    };
+    // The opening sentence, if it can stand alone: that is where Marcus
+    // and Epictetus put the point.
+    const opening = (sentences[0] || "").trim(), ow = opening.split(/\s+/).length;
+    if (ow >= 6 && ow <= 30 && !/^(But|And|For|Or|Now|Then|So)\b/.test(opening)) return opening;
+    const best = sentences.map(s => [score(s), s.trim()]).sort((a, b) => b[0] - a[0])[0];
+    return best && best[0] > 0 ? best[1] : "";
+  }
+
+  async function compose(catMap, date, progress = () => {}) {
+    progress("Choosing the news", 0.1);
+    // Every story once, tagged with its category, then grouped by event.
+    const all = [], seen = new Set();
+    const cats = SECTIONS.flatMap(s => s.cats);
+    for (const cat of cats) (catMap[cat] || []).forEach(raw => {
+      const k = canonicalUrl(raw.link);
+      if (seen.has(k)) return;
+      seen.add(k);
+      all.push({ ...raw, _cat: cat });
+    });
+    if (!all.length) throw new Error("no stories");
+    const clusters = clusterStories(all);
+    const top = pickTopStories(clusters, 10, 3);
+    const evs = new Set(), taken = new Set();
+    const take = (c) => { taken.add(c); c.items.forEach(i => (i.ev || []).forEach(e => evs.add(e))); };
+    const free = (c) => !taken.has(c) && !c.items.some(i => (i.ev || []).some(e => evs.has(e)));
+
+    // The front page: the strongest event that opens in full, ideally with
+    // a picture; failing that, the strongest event as a headline.
+    const leadC = top.slice(0, 4).find(c => storyReadable(c.rep) && c.rep.image)
+      || top.slice(0, 4).find(c => storyReadable(c.rep)) || top[0];
+    take(leadC);
+
+    // Each section: its top stories first, then its own by the section's
+    // ranking. Its lead is the first that the build read in full.
+    const sections = SECTIONS.map(s => {
+      const own = clusters.filter(c => s.cats.includes(c.rep._cat));
+      const ranked = [
+        ...top.filter(c => own.includes(c)),
+        ...own.filter(c => !top.includes(c)).sort((a, b) => sectionScore(b, b.rep._cat) - sectionScore(a, a.rep._cat)),
+      ].filter(free);
+      const lead = ranked.slice(0, 5).find(c => storyReadable(c.rep) && c.rep.image) || ranked.slice(0, 6).find(c => storyReadable(c.rep)) || null;
+      if (lead) take(lead);
+      const briefs = [];
+      for (const c of ranked) {
+        if (briefs.length >= 11) break;
+        if (c === lead || !free(c)) continue;
+        take(c);
+        briefs.push(c);
+      }
+      return { ...s, leadC: lead, briefC: briefs };
+    }).filter(s => s.leadC || s.briefC.length >= 2);
+
+    progress("Setting the stories in type", 0.25);
+    const stories = {};
+    const leadItems = [leadC, ...sections.map(s => s.leadC)].filter(Boolean).map(c => c.rep);
+    let done = 0;
+    await Promise.all(leadItems.map(async (item) => {
+      const [text, img] = await Promise.all([
+        fullText(item, item === leadC.rep ? 2600 : 1800),
+        measureImage(largerImage(item.image)).then(r => r || (item.image !== largerImage(item.image) ? measureImage(item.image) : null)),
+      ]);
+      const pic = img || (text?.image ? await measureImage(text.image) : null);
+      stories[sid(item)] = { text, img: pic };
+      progress("Setting the stories in type", 0.25 + 0.4 * (++done / leadItems.length));
+    }));
+    const withStory = (item) => {
+      const s = stories[sid(item)] || {};
+      return storyRef(item, {
+        full: !!s.text, author: s.text?.author || "", paras: s.text?.paras || null, words: s.text?.words || 0,
+        img: s.img || null,
+      });
+    };
+
+    progress("Pulling the comics and the almanac", 0.7);
+    const bust = Math.floor(Date.now() / (30 * 60 * 1000));
+    const [extras, stoic, prompts, otd, wx] = await Promise.all([
+      getJson(`${FEED_DATA_BASE}/paper.json?v=${bust}`),
+      getJson("paper/stoic.json"),
+      getJson("paper/prompts.json"),
+      onThisDay(date).catch(() => []),
+      weather(date).catch(() => null),
+    ]);
+    const n = dayNumber(date);
+
+    // The comics that ran on this edition's date, or the latest before it.
+    const comics = [];
+    for (const [id, c] of Object.entries(extras?.comics || {})) {
+      const it = (c.items || []).find(e => e.date <= date && dayNumber(e.date) > n - 4);
+      if (it) comics.push({ id, name: c.name, by: it.by || c.by, shape: c.shape, ...it });
+    }
+    const words = extras?.words || [];
+    const word = words.find(w => w.date === date) || words.filter(w => w.date < date).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+
+    let stoicPick = null;
+    if (stoic?.passages?.length) {
+      const p = stoic.passages[((n * 37) % stoic.passages.length + stoic.passages.length) % stoic.passages.length];
+      stoicPick = { ...p, pull: pullQuote(p.text), translator: stoic.translator };
+    }
+    // Twice a week (Wednesday and Sunday) a thought experiment, otherwise
+    // something to write.
+    let exercise = null;
+    if (prompts) {
+      const dow = dateOf(date).getDay();
+      if ((dow === 3 || dow === 0) && prompts.experiments?.length) {
+        exercise = { kind: "experiment", ...prompts.experiments[Math.floor(n / 3.5) % prompts.experiments.length] };
+      } else if (prompts.writing?.length) {
+        exercise = { kind: "writing", text: prompts.writing[(n * 7) % prompts.writing.length] };
+      }
+    }
+
+    // Comic sizes are measured by the build; anything it could not is
+    // measured here.
+    for (const c of comics) if (!c.w) Object.assign(c, await measureImage(c.img, 200) || { drop: true });
+
+    const first = DB.get("paperFirst", "") || date;
+    if (!DB.get("paperFirst", "")) DB.set("paperFirst", date);
+    const no = Math.max(1, dayNumber(date) - dayNumber(first) + 1);
+    const vol = Math.max(1, dateOf(date).getFullYear() - dateOf(first).getFullYear() + 1);
+
+    progress("Inking the plates", 0.95);
+    return {
+      v: VERSION, date, no, vol, printedAt: new Date().toISOString(), feedAt: FEED_AT || "",
+      lead: withStory(leadC.rep),
+      top: top.map(c => storyRef(c.rep)),
+      sections: sections.map(s => ({
+        key: s.key, name: s.name, tag: s.tag, letter: s.letter,
+        lead: s.leadC ? withStory(s.leadC.rep) : null,
+        briefs: s.briefC.map(c => storyRef(c.rep)),
+      })),
+      almanac: { word, stoic: stoicPick, exercise, otd, wx, moon: moon(date) },
+      comics: comics.filter(c => !c.drop),
+    };
+  }
+
+  // ── Setting ──────────────────────────────────────────────────────────────
+  let ED = DB.get("paperEdition", null);
+  if (ED && ED.v !== VERSION) ED = null;
+  let composing = null;
+
+  const root = () => document.getElementById("paper");
+  const pagesEl = () => document.getElementById("npPages");
+
+  let pages = [];          // the page elements, in order
+  let labels = [];         // "A1", "A2", ...
+  let toc = [];            // [{ name, sub, page }]
+  let ups = [];            // page -> where a swipe up leads: { to, label, back }
+  let owner = [];          // page -> toc entry, where it isn't simply the one before it
+  let cur = 0, setFor = "";
+
+  // Pages are measured, so the type must be the type they will be read in:
+  // first the stylesheet that names the faces, then the faces themselves.
+  // The columns are hyphenated as the Day paper's stories are, by the TeX
+  // patterns (hyphenator(), see "Hyphenation"), not by the browser's own,
+  // which some lack. Soft hyphens go into the text before it is measured.
+  let hy = null;
+  function hyphensReady() {
+    if (hy) return Promise.resolve();
+    return withTimeout(hyphenator().then(f => { hy = f; root().classList.add("hy"); }), 6000, "hyphens").catch(() => {});
+  }
+  let fontSheet = null;
+  function fontsReady() {
+    if (!fontSheet) fontSheet = new Promise(res => {
+      const l = document.createElement("link");
+      l.id = "paperFonts"; l.rel = "stylesheet"; l.href = FONT_CSS;
+      l.onload = l.onerror = () => res();
+      document.head.appendChild(l);
+    });
+    return withTimeout(fontSheet.then(loadFaces), 6000, "fonts").catch(() => {});
+  }
+  function loadFaces() {
+    const faces = ["400 20px UnifrakturMaguntia", "700 12px 'Libre Franklin'", "800 12px 'Libre Franklin'", "600 12px 'Libre Franklin'",
+      "700 20px 'Playfair Display'", "italic 900 20px 'Playfair Display'", "italic 700 20px 'Playfair Display'",
+      "400 14px 'Source Serif 4'", "italic 400 14px 'Source Serif 4'", "700 14px 'Source Serif 4'", "600 14px 'Source Serif 4'"];
+    return Promise.all(faces.map(f => document.fonts.load(f).catch(() => {})));
+  }
+
+  // The page counter for each section letter.
+  function makePage(kind, letter, chrome = {}) {
+    const n = labels.filter(l => l.startsWith(letter)).length + 1;
+    const label = `${letter}${n}`;
+    const el = document.createElement("section");
+    el.className = `np-page np-pg-${kind} measuring`;
+    // Where on the grain's tiles this sheet was cut (see .np-page::before).
+    const k = pages.length + 1;
+    el.style.cssText = `--gx:${(k * 137) % 296}px;--gy:${(k * 211) % 296}px;--fx:${(k * 89) % 336}px;--fy:${(k * 173) % 336}px`;
+    el.dataset.label = label;
+    const folio = chrome.noFolio ? "" : `<header class="np-folio"><span class="np-mini">The Daylight</span><span>${esc(longDate(ED.date).toUpperCase())} · <b>PAGE ${label}</b></span></header>`;
+    const flag = chrome.flag ? `<div class="np-flag${chrome.small ? " small" : ""}"><h2>${esc(chrome.flag)}</h2>${chrome.tag ? `<p>${esc(chrome.tag)}</p>` : ""}</div>` : "";
+    el.innerHTML = `${folio}${flag}<div class="np-main"></div>
+      <footer class="np-foot"><span class="np-ed">No. ${ED.no} · Morning Edition</span><span class="np-pn">${pages.length + 1} / <span class="np-total"></span> ›</span></footer>`;
+    pagesEl().appendChild(el);
+    pages.forEach(p => p.classList.remove("measuring"));
+    pages.push(el);
+    labels.push(label);
+    return { el, main: el.querySelector(".np-main"), label, index: pages.length - 1 };
+  }
+
+  // Does everything in the box end inside it? Text is checked by a marker
+  // at its very end, which also catches a column pushed out past the edge.
+  function fits(box) {
+    const b = box.getBoundingClientRect();
+    if (box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1) return false;
+    const last = box.lastElementChild;
+    if (!last) return true;
+    let r;
+    if (/^(P|BLOCKQUOTE|H4)$/.test(last.tagName)) {
+      const m = document.createElement("i");
+      m.className = "np-m";
+      last.appendChild(m);
+      r = m.getBoundingClientRect();
+      m.remove();
+    } else r = last.getBoundingClientRect();
+    return r.bottom <= b.bottom + 0.5 && r.right <= b.right + 0.5;
+  }
+
+  // A story's opening line can carry a dateline ("WASHINGTON —"), set in
+  // small capitals as newspapers do.
+  const withDateline = (text) => {
+    const m = text.match(/^([A-Z][A-Z.,'’ ]{2,34}(?:\([A-Za-z]+\))?)\s+([—–-]{1,2})\s+/);
+    return m ? `<span class="np-dl">${esc(m[1])}</span> ${m[2]} ${esc(text.slice(m[0].length))}` : esc(text);
+  };
+
+  function itemNode(it, geo) {
+    if (it.t === "img") {
+      const f = document.createElement("figure");
+      f.className = "np-fig";
+      const w = geo.colW, h = Math.min(w * it.h / it.w, geo.boxH * 0.46);
+      const fw = Math.min(w, h * it.w / it.h);
+      f.innerHTML = `<div class="np-photo" data-zoom="${esc(it.src)}" style="width:${fw.toFixed(1)}px;height:${h.toFixed(1)}px"><img src="${esc(it.src)}" alt="" referrerpolicy="no-referrer" decoding="async"></div>`
+        + (it.cap ? `<figcaption class="np-cap">${esc(it.cap.slice(0, 160))}</figcaption>` : "");
+      return f;
+    }
+    if (it.t === "h") { const h = document.createElement("h4"); h.textContent = it.text; return h; }
+    const el = document.createElement(it.t === "q" ? "blockquote" : "p");
+    if (it.t === "endnote") { el.className = "np-endnote"; el.innerHTML = it.html; return el; }
+    el.className = [it.first ? "np-first" : "", it.cont ? "np-cont" : "", it.split ? "np-split" : ""].filter(Boolean).join(" ");
+    el.innerHTML = (it.first ? withDateline(it.text) : esc(it.text)) + (it.end && !it.split ? `<span class="np-endmark">■</span>` : "");
+    return el;
+  }
+
+  // Pours a story's queue into a box of fixed size, word by word at the
+  // end: the last paragraph that does not fit is split at the last word
+  // that does, and the rest waits for the next page. A picture that does
+  // not fit gives way to the paragraph after it.
+  function pour(box, q) {
+    const cs = getComputedStyle(box);
+    const cols = box.classList.contains("np-cols") && !box.classList.contains("one") ? 2 : 1;
+    const gap = parseFloat(cs.columnGap) || 0;
+    const geo = { colW: (box.clientWidth - gap * (cols - 1)) / cols, boxH: box.clientHeight };
+    let placed = 0;
+    while (q.length) {
+      const it = q[0];
+      const node = itemNode(it, geo);
+      box.appendChild(node);
+      if (fits(box)) { q.shift(); placed++; continue; }
+      node.remove();
+      if (it.t === "img") {
+        const k = q.findIndex((x, j) => j > 0 && x.t === "p");
+        if (k > 0 && !it.moved) { q.splice(0, 1); q.splice(k, 0, { ...it, moved: true }); continue; }
+        break;
+      }
+      if (it.t === "p" || it.t === "q") {
+        const words = it.text.split(" ");
+        let lo = 1, hi = words.length - 1, best = 0;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          const n = itemNode({ ...it, text: words.slice(0, mid).join(" "), split: true, end: false }, geo);
+          box.appendChild(n);
+          const ok = fits(box);
+          n.remove();
+          if (ok) { best = mid; lo = mid + 1; } else hi = mid - 1;
+        }
+        // Not fewer than a line or so on either side of the break.
+        if (words.length - best < 4) best = words.length - 4;
+        // The column ends as a paper's does, at its foot: the word that
+        // crosses the last line is broken at one of its hyphenation points
+        // (the soft hyphens hyphenation put in) when part of it fits.
+        let head = words.slice(0, best).join(" "), tail = words.slice(best).join(" ");
+        const next = words[best];
+        if (best >= 1 && next && next.includes("\u00AD") && words.length - best >= 4) {
+          const parts = next.split("\u00AD");
+          for (let k = parts.length - 1; k >= 1; k--) {
+            const tryHead = `${head} ${parts.slice(0, k).join("\u00AD")}-`;
+            const n = itemNode({ ...it, text: tryHead, split: true, end: false }, geo);
+            box.appendChild(n);
+            const ok = fits(box);
+            n.remove();
+            if (ok) {
+              head = tryHead;
+              tail = [parts.slice(k).join("\u00AD"), ...words.slice(best + 1)].join(" ");
+              best += 0.5;
+              break;
+            }
+          }
+        }
+        if (best >= 2) {
+          box.appendChild(itemNode({ ...it, text: head, split: true, end: false }, geo));
+          q[0] = { ...it, text: tail, first: false, cont: true };
+          placed++;
+        }
+      }
+      break;
+    }
+    return placed;
+  }
+
+  // A story as the queue `pour` takes: its paragraphs, a drop cap on the
+  // first, an end mark on the last, and where it was first published.
+  function storyQueue(st) {
+    const q = [];
+    let first = true;
+    // Some feeds repeat their summary as a paragraph; the deck already said it.
+    const norm = t => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+    const deck = norm(st.desc);
+    for (const p of st.paras || []) {
+      if (p.t === "p" && deck.length > 40 && norm(p.text) === deck) continue;
+      if (p.t === "p") { q.push({ t: "p", text: hy ? hy(p.text) : p.text, first }); first = false; }
+      else if (p.t === "more") q.push({ t: "endnote", html: `The story continues in ${esc(printName(st.source))}. <span data-read="${esc(st.link)}">Read it in full ›</span>` });
+      else q.push({ ...p });
+    }
+    const lastP = [...q].reverse().find(x => x.t === "p");
+    if (lastP) lastP.end = true;
+    q.push({ t: "endnote", html: `First published by ${esc(printName(st.source))}${st.author ? `, reported by ${esc(st.author)}` : ""}.` });
+    return q;
+  }
+
+  // In print, a paper is named in full.
+  const PRINT_NAMES = {
+    "NYT": "The New York Times", "WSJ": "The Wall Street Journal", "Washington Post": "The Washington Post",
+    "BBC": "BBC News", "Guardian": "The Guardian", "CBS": "CBS News", "LA Times": "Los Angeles Times",
+    "FT": "Financial Times", "Economist": "The Economist", "Independent": "The Independent",
+    "New Yorker": "The New Yorker", "Politico": "Politico", "The Hill": "The Hill",
+  };
+  const printName = (src) => PRINT_NAMES[publisherName(src)] || publisherName(src);
+  const kicker = (s) => `${esc(publisherName(s.source).toUpperCase())}${s.cv > 1 ? ` · ${s.cv} OUTLETS` : ""}`;
+  const byline = (s) => `<div class="np-byline">${s.author ? `By <b>${esc(s.author.toUpperCase())}</b> | ${esc(printName(s.source).toUpperCase())}` : `From <b>${esc(printName(s.source).toUpperCase())}</b>`}</div>`;
+  const photo = (img, h) => img ? `<div class="np-photo" data-zoom="${esc(img.src)}" style="height:${Math.round(h)}px"><img src="${esc(img.src)}" alt="" referrerpolicy="no-referrer" decoding="async"></div>` : "";
+  const photoCredit = (s) => `<div class="np-cap"><span class="np-credit">Image: ${esc(printName(s.source))}</span></div>`;
+  // Under a lead's photo, one line: the byline at the left and the photo's
+  // credit set small at the right, as a paper sets them.
+  const byrow = (s, photoH) => {
+    const by = s.full ? byline(s) : "";
+    // The credit, unless the byline has just named the same paper.
+    const credit = photoH && !(by && s.full) ? `<span class="np-credit">Photo: ${esc(printName(s.source))}</span>` : "";
+    return by || credit ? `<div class="np-byrow">${by || "<span></span>"}${credit}</div>` : "";
+  };
+
+  // The space left for the text box, once everything else on the page is
+  // in place.
+  const room = (box) => box.clientHeight;
+
+  // Lays out a story's opening on a front: the header, its picture, the
+  // text box and the jump line, shrinking the picture and dropping lesser
+  // items until the text has room for a decent start.
+  function setFront(page, st, html, opts) {
+    const { want, least, maxPhoto } = opts;
+    let photoH = st.img ? Math.min(maxPhoto, opts.width * st.img.h / st.img.w) : 0;
+    let extras = opts.extras || [], compact = false;
+    for (let attempt = 0; attempt < 16; attempt++) {
+      page.main.innerHTML = html(photoH, extras, compact);
+      const box = page.main.querySelector(".np-flowbox");
+      if (!box || (!photoH && !extras.length)) return box;
+      const r = room(box);
+      if (r >= want) return box;
+      // The photo shrinks first, toward the text the story wants.
+      if (photoH > maxPhoto * 0.5) { photoH = Math.max(maxPhoto * 0.5, photoH - 24); continue; }
+      // Then the secondary stories give up their summaries, keeping their
+      // headlines.
+      if (!compact && extras.length) { compact = true; continue; }
+      if (r >= least) return box;
+      // Then, below the least a lead can open with: one of the two
+      // secondary stories goes, then the photo, and only then the last
+      // secondary story. A front page without a second story is not one.
+      if (extras.length > 2) extras = extras.slice(0, extras.length - 2);
+      else if (extras.length > 1) extras = extras.slice(0, 1);
+      else if (photoH) photoH = 0;
+      else extras = [];
+    }
+    return page.main.querySelector(".np-flowbox");
+  }
+
+  // Jump pages: the rest of a story, column after column, page after page.
+  function setJumps(st, q, letter, from, section) {
+    const first = pages.length;
+    while (q.length) {
+      const pg = makePage("jump", letter, {});
+      pg.main.dataset.clip = st.link;
+      pg.main.innerHTML = `<div class="np-jumphead">
+          <div class="np-kicker"><span>${esc(section)}</span><span data-goto="${from.index}">Continued from Page ${esc(from.label)}</span></div>
+          <h3 class="np-hed" data-read="${esc(st.link)}">${esc(st.title)}</h3></div>
+        <div class="np-cols np-text np-flowbox"></div>`;
+      const box = pg.main.querySelector(".np-flowbox");
+      const before = q.length;
+      const placed = pour(box, q);
+      if (!placed && q.length === before) { q.shift(); }  // nothing fits at all: skip it rather than loop
+      if (!q.length) {
+        // Back to where the story began.
+        const back = document.createElement("div");
+        back.className = "np-jump";
+        back.innerHTML = `<span data-goto="${from.index}">‹ Back to Page ${esc(from.label)}</span>`;
+        pg.main.appendChild(back);
+      }
+    }
+    // Swiping up follows the story: from where it starts to its first jump
+    // page, along its jump pages, and from the last back to where it began.
+    if (first < pages.length) {
+      ups[from.index] = { to: first, label: `Continued on Page ${labels[first]}` };
+      for (let i = first; i < pages.length - 1; i++) ups[i] = { to: i + 1, label: `Continued on Page ${labels[i + 1]}` };
+      ups[pages.length - 1] = { to: from.index, label: `Back to Page ${from.label}`, back: true };
+    }
+    return first < pages.length ? { index: first, label: labels[first] } : null;
+  }
+
+  const allStories = () => [ED.lead, ...ED.top, ...ED.sections.flatMap(x => [x.lead, ...x.briefs])].filter(Boolean);
+  const storyById = (id) => allStories().find(x => x.id === id);
+  const storyByLink = (link) => allStories().find(x => x.link === link);
+
+  function jumpLine(to) {
+    return `<div class="np-jump"><span data-goto="${to ? to.index : ""}" class="np-jumpto">${to ? `Continued on Page ${esc(to.label)} ›` : ""}</span></div>`;
+  }
+
+  // Filled in once every page has its number; until then it holds the
+  // room a number will take, so nothing moves when it arrives.
+  function ref(id) { return `<span class="np-ref" data-ref="${esc(id)}">A00 ›</span>`; }
+
+  // ── The front page ──
+  function setFrontPage(width) {
+    const page = makePage("front", "A", { noFolio: true });
+    const L = ED.lead, wx = ED.almanac.wx;
+    // The weather in the dateline, where a paper prints it, short: the
+    // Almanac has the whole forecast.
+    const wxLine = wx ? `${esc(WX(wx.code)[0])}, ${wx.hi}°/${wx.lo}°` : "Morning Edition";
+    const secondary = ED.sections.filter(s => s.lead).slice(0, 2).map(s => s.lead);
+    const html = (photoH, extras, compact) => `
+      <h1 class="np-nameplate">The Daylight</h1>
+      <div class="np-dateline"><span>Vol. ${ROMAN(ED.vol)} · No. ${ED.no}</span><span>${esc(apDate(ED.date).toUpperCase())}</span><span>${wxLine}</span></div>
+      <article class="np-lead">
+        <div class="np-kicker">${kicker(L)}</div>
+        <h2 class="np-hed np-banner" data-read="${esc(L.link)}">${esc(L.title)}</h2>
+        ${L.desc ? `<p class="np-deck np-lead-deck">${esc(L.desc)}</p>` : ""}
+        ${photoH ? photo(L.img, photoH) : ""}${byrow(L, photoH)}
+      </article>
+      ${L.full ? `<div class="np-cols np-text np-flowbox"></div>${jumpLine(null)}` : `<div class="np-flowbox" style="flex:1"></div>`}
+      ${extras.length ? `<div class="np-second${extras.length === 1 ? " solo" : ""}">${extras.map(s => `<div data-goto-ref="${esc(s.id)}">
+          <div class="np-kicker">${esc(sectionOf(s.id))}</div>
+          <h3 class="np-hed">${esc(s.title)}</h3>
+          ${s.desc && !compact ? `<p class="np-deck">${esc(s.desc.length > 110 ? s.desc.slice(0, 110).replace(/\s+\S*$/, "") + "…" : s.desc)}</p>` : ""}
+          <div class="np-meta">${ref(s.id)}</div></div>`).join("")}</div>` : ""}
+      <div class="np-inside"><b>Inside</b><span class="np-inside-list">${insideList(null)}</span></div>`;
+    // The nameplate is set to the full width of the page, as a paper's is.
+    const box = setFront(page, L, html, { width, maxPhoto: page.main.clientHeight * 0.25, want: page.main.clientHeight * 0.22, least: Math.max(110, page.main.clientHeight * 0.17), extras: secondary });
+    fitNameplate(page.el.querySelector(".np-nameplate"), width);
+    page.main.querySelectorAll(".np-lead, .np-flowbox, .np-jump").forEach(el => { el.dataset.clip = L.link; });
+    const q = L.full ? storyQueue(L) : [];
+    if (L.full) pour(box, q);
+    return { page, q };
+  }
+
+  // The front page's index of sections. Set first with room for each page
+  // number, and numbered once the pages exist.
+  function insideList(entries) {
+    const list = entries || [
+      ...ED.sections.map(s => ({ name: s.name, page: null })),
+      { name: "The Almanac", page: null }, ...(ED.comics.length ? [{ name: "Comics", page: null }] : []),
+    ];
+    return list.map(t => `<span${t.page != null ? ` data-goto="${t.page}"` : ""}>${esc(t.name.replace(/^The /, ""))} <em>${t.page != null ? labels[t.page] : "A00"}</em></span>`).join(" ");
+  }
+
+  function fitNameplate(el, width) {
+    if (!el) return;
+    el.style.fontSize = "40px";
+    const w = el.scrollWidth;
+    el.style.fontSize = `${Math.min(76, 40 * (width * 0.99) / w).toFixed(1)}px`;
+  }
+
+  let SECTION_OF = new Map();
+  const sectionOf = (id) => SECTION_OF.get(id) || "";
+
+  // ── The Briefing: the day's top stories in a minute ──
+  function setBriefing() {
+    const page = makePage("briefing", "A", { flag: "The Briefing", tag: "The day's biggest stories, in a minute." });
+    page.main.innerHTML = `<div class="np-list"></div>`;
+    const list = page.main.querySelector(".np-list");
+    let n = 0;
+    for (const s of ED.top) {
+      const el = document.createElement("div");
+      el.className = "np-wire";
+      el.dataset.goRef = s.id;
+      el.innerHTML = `<div class="np-n">${n + 1}</div><div>
+        <div class="np-t">${esc(s.title)}</div>
+        ${s.desc ? `<p class="np-deck">${esc(s.desc)}</p>` : ""}
+        <div class="np-meta">${kicker(s)}${ref(s.id)}</div></div>`;
+      list.appendChild(el);
+      if (list.scrollHeight > list.clientHeight + 1) {
+        // Try it without its deck before giving up on it.
+        el.querySelector(".np-deck")?.remove();
+        if (list.scrollHeight > list.clientHeight + 1) { el.remove(); break; }
+      }
+      n++;
+    }
+    return page;
+  }
+
+  // ── A section front ──
+  function setSection(sec, width) {
+    const page = makePage("section", sec.letter, { flag: sec.name, tag: sec.tag });
+    const L = sec.lead;
+    let briefsUsed = [];
+    let box = null;
+    if (L) {
+      const briefs = sec.briefs.slice(0, 4);
+      const html = (photoH, extras) => `
+        <article class="np-sec-lead">
+          <div class="np-kicker">${kicker(L)}</div>
+          <h3 class="np-hed" data-read="${esc(L.link)}">${esc(L.title)}</h3>
+          ${L.desc ? `<p class="np-deck">${esc(L.desc)}</p>` : ""}
+          ${photoH ? photo(L.img, photoH) : ""}${byrow(L, photoH)}
+        </article>
+        ${L.full ? `<div class="np-cols np-text np-flowbox"></div>${jumpLine(null)}` : `<div class="np-flowbox" style="flex:1"></div>`}
+        ${extras.length ? `<div class="np-briefs"><div class="np-label">Also in ${esc(sec.name.replace(/^The /, ""))}</div>${extras.map(b => `
+          <div class="np-brief" data-clip="${esc(b.link)}"><div class="np-kicker">${kicker(b)}</div><div class="np-t" data-read="${esc(b.link)}">${esc(b.title)}</div></div>`).join("")}</div>` : ""}`;
+      box = setFront(page, L, html, { width, maxPhoto: page.main.clientHeight * 0.34, want: page.main.clientHeight * 0.32, least: Math.max(130, page.main.clientHeight * 0.27), extras: briefs });
+      briefsUsed = [...page.main.querySelectorAll(".np-brief .np-t")].map(el => el.dataset.read);
+      page.main.querySelectorAll(".np-sec-lead, .np-flowbox, .np-jump").forEach(el => { el.dataset.clip = L.link; });
+      // An even number of briefs, so the two columns end together.
+      if (briefsUsed.length % 2) { page.main.querySelector(".np-brief:last-child")?.remove(); briefsUsed.pop(); }
+    }
+    const q = L?.full ? storyQueue(L) : [];
+    if (L?.full) pour(box, q);
+    const rest = sec.briefs.filter(b => !briefsUsed.includes(b.link));
+    return { page, q, rest };
+  }
+
+  // "More in The World": the section's other stories, headline and deck.
+  function setMore(sec, items) {
+    const page = makePage("more", sec.letter, { flag: `More in ${sec.name.replace(/^The /, "")}`, small: true, tag: "Tap a headline to read it." });
+    page.main.innerHTML = `<div class="np-list"></div>`;
+    const list = page.main.querySelector(".np-list");
+    for (const s of items) {
+      const el = document.createElement("div");
+      el.className = "np-more-item";
+      el.dataset.clip = s.link;
+      el.innerHTML = `<div class="np-kicker">${kicker(s)}</div><div class="np-t" data-read="${esc(s.link)}">${esc(s.title)}</div>${s.desc ? `<p class="np-deck">${esc(s.desc)}</p>` : ""}`;
+      list.appendChild(el);
+      if (list.scrollHeight > list.clientHeight + 1) {
+        el.querySelector(".np-deck")?.remove();
+        if (list.scrollHeight > list.clientHeight + 1) { el.remove(); break; }
+      }
+    }
+    return page;
+  }
+
+  // Pages of blocks (the Almanac, the comics): each block whole, a new
+  // page whenever the next one does not fit.
+  function setBlocks(kind, letter, chrome, blocks) {
+    let page = null, box = null, count = 0;
+    const fresh = () => {
+      page = makePage(kind, letter, page ? { ...chrome, flag: `${chrome.flag}, continued`, small: true, tag: "" } : chrome);
+      page.main.innerHTML = `<div class="np-blocks"></div>`;
+      box = page.main.querySelector(".np-blocks");
+    };
+    const left = () => {
+      const last = box.lastElementChild;
+      return box.clientHeight - (last ? last.getBoundingClientRect().bottom - box.getBoundingClientRect().top : 0);
+    };
+    // Each page takes the next block, then any later one that still fits:
+    // a paper fills its holes rather than leave them. A maker is told the
+    // room that's left and may return null for "not here".
+    let pending = blocks.slice();
+    while (pending.length) {
+      fresh();
+      let placed = 0;
+      for (let k = 0; k < pending.length;) {
+        const el = pending[k](box, left(), placed === 0);
+        if (!el) { if (placed === 0) pending.splice(k, 1); else k++; continue; }
+        box.appendChild(el);
+        if (placed === 0 || box.scrollHeight <= box.clientHeight + 1) { placed++; pending.splice(k, 1); continue; }
+        el.remove();
+        k++;
+      }
+      count += placed;
+      if (!placed) {
+        // Nothing was left to set: take the empty page back.
+        page.el.remove(); pages.pop(); labels.pop();
+        break;
+      }
+    }
+    return page;
+  }
+
+  // ── The Almanac ──
+  const icon = (kind) => {
+    const P = {
+      sun: `<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>`,
+      moon: `<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>`,
+      part: `<circle cx="9" cy="9" r="3.2"/><path d="M9 3.5v1.2M3.5 9h1.2M5.1 5.1l.9.9M12.9 5.1l-.9.9"/><path d="M8 19h9.5a3.5 3.5 0 0 0 .3-7 5 5 0 0 0-9.4 1.3A2.9 2.9 0 0 0 8 19z"/>`,
+      cloud: `<path d="M7 18.5h10.5a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.7 1.5A3.3 3.3 0 0 0 7 18.5z"/>`,
+      fog: `<path d="M4 9h16M6 13h12M4 17h16"/>`,
+      rain: `<path d="M7 14.5h10.5a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.7 1.5A3.3 3.3 0 0 0 7 14.5z"/><path d="M8 17.5l-1 2.5M12 17.5l-1 2.5M16 17.5l-1 2.5"/>`,
+      snow: `<path d="M7 14h10.5a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.7 1.5A3.3 3.3 0 0 0 7 14z"/><path d="M8 18h.01M12 19.5h.01M16 18h.01M10 21h.01M14 21h.01"/>`,
+      storm: `<path d="M7 14h10.5a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.7 1.5A3.3 3.3 0 0 0 7 14z"/><path d="M12.5 15l-2 3.5h3l-2 3.5"/>`,
+    };
+    return `<svg class="np-wx" viewBox="0 0 24 24" aria-hidden="true">${P[kind] || P.cloud}</svg>`;
+  };
+  function moonSvg(m) {
+    // The lit part: a half disc plus or minus an ellipse whose width follows the phase.
+    const r = 20, k = Math.cos(2 * Math.PI * m.age / 29.530588853);
+    const waxing = m.age < 14.765;
+    const rx = Math.abs(k) * r;
+    const sweepOuter = waxing ? 1 : 0;
+    const sweepInner = (k > 0) === waxing ? 0 : 1;
+    const d = `M24 4 A${r} ${r} 0 0 ${sweepOuter} 24 44 A${rx.toFixed(2)} ${r} 0 0 ${sweepInner} 24 4 Z`;
+    return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="${r}" fill="color-mix(in srgb, currentColor 78%, transparent)"/><path d="${d}" fill="var(--bg)"/><circle cx="24" cy="24" r="${r}" fill="none" stroke="currentColor" stroke-width="1"/></svg>`;
+  }
+  const hm = (mins) => `${Math.floor(mins / 60)} hr ${mins % 60} min`;
+  const hourLabel = (h) => `${h % 12 || 12}${h < 12 ? "A" : "P"}`;
+
+  function setAlmanac() {
+    const A = ED.almanac;
+    const blocks = [];
+    if (A.word) blocks.push(() => {
+      const w = A.word, el = document.createElement("div");
+      el.className = "np-blk np-word";
+      el.innerHTML = `<div><div class="np-label">Word of the Day</div><h3>${esc(w.word)}</h3>
+          <div class="np-say">${w.say ? `\\${esc(w.say)}\\` : ""}${w.pos ? ` · <i>${esc(w.pos)}</i>` : ""}</div></div>
+        <div><p>${esc(w.def)}</p>${w.usage ? `<p class="np-use">“${esc(w.usage.replace(/^["“]|["”]$/g, ""))}”</p>` : ""}</div>`;
+      return el;
+    });
+    if (A.exercise) blocks.push(() => {
+      const x = A.exercise, el = document.createElement("div");
+      el.className = "np-blk np-has-prompt";
+      el.innerHTML = x.kind === "experiment"
+        ? `<div class="np-prompt"><span class="np-tab">Thought Experiment</span>
+            <div class="np-exp-name">${esc(x.name)}</div><p>${esc(x.text)}</p>
+            <h3 style="margin-top:6px">${esc(x.question)}</h3>
+            <p class="np-how">${esc(x.credit)}. Think it over on the way to work.</p></div>`
+        : `<div class="np-prompt"><span class="np-tab">Today's Prompt</span>
+            <h3>${esc(x.text)}</h3><p class="np-how">In the notebook. Ten minutes, pen moving, no crossing out.</p></div>`;
+      return el;
+    });
+    if (A.stoic) blocks.push(() => {
+      const s = A.stoic, el = document.createElement("div");
+      el.className = "np-blk np-stoic";
+      const paras = s.text.split(/\n\n+/);
+      el.innerHTML = `<div class="np-label">The Morning Meditation</div>
+        ${s.pull ? `<div class="np-pull">“${esc(s.pull)}”</div>` : ""}
+        <div class="np-cols np-text">${paras.map((p, i) => `<p class="${i === 0 ? "np-cont" : ""}">${esc(p)}</p>`).join("")}</div>
+        <div class="np-src">${esc(s.author)}, ${esc(s.work)}${s.where ? ` ${esc(s.where)}` : ""} <i>· trans. ${esc(s.translator || "George Long")}</i></div>`;
+      return el;
+    });
+    if (A.otd?.length) blocks.push(() => {
+      const el = document.createElement("div");
+      el.className = "np-blk np-otd";
+      el.innerHTML = `<div class="np-label">On This Day</div><ul>${A.otd.map(e =>
+        `<li><span class="np-yr">${e.year}</span><p>${esc(e.text)}</p></li>`).join("")}</ul>`;
+      return el;
+    });
+    blocks.push(() => {
+      const w = A.wx, m = A.moon, el = document.createElement("div");
+      el.className = "np-blk";
+      const sky = w ? `<div class="np-sky-now"><div class="np-temp">${w.now?.t ?? w.hi}<sup>°</sup></div>
+            <div class="np-sky-words"><b>${esc(WX(w.code)[0].replace(/^./, c => c.toUpperCase()))}</b>High ${w.hi}°, low ${w.lo}°${w.rain != null ? `, ${w.rain}% chance of rain` : ""}.</div></div>`
+        : `<div class="np-sky-words"><b>The Sky</b>${DB.get("paperWhere", null)
+            ? "The forecast didn't come over the wire this morning."
+            : "Allow location for the day's forecast in tomorrow's paper."}</div>`;
+      el.innerHTML = `<div class="np-label">Weather &amp; Sky</div>
+        <div class="np-sky" style="margin-top:6px">${sky}<div class="np-moon">${moonSvg(m)}${esc(m.name)}<br>${Math.round(m.lit * 100)}% lit</div></div>
+        ${w?.hours?.length ? `<div class="np-hours">${w.hours.map(h => `<div>${hourLabel(h.h)}${icon(WX(h.code, h.h >= 19 || h.h < 7)[1])}<span>${h.t}°</span></div>`).join("")}</div>` : ""}
+        ${w?.sunrise ? `<div class="np-sun"><div>Sunrise <span>${esc(clockTime(w.sunrise))}</span></div><div>Sunset <span>${esc(clockTime(w.sunset))}</span></div>
+          <div>Daylight <span>${hm(w.daylight)}${w.gain ? ` (${w.gain > 0 ? "+" : "−"}${Math.abs(w.gain)}m)` : ""}</span></div></div>` : ""}`;
+      return el;
+    });
+    const first = pages.length;
+    setBlocks("almanac", "D", { flag: "The Almanac", tag: "A word, a thought, something to write, and the sky." }, blocks);
+    return first;
+  }
+
+  // ── Comics ──
+  function setComics(width) {
+    if (!ED.comics.length) return null;
+    const first = pages.length;
+    // A strip's height as it would run in a paper on a phone's width:
+    // panels about as large as a paper prints them.
+    const reelH = Math.round(Math.min(230, Math.max(160, width * 0.5)));
+    const REEL_MIN = Math.round(reelH * 0.92), REEL_MAX = Math.round(reelH * 1.45);
+    // What a strip takes besides the strip: its name, its bar, its rules.
+    let rcH = 0;
+    const reelChrome = (box) => {
+      if (rcH) return rcH;
+      const probe = () => {
+        const el = document.createElement("div");
+        el.className = "np-strip reel";
+        el.innerHTML = `<header><h3>X</h3><span>Y</span></header><div class="np-reel"><div class="np-art" style="width:10px;height:0"></div></div><div class="np-reel-bar"><i></i></div>`;
+        return box.appendChild(el);
+      };
+      const a = probe(), b = probe();   // the second, as any strip after the first
+      rcH = Math.ceil(b.getBoundingClientRect().height) + 1;
+      a.remove(); b.remove();
+      return rcH;
+    };
+    const blocks = ED.comics.map(c => (box, left, alone) => {
+      const el = document.createElement("div");
+      el.className = "np-strip";
+      const ratio = c.w / c.h;
+      const chrome = 64;
+      const head = `<header><h3>${esc(c.name)}</h3><span>${esc(c.by || "")}</span></header>`;
+      const img = `<img src="${esc(c.img)}" alt="${esc(c.alt || c.title || c.name)}" referrerpolicy="no-referrer" decoding="async" loading="eager">`;
+      const cap = c.title && c.title !== c.name && c.shape !== "strip" ? `<div class="np-cap">“${esc(c.title)}”</div>` : "";
+      if (ratio > 1.9 && reelH * ratio > width + 8) {
+        // A daily strip: a row read by sliding it along. A page of strips
+        // holds as many as fit at a readable height, and they share the
+        // page evenly, so it ends with a strip and not a hole.
+        const rc = reelChrome(box);
+        if (!box.dataset.reelH) {
+          const n = Math.max(1, Math.floor(box.clientHeight / (REEL_MIN + rc)));
+          box.dataset.reelH = Math.min(REEL_MAX, Math.floor(box.clientHeight / n) - rc);
+        }
+        const h = Number(box.dataset.reelH);
+        if (!alone && left < h + rc - 1) return null;
+        const w = Math.round(h * ratio);
+        el.classList.add("reel");
+        el.innerHTML = `${head}<div class="np-reel"><div class="np-art" style="width:${w}px;height:${h}px">${img}</div></div>
+          <div class="np-reel-bar" style="--seen:${(100 * Math.min(1, width / w)).toFixed(1)}%"><i></i></div>`;
+        return el;
+      }
+      // A panel, a square or a tall one: inset on the page, never more than
+      // most of it, and larger with a tap.
+      const full = Math.min(width * c.h / c.w, box.clientHeight * 0.62);
+      const maxH = Math.max(120, (alone ? box.clientHeight : left) - chrome);
+      if (!alone && maxH < full * 0.75) return null;
+      let h = full, w = h * ratio;
+      if (w > width) { w = width; h = w / ratio; }
+      if (h > maxH) { h = maxH; w = h * ratio; }
+      el.innerHTML = `${head}<div class="np-art" style="width:${w.toFixed(0)}px;height:${h.toFixed(0)}px" data-zoom="${esc(c.img)}" data-ratio="${ratio.toFixed(3)}">${img}</div>${cap}`;
+      return el;
+    });
+    setBlocks("comics", "D", { flag: "Comics", tag: "A few laughs with your coffee." }, blocks);
+    return first;
+  }
+
+  // ── The back page ──
+  function setBack(stats) {
+    const page = makePage("back", "D", {});
+    page.main.innerHTML = `<div class="np-back">
+      <div class="np-nameplate">The Daylight</div>
+      <h3>That's the paper.</h3>
+      <p>The next edition goes to press at 7:30 tomorrow morning. Until then, the news keeps moving on the live front page.</p>
+      <div class="np-stats">${stats}</div>
+      <div class="np-index"><div class="np-label">In This Edition</div><div class="np-index-grid">${toc.map(t =>
+        `<span data-goto="${t.page}">${esc(t.name)} <em>${labels[t.page]}</em></span>`).join("")}</div></div>
+      <div class="np-btns">
+        <button class="np-btn solid" data-act="close">Go to the live news</button>
+        <button class="np-btn" data-goto="0">Back to the front page</button>
+      </div></div>`;
+    return page;
+  }
+
+  // Sets the whole edition for this screen.
+  function setEdition() {
+    const host = pagesEl();
+    host.innerHTML = "";
+    host.classList.add("setting");
+    pages = []; labels = []; toc = []; ups = [];
+    const s = Math.max(0.9, Math.min(1.16, (Math.min(host.clientWidth, 720) / 390))) * (DB.get("paperScale", 1) || 1);
+    root().style.setProperty("--s", s.toFixed(3));
+    const m = 15 * s;
+    const width = Math.min(host.clientWidth, 720) - 2 * m;
+
+    SECTION_OF = new Map();
+    ED.sections.forEach(sec => { if (sec.lead) SECTION_OF.set(sec.lead.id, sec.name); sec.briefs.forEach(b => SECTION_OF.set(b.id, sec.name)); });
+    const where = new Map();   // story id -> page where it starts
+
+    // A1, the front page; A2, the Briefing; then the front-page story's jump.
+    const front = setFrontPage(width);
+    where.set(ED.lead.id, front.page.index);
+    toc.push({ name: "Front Page", sub: ED.lead.title, page: 0 });
+    const brief = setBriefing();
+    toc.push({ name: "The Briefing", sub: "The day's biggest stories, in a minute", page: brief.index });
+    const leadJump = front.q.length ? setJumps(ED.lead, front.q, "A", front.page, "Front Page") : null;
+    finishJumpLine(front.page, leadJump);
+    // The front page's story continues inside, but those pages are still the front's.
+    owner = [];
+    if (leadJump) for (let i = leadJump.index; i < pages.length; i++) owner[i] = 0;
+
+    for (const sec of ED.sections) {
+      const { page, q, rest } = setSection(sec, width);
+      toc.push({ name: sec.name, sub: sec.lead?.title || sec.briefs[0]?.title || "", page: page.index });
+      if (sec.lead) where.set(sec.lead.id, page.index);
+      sec.briefs.forEach(b => where.set(b.id, page.index));
+      const jump = q.length ? setJumps(sec.lead, q, sec.letter, page, sec.name) : null;
+      finishJumpLine(page, jump);
+      if (!sec.lead || rest.length >= 2) {
+        const more = setMore(sec, sec.lead ? rest : sec.briefs);
+        rest.forEach(b => where.set(b.id, more.index));
+      }
+    }
+    const alm = setAlmanac();
+    toc.push({ name: "The Almanac", sub: [ED.almanac.word && `Word of the day: ${ED.almanac.word.word}`, ED.almanac.exercise?.kind === "experiment" ? "a thought experiment" : "today's prompt"].filter(Boolean).join(", "), page: alm });
+    const com = setComics(width);
+    if (com != null) toc.push({ name: "Comics", sub: ED.comics.map(c => c.name).join(", "), page: com });
+
+    const full = [ED.lead, ...ED.sections.map(s => s.lead)].filter(s => s?.full);
+    const words = full.reduce((n, s) => n + (s.words || 0), 0);
+    const outlets = new Set([ED.lead, ...ED.top, ...ED.sections.flatMap(s => [s.lead, ...s.briefs])].filter(Boolean).map(s => publisherName(s.source)));
+    setBack(`${pages.length + 1} pages · ${full.length} stories in full<br>${outlets.size} newsrooms · about ${Math.max(5, Math.round(words / 230) + 6)} minutes of reading<br>printed ${esc(clockTime(ED.printedAt))}`);
+
+    // Page references, now that every page has its number.
+    const total = pages.length;
+    host.querySelectorAll(".np-total").forEach(el => { el.textContent = total; });
+    host.querySelectorAll("[data-ref]").forEach(el => {
+      const i = where.get(el.dataset.ref);
+      if (i == null) return;
+      el.textContent = `${labels[i]} ›`;
+      el.dataset.done = "1";
+      // The headline and its page number are the link; the rest of the
+      // item is paper, so a tap there still turns the page.
+      el.dataset.goto = i;
+      const item = el.closest("[data-go-ref], [data-goto-ref]");
+      if (item) item.dataset.clip = storyById(item.dataset.goRef || item.dataset.gotoRef)?.link || "";
+      if (item) { item.dataset.linked = "1"; item.querySelectorAll(".np-t, .np-hed").forEach(h => { h.dataset.goto = i; }); }
+    });
+    host.querySelectorAll(".np-ref:not([data-done])").forEach(el => el.remove());
+    host.querySelectorAll("[data-goto-ref]:not([data-linked]), [data-go-ref]:not([data-linked])").forEach(el => {
+      const s = storyById(el.dataset.gotoRef || el.dataset.goRef);
+      if (s) el.dataset.clip = s.link;
+      if (s) el.querySelectorAll(".np-t, .np-hed").forEach(h => { h.dataset.read = s.link; });
+    });
+    const inside = host.querySelector(".np-inside-list");
+    if (inside) inside.innerHTML = insideList(toc.slice(2));
+    pages.forEach(p => p.classList.remove("measuring"));
+    host.classList.remove("setting");
+    setFor = `${ED.date}|${host.clientWidth}x${host.clientHeight}|${s}`;
+  }
+
+  function finishJumpLine(page, to) {
+    const j = page.el.querySelector(".np-jumpto");
+    if (!j) return;
+    if (to) { j.textContent = `Continued on Page ${to.label} ›`; j.dataset.goto = to.index; }
+    else j.closest(".np-jump")?.remove();
+  }
+
+  // ── Reading ──────────────────────────────────────────────────────────────
+  function go(i, { quiet = false } = {}) {
+    if (!pages.length) return;
+    i = Math.max(0, Math.min(pages.length - 1, i));
+    if (i === cur && pages[cur].classList.contains("on")) return;
+    pages[cur]?.classList.remove("on");
+    cur = i;
+    pages[cur].classList.add("on");
+    DB.set("paperPage", { date: ED.date, i: cur });
+    const r = root();
+    r.style.setProperty("--np-p", `${((cur + 1) / pages.length * 100).toFixed(1)}%`);
+    const pn = document.getElementById("npBarPage");
+    if (pn) pn.textContent = `Page ${labels[cur]} · ${cur + 1} of ${pages.length}`;
+  }
+
+  async function ensureEdition(progress) {
+    const date = editionDate();
+    if (ED?.date === date) return ED;
+    if (!composing) {
+      composing = (async () => {
+        await feedLoaded;
+        if (!LAST_CATMAP) throw new Error("no feed");
+        const e = await compose(LAST_CATMAP, date, (msg, f) => progress?.(msg, f));
+        ED = e;
+        DB.set("paperEdition", e);
+        setFor = "";
+        updateEntry();
+        return e;
+      })().finally(() => { composing = null; });
+    }
+    return composing;
+  }
+
+  // A wire that failed at press time (the weather, the almanac's history)
+  // is tried again now and then through the day, and the paper is reset
+  // with it the next time it's opened.
+  let mendedAt = 0;
+  async function mend() {
+    const e = ED;
+    if (!e || e.date !== editionDate() || Date.now() - mendedAt < 600000) return;
+    const a = e.almanac || {};
+    if (a.otd?.length && a.wx) return;
+    mendedAt = Date.now();
+    const [otd, wx] = await Promise.all([
+      a.otd?.length ? a.otd : onThisDay(e.date).catch(() => []),
+      a.wx || weather(e.date).catch(() => null),
+    ]);
+    if (ED !== e || (otd === a.otd && wx === a.wx) || (!otd.length && !wx)) return;
+    e.almanac = { ...a, otd, wx };
+    DB.set("paperEdition", e);
+    if (root().hidden) setFor = ""; else mendPending = true;
+  }
+  let mendPending = false;
+
+  function pressing(on, msg, f) {
+    const r = root();
+    r.classList.toggle("pressing", on);
+    if (msg != null) document.getElementById("npPressLine").textContent = msg;
+    if (f != null) r.style.setProperty("--np-press", String(f));
+  }
+
+  let returnTo = false;
+  async function open({ auto = false } = {}) {
+    if (state.theme !== "day") return;
+    const r = root();
+    r.hidden = false;
+    phone.classList.add("paper-open");
+    r.classList.remove("bar-on", "contents-on", "zoom-on");
+    const needCompose = ED?.date !== editionDate();
+    if (needCompose || !setFor) {
+      pressing(true, needCompose ? "Starting the presses" : "Setting the pages", 0.05);
+      document.getElementById("npPressNo").textContent = `No. ${ED && !needCompose ? ED.no : "—"}`;
+    }
+    try {
+      await Promise.all([fontsReady(), hyphensReady(), ensureEdition((msg, f) => pressing(true, msg, f))]);
+      mend().catch(() => {});
+    } catch {
+      pressing(true, "The paper didn't print", 1);
+      document.getElementById("npPressNote").textContent = "There was no news to print. Check your connection; the paper prints as soon as the morning's stories arrive.";
+      return;
+    }
+    document.getElementById("npPressNo").textContent = `No. ${ED.no}`;
+    const host = pagesEl();
+    const key = `${ED.date}|${host.clientWidth}x${host.clientHeight}|${(Math.max(0.9, Math.min(1.16, (Math.min(host.clientWidth, 720) / 390))) * (DB.get("paperScale", 1) || 1)).toFixed(3)}`;
+    if (setFor !== key) {
+      pressing(true, "Setting the pages", 0.98);
+      await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+      setEdition();
+    }
+    pressing(false);
+    const saved = DB.get("paperPage", null);
+    cur = 0;
+    pages.forEach(p => p.classList.remove("on"));
+    go(auto || returnTo ? (returnTo ? cur0 : 0) : (saved?.date === ED.date ? saved.i : 0), { quiet: true });
+    returnTo = false;
+    DB.set("paperOpened", ED.date);
+    if (!DB.get("paperHinted", false)) {
+      DB.set("paperHinted", true);
+      const h = document.getElementById("npHint");
+      h.hidden = false; h.classList.remove("gone");
+      setTimeout(() => h.classList.add("gone"), 4200);
+      setTimeout(() => { h.hidden = true; }, 5000);
+    }
+  }
+  let cur0 = 0;
+
+  function close() {
+    const r = root();
+    if (!r || r.hidden) return;
+    r.hidden = true;
+    phone.classList.remove("paper-open");
+    if (mendPending) { setFor = ""; mendPending = false; }
+  }
+
+  // A story from the paper opens in the reader; leaving the reader comes
+  // back to the same page.
+  function readStory(url) {
+    cur0 = cur;
+    returnTo = true;
+    root().hidden = true;
+    phone.classList.remove("paper-open");
+    urlInput.value = url;
+    startRead(url, true);
+  }
+
+  // ── Clipping ──
+  // A story held under the finger is cut out, as a story is clipped from a
+  // paper, and kept in Saved; held again, it's taken back out.
+  function clip(target) {
+    const el = target?.closest?.("[data-clip]");
+    const link = el?.dataset.clip;
+    if (!link) return;
+    const st = storyByLink(link);
+    let msg;
+    if (isSaved(link)) {
+      state.saved = state.saved.filter(x => x.url !== link);
+      msg = "Taken out of Saved";
+    } else {
+      const source = (() => { try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+      state.saved.unshift({ url: link, title: st?.title || link, source, ts: Date.now() });
+      msg = "Clipped · in Saved";
+    }
+    DB.set("saved", state.saved);
+    try { renderPanel(); } catch {}
+    navigator.vibrate?.(12);
+    // The scissors' line around what was cut.
+    const block = el;
+    block.classList.remove("np-cut"); void block.offsetWidth; block.classList.add("np-cut");
+    setTimeout(() => block.classList.remove("np-cut"), 1100);
+    toast(msg);
+  }
+  let toastT = 0;
+  function toast(text) {
+    const t = document.getElementById("npToast");
+    t.textContent = text; t.hidden = false; t.classList.remove("gone");
+    clearTimeout(toastT);
+    toastT = setTimeout(() => { t.classList.add("gone"); toastT = setTimeout(() => { t.hidden = true; }, 400); }, 1600);
+  }
+
+  // ── Following a story; putting the paper down ──
+  function follow(u) {
+    root().classList.remove("bar-on");
+    go(u.to);
+  }
+  function foldAway() {
+    const r = root();
+    r.style.transition = "transform 0.26s cubic-bezier(.3,.6,.4,1), opacity 0.26s ease";
+    r.style.transform = `translateY(${innerHeight}px) scale(0.94)`;
+    r.style.opacity = "0";
+    setTimeout(() => {
+      close();
+      r.style.transition = ""; r.style.transform = ""; r.style.opacity = "";
+      r.classList.remove("dragging"); r.style.removeProperty("--fold");
+    }, 270);
+  }
+
+  // ── Holding a picture up close ──
+  // A tap opens it; two fingers spread on it open it already growing. In the
+  // viewer it pinches and pans like any photo on the phone, a double tap
+  // brings it in or back, and pinching it smaller than the screen puts it
+  // down again.
+  const Z = { s: 1, tx: 0, ty: 0 };
+  function zoomImg() { return document.querySelector("#npZoom img"); }
+  function zoomApply(anim = false) {
+    const img = zoomImg();
+    img.style.transition = anim ? "transform 0.22s ease" : "none";
+    img.style.transform = `translate(${Z.tx}px, ${Z.ty}px) scale(${Z.s})`;
+  }
+  function zoom(el) {
+    const z = document.getElementById("npZoom");
+    const img = zoomImg();
+    img.src = el.dataset.zoom;
+    z.classList.toggle("photo", el.classList.contains("np-photo"));
+    Z.s = 1; Z.tx = 0; Z.ty = 0; zoomApply();
+    root().classList.add("zoom-on");
+  }
+  function unzoom() {
+    root().classList.remove("zoom-on");
+    Z.s = 1; Z.tx = 0; Z.ty = 0; zoomApply();
+  }
+  // Keeps the picture's edges from leaving more than a little paper showing.
+  function zoomClamp() {
+    const img = zoomImg(), w = img.offsetWidth * Z.s, h = img.offsetHeight * Z.s;
+    const mx = Math.max(0, (w - innerWidth) / 2 + 24), my = Math.max(0, (h - innerHeight) / 2 + 24);
+    Z.tx = Math.max(-mx, Math.min(mx, Z.tx)); Z.ty = Math.max(-my, Math.min(my, Z.ty));
+  }
+
+  function showContents() {
+    const sheet = document.getElementById("npSheet");
+    sheet.innerHTML = `<h3>In This Edition</h3>` + toc.map((t, k) => {
+      const next = toc[k + 1]?.page ?? pages.length;
+      const here = owner[cur] != null ? owner[cur] === k : cur >= t.page && cur < next;
+      return `<div class="np-toc${here ? " here" : ""}" data-goto="${t.page}"><div><b>${esc(t.name)}</b><small>${esc(t.sub || "")}</small></div><span>${labels[t.page]}</span></div>`;
+    }).join("");
+    root().classList.add("contents-on");
+  }
+
+  // ── Touch ──
+  function wire() {
+    const r = root();
+    let x0 = 0, y0 = 0, t0 = 0, swiped = false, inReel = false;
+    let axis = null, dragY = 0, hold = 0, pinch = null, pan = null, lastTap = 0, zoomTap = 0;
+    const pull = document.getElementById("npPull");
+    const pullSay = (text, ready) => { pull.textContent = text; pull.classList.toggle("ready", !!ready); };
+    const busy = () => r.classList.contains("contents-on") || r.classList.contains("pressing");
+    const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const mid = (a, b) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
+    const startPinch = (ts) => {
+      const img = zoomImg(), rc = img.getBoundingClientRect();
+      // The picture's centre as it would be untransformed.
+      const cx = rc.left + rc.width / 2 - Z.tx, cy = rc.top + rc.height / 2 - Z.ty;
+      const m = mid(ts[0], ts[1]);
+      pinch = { d0: dist(ts[0], ts[1]), s0: Z.s, qx: (m.x - cx - Z.tx) / Z.s, qy: (m.y - cy - Z.ty) / Z.s, cx, cy };
+    };
+
+    r.addEventListener("touchstart", e => {
+      clearTimeout(hold);
+      if (e.touches.length === 2) {
+        axis = "pinch";
+        if (!r.classList.contains("zoom-on")) {
+          // Two fingers spread on a picture: hold it up.
+          const z = e.target.closest?.("[data-zoom]");
+          if (!z || busy()) { axis = "none"; return; }
+          zoom(z);
+        }
+        startPinch(e.touches);
+        return;
+      }
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      x0 = t.clientX; y0 = t.clientY; t0 = e.timeStamp; swiped = false; axis = null; dragY = 0;
+      inReel = !!e.target.closest?.(".np-reel");
+      if (r.classList.contains("zoom-on")) { pan = { x: t.clientX - Z.tx, y: t.clientY - Z.ty }; return; }
+      // Held still on a story: cut it out (see clip).
+      if (!busy()) hold = setTimeout(() => { if (!axis) { axis = "held"; swiped = true; clip(e.target); } }, 480);
+    }, { passive: true });
+
+    r.addEventListener("touchmove", e => {
+      if (axis === "pinch" && e.touches.length === 2 && pinch) {
+        const m = mid(e.touches[0], e.touches[1]);
+        Z.s = Math.max(0.5, Math.min(4, pinch.s0 * dist(e.touches[0], e.touches[1]) / pinch.d0));
+        Z.tx = m.x - pinch.cx - Z.s * pinch.qx; Z.ty = m.y - pinch.cy - Z.s * pinch.qy;
+        zoomApply();
+        return;
+      }
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (r.classList.contains("zoom-on")) {
+        if (pan && Z.s > 1.01) { Z.tx = t.clientX - pan.x; Z.ty = t.clientY - pan.y; zoomApply(); axis = "pan"; }
+        return;
+      }
+      if (!axis && Math.hypot(dx, dy) > 10) {
+        clearTimeout(hold);
+        axis = inReel || busy() ? "none" : Math.abs(dy) > Math.abs(dx) * 1.2 ? (dy > 0 ? "down" : "up") : "side";
+        if (axis === "down" || axis === "up") { r.classList.remove("bar-on"); r.classList.add("dragging"); }
+      }
+      if (axis === "down") {
+        // The paper follows the finger down, folding away from the app.
+        dragY = Math.max(0, dy);
+        const k = Math.min(1, dragY / (innerHeight * 0.28));
+        r.style.transform = `translateY(${dragY * 0.85}px) scale(${1 - k * 0.04})`;
+        r.style.setProperty("--fold", k.toFixed(3));
+        pullSay(k >= 1 ? "Let go to put the paper down" : "Pull down to put the paper down", k >= 1);
+      } else if (axis === "up") {
+        // The page lifts toward the rest of its story.
+        dragY = Math.min(0, dy);
+        const u = ups[cur], k = Math.min(1, -dragY / 110);
+        pages[cur].style.transform = `translateY(${(u ? dragY * 0.35 : dragY * 0.12).toFixed(1)}px)`;
+        if (u) pullSay(`↑ ${u.label}`, k >= 1); else pullSay("This story ends here", false);
+        r.style.setProperty("--lift", k.toFixed(3));
+      }
+    }, { passive: true });
+
+    const settle = () => {
+      r.classList.remove("dragging");
+      r.style.removeProperty("--fold"); r.style.removeProperty("--lift");
+      pull.classList.remove("ready");
+    };
+    r.addEventListener("touchend", e => {
+      clearTimeout(hold);
+      if (axis === "pinch") {
+        if (e.touches.length === 1) { pan = { x: e.touches[0].clientX - Z.tx, y: e.touches[0].clientY - Z.ty }; return; }
+        if (e.touches.length) return;
+        axis = null; pinch = null; swiped = true;
+        if (Z.s < 0.85) { unzoom(); return; }       // pinched in: put it down
+        if (Z.s < 1) { Z.s = 1; Z.tx = 0; Z.ty = 0; }
+        zoomClamp(); zoomApply(true);
+        return;
+      }
+      if (r.classList.contains("zoom-on")) {
+        if (axis === "pan") { swiped = true; zoomClamp(); zoomApply(true); }
+        axis = null; pan = null;
+        return;
+      }
+      if (axis === "held") { axis = null; return; }
+      if (axis === "down") {
+        axis = null; swiped = true;
+        const t = e.changedTouches[0], v = (t.clientY - y0) / Math.max(1, e.timeStamp - t0);
+        if (dragY > innerHeight * 0.28 || (dragY > 60 && v > 0.9)) { foldAway(); return; }
+        r.style.transition = "transform 0.24s ease"; r.style.transform = "";
+        setTimeout(() => { r.style.transition = ""; }, 260);
+        settle();
+        return;
+      }
+      if (axis === "up") {
+        axis = null; swiped = true;
+        const pg = pages[cur], u = ups[cur];
+        pg.style.transition = "transform 0.2s ease"; pg.style.transform = "";
+        setTimeout(() => { pg.style.transition = ""; }, 220);
+        settle();
+        if (u && dragY < -110) follow(u);
+        return;
+      }
+      if (inReel || busy() || axis === "none") { axis = null; return; }
+      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      axis = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3 && e.timeStamp - t0 < 700) {
+        swiped = true;
+        r.classList.remove("bar-on");
+        go(cur + (dx < 0 ? 1 : -1));
+      }
+    }, { passive: true });
+    r.addEventListener("touchcancel", () => {
+      clearTimeout(hold); axis = null; pinch = null; pan = null;
+      r.style.transform = ""; if (pages[cur]) pages[cur].style.transform = "";
+      settle();
+    }, { passive: true });
+    // With a mouse: a right click (or a long press where the system shows a
+    // menu) clips, as a long press does.
+    r.addEventListener("contextmenu", e => {
+      if (r.classList.contains("zoom-on")) return;
+      e.preventDefault();
+      if (!swiped) clip(e.target);
+    });
+    // A comic strip's row: the finger slides it, so a swipe there reads the
+    // strip rather than turning the page, and a bar beneath shows how much
+    // of it has gone by.
+    r.addEventListener("scroll", e => {
+      const reel = e.target;
+      if (!reel.classList?.contains("np-reel")) return;
+      const seen = (reel.scrollLeft + reel.clientWidth) / reel.scrollWidth;
+      reel.parentElement.querySelector(".np-reel-bar")?.style.setProperty("--seen", `${Math.min(100, seen * 100).toFixed(1)}%`);
+    }, { capture: true, passive: true });
+    r.addEventListener("click", e => {
+      if (swiped) { swiped = false; return; }
+      const t = e.target;
+      if (r.classList.contains("zoom-on")) {
+        // A double tap brings the picture in (or back); a single one, held
+        // at its own size, puts it down.
+        const now = e.timeStamp;
+        if (now - lastTap < 320) {
+          clearTimeout(zoomTap);
+          if (Z.s > 1.05) { Z.s = 1; Z.tx = 0; Z.ty = 0; }
+          else {
+            const img = zoomImg(), rc = img.getBoundingClientRect();
+            const cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2;
+            Z.s = 2.5; Z.tx = -(e.clientX - cx) * 1.5; Z.ty = -(e.clientY - cy) * 1.5; zoomClamp();
+          }
+          zoomApply(true); lastTap = 0; return;
+        }
+        lastTap = now;
+        clearTimeout(zoomTap);
+        zoomTap = setTimeout(() => { if (Z.s <= 1.05) unzoom(); }, 330);
+        return;
+      }
+      const act = t.closest("[data-act]")?.dataset.act;
+      if (act === "close") { close(); return; }
+      if (act === "contents") { r.classList.contains("contents-on") ? r.classList.remove("contents-on") : showContents(); return; }
+      if (act === "size") { cycleSize(); return; }
+      if (t.closest(".np-bar")) return;
+      if (t.closest(".np-reel")) return;
+      const goto = t.closest("[data-goto]");
+      if (goto && goto.dataset.goto !== "") { r.classList.remove("contents-on", "bar-on"); go(Number(goto.dataset.goto)); return; }
+      if (r.classList.contains("contents-on")) return;
+      const read = t.closest("[data-read]");
+      if (read) { readStory(read.dataset.read); return; }
+      const z = t.closest("[data-zoom]");
+      if (z) { zoom(z); return; }
+      if (r.classList.contains("pressing")) return;
+      // Kindle's zones: the top for the menu, the left edge back, the rest forward.
+      const rect = r.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      if (r.classList.contains("bar-on")) { r.classList.remove("bar-on"); return; }
+      if (y < rect.height * 0.11) { r.classList.add("bar-on"); return; }
+      go(cur + (x < rect.width * 0.33 ? -1 : 1));
+    });
+    document.addEventListener("keydown", e => {
+      if (r.hidden || r.classList.contains("pressing")) return;
+      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); go(cur + 1); }
+      else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(cur - 1); }
+      else if (e.key === "Escape") {
+        if (r.classList.contains("zoom-on")) unzoom();
+        else if (r.classList.contains("contents-on")) r.classList.remove("contents-on");
+        else close();
+      }
+    });
+    let rt = 0;
+    window.addEventListener("resize", () => {
+      if (r.hidden || !ED) return;
+      clearTimeout(rt);
+      rt = setTimeout(() => {
+        const frac = pages.length ? cur / pages.length : 0;
+        setEdition();
+        cur = 0;
+        go(Math.round(frac * pages.length), { quiet: true });
+      }, 300);
+    });
+  }
+
+  // Three sizes of type, as a paper's large-print edition.
+  function cycleSize() {
+    const sizes = [1, 1.1, 0.92];
+    const now = DB.get("paperScale", 1);
+    const next = sizes[(sizes.indexOf(now) + 1) % sizes.length] || 1;
+    DB.set("paperScale", next);
+    const frac = cur / Math.max(1, pages.length);
+    setEdition();
+    cur = 0;
+    go(Math.round(frac * pages.length), { quiet: true });
+  }
+
+  // ── The entry on Today ──
+  function updateEntry() {
+    const el = document.getElementById("paperEntry");
+    if (!el) return;
+    const fresh = ED?.date === editionDate();
+    el.querySelector(".pe-line").textContent = fresh
+      ? `${dateOf(ED.date).toLocaleDateString("en-US", { weekday: "long" })} · No. ${ED.no} · Morning Edition`
+      : "Morning Edition · printing now";
+    el.querySelector(".pe-hed").textContent = fresh ? ED.lead.title : "Today's paper, set from the morning's news.";
+  }
+  function mountEntry() {
+    const head = document.querySelector("#feedContent .masthead");
+    if (!head || document.getElementById("paperEntry")) return;
+    head.insertAdjacentHTML("afterend", `<button class="paper-entry" id="paperEntry" type="button" aria-label="Read the morning paper">
+      <span class="pe-name">The Daylight</span><span class="pe-go">Read ›</span>
+      <span class="pe-line"></span><span class="pe-hed"></span></button>`);
+    document.getElementById("paperEntry").addEventListener("click", () => open());
+    updateEntry();
+  }
+
+  // The first open of each edition, on the Day paper, opens the paper.
+  // (Not when a shared story was opened, or a story is already on screen.)
+  function maybeAutoOpen() {
+    if (state.theme !== "day" || document.hidden) return;
+    if (DB.get("paperOpened", "") === editionDate()) return;
+    if (new URLSearchParams(location.search).get("read")) return;
+    if (state.view !== "idle" || activeTab !== "feed") return;
+    open({ auto: true });
+  }
+
+  function init() {
+    wire();
+    // A new edition can start while the app stays open overnight.
+    setInterval(() => {
+      if (state.theme === "day" && ED?.date !== editionDate() && !composing) ensureEdition().catch(() => {});
+      updateEntry();
+    }, 60 * 1000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) maybeAutoOpen(); });
+    feedLoaded.then(() => {
+      mountEntry();
+      if (state.theme === "day") {
+        // Composed in the background, so the paper is ready when asked for.
+        if (!root().hidden || DB.get("paperOpened", "") === editionDate()) ensureEdition().catch(() => {});
+        maybeAutoOpen();
+      }
+    });
+    // The paper is printed on the Day paper only.
+    darkToggle.addEventListener("click", () => {
+      if (state.theme !== "day") close();
+      else ensureEdition().catch(() => {});
+    });
+    // Back from a story opened in the paper.
+    homeBtn.addEventListener("click", () => { if (returnTo && state.theme === "day") open(); });
+    document.getElementById("resetBtn").addEventListener("click", () => { if (returnTo && state.theme === "day") open(); });
+  }
+
+  return { init, open, close, mountEntry, editionDate, get edition() { return ED; }, compose };
+})();
+PAPER.init();
 
 // ── Offline ───────────────────────────────────────────────────────────────────
 

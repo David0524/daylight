@@ -1,0 +1,301 @@
+{
+  "note": "The Almanac's daily exercise: on most days a writing prompt, twice a week a thought experiment. Picked by date, so every reader of the same edition gets the same one.",
+  "writing": [
+    "Describe the room you woke up in as if it were the opening of a novel: what a stranger would notice first, and what they would get wrong about the person who lives there.",
+    "Write about a skill you once had and let go. What did it feel like in your hands, and what would it take to get it back?",
+    "Who taught you something they never knew they were teaching? Write them the thank-you note you never sent.",
+    "List ten things you were certain of five years ago. Put a mark beside each one you still believe, and write about the first one you crossed out.",
+    "Write the first paragraph of the story you'd tell about this year if it were already over.",
+    "What does a perfectly ordinary Tuesday look like for you a year from now? Be specific down to what you eat for lunch.",
+    "Pick an object within arm's reach. Write its history, real or imagined, from the factory to your desk.",
+    "Write about the last time you changed your mind about something important. What finally did it?",
+    "Describe a place you used to go all the time and no longer do. Why did you stop?",
+    "What are you avoiding right now? Write about it for ten minutes without once explaining why.",
+    "Write a letter to yourself to be opened on this date next year. What do you hope has changed, and what do you hope hasn't?",
+    "Describe someone you love doing something small and characteristic, so precisely that no one else could be mistaken for them.",
+    "What is the best advice you ignored? Write the version of events in which you took it.",
+    "Write about a meal you remember better than most of the conversations around it.",
+    "What would you do with an extra hour every day that no one else knew about?",
+    "Write down a rule you live by. Then argue against it as well as you can.",
+    "Describe your neighbourhood to someone who will never see it, using only sounds and smells.",
+    "What did you want to be when you were ten? Write about the part of that wish that is still true.",
+    "Write about a time you were the newcomer. Who made room for you, and how?",
+    "What is something you are proud of that no one has ever congratulated you on?",
+    "Pick a headline from today's front page. Write about how it touches your own life, however distantly.",
+    "Write the conversation you wish you had had with someone, and then the one you would actually have if you saw them tomorrow.",
+    "What does rest actually look like for you, as opposed to what you tell people it looks like?",
+    "Write about a habit that runs your day without your permission.",
+    "Describe a photograph you don't have but wish you did.",
+    "What would you build if money and time were no object, and what is the smallest version of it you could start this week?",
+    "Write about the first time you felt like an adult. Were you right?",
+    "Make a list of small pleasures from the past seven days. Write about the one you almost missed.",
+    "What argument do you keep having with yourself? Give each side a full paragraph.",
+    "Write about something you own that you would save in a fire, and what that choice says about you.",
+    "Describe the work you do to someone from a hundred years ago. What would impress them, and what would baffle them?",
+    "Who are you when no one is keeping score?",
+    "Write about the kindest thing a stranger has ever done for you.",
+    "What does your ideal morning look like, and what single thing stands between you and it?",
+    "Write about a fear you've outgrown, and one you haven't.",
+    "Describe the view from a window you know well, in three different seasons.",
+    "What do you know now that you would have paid a fortune to know at twenty?",
+    "Write a short obituary for a bad habit.",
+    "What are you building, really, underneath the tasks on your list?",
+    "Write about a book, song or film that arrived at exactly the right moment.",
+    "Describe a time you failed in a way you're now grateful for.",
+    "What would the people closest to you say you need to hear right now? Write it to yourself in their voice.",
+    "Write about a tradition you'd like to start.",
+    "What part of your day would you keep exactly as it is forever?",
+    "Write about the difference between being busy and being useful, using yesterday as your evidence.",
+    "Describe a person you met only once and never forgot.",
+    "What would you attempt if you knew no one would ever find out whether you failed?",
+    "Write about something you were taught was true that turned out to be more complicated.",
+    "What does home mean to you now, and has the answer moved?",
+    "Write the opening of a speech you'd give at your own retirement party.",
+    "What is something you've been meaning to say to someone? Draft it here, plainly.",
+    "Describe your relationship with your phone as if it were a person.",
+    "Write about a risk you took that paid off, and one you didn't take that still nags at you.",
+    "What does a good day leave behind? Write about yesterday's evidence.",
+    "Write about the place your mind goes when it wanders.",
+    "Who do you want standing beside you on your best day? Write about why each of them belongs there.",
+    "Write about what you would do differently if you were starting your work over today.",
+    "Pick one word to describe this season of your life. Defend it.",
+    "Write about the last thing that made you laugh until it hurt.",
+    "What are you patient about, and what are you impatient about? Is the split the right way round?"
+  ],
+  "experiments": [
+    {
+      "name": "The Ship of Theseus",
+      "credit": "Plutarch, Life of Theseus",
+      "text": "The Athenians kept the ship of the hero Theseus for centuries, replacing each plank as it rotted. Eventually not one original timber remained. Is it still the same ship? Now suppose someone gathered every discarded plank and rebuilt the original. Which of the two is Theseus's ship?",
+      "question": "What makes you the same person you were ten years ago, when so much of you has been replaced?"
+    },
+    {
+      "name": "The Experience Machine",
+      "credit": "Robert Nozick, Anarchy, State, and Utopia (1974)",
+      "text": "Imagine a machine that could give you any experience you desired: writing a great novel, making a friend, being loved. While plugged in you would believe it was all really happening. You could program a lifetime of perfect experiences.",
+      "question": "Would you plug in for life? If not, what do you want besides the experience of having it?"
+    },
+    {
+      "name": "The Veil of Ignorance",
+      "credit": "John Rawls, A Theory of Justice (1971)",
+      "text": "You are asked to design the rules of a society, but you will not know your place in it: your wealth, talents, health, race, sex or generation. You might be born anyone.",
+      "question": "Which rules would you choose? Which of today's would you keep?"
+    },
+    {
+      "name": "The Trolley Problem",
+      "credit": "Philippa Foot (1967) and Judith Jarvis Thomson (1976)",
+      "text": "A runaway trolley will kill five people on the track ahead. You can pull a lever to divert it onto a side track, where it will kill one. In a second version, you stand on a bridge beside a large man; pushing him onto the track would stop the trolley and save the five.",
+      "question": "Most people would pull the lever but not push the man. Is there a real moral difference, or only a difference in how it feels?"
+    },
+    {
+      "name": "Mary's Room",
+      "credit": "Frank Jackson, \"Epiphenomenal Qualia\" (1982)",
+      "text": "Mary is a brilliant scientist who knows every physical fact about colour vision, but she has lived her whole life in a black-and-white room. One day she walks out and sees a red tomato for the first time.",
+      "question": "Does she learn something new? If so, what was missing from all those facts?"
+    },
+    {
+      "name": "The Chinese Room",
+      "credit": "John Searle, \"Minds, Brains, and Programs\" (1980)",
+      "text": "A man who speaks no Chinese sits in a room with a rulebook. Notes in Chinese are slipped under the door; by following the rules he assembles replies so fluent that people outside believe they are talking to a native speaker.",
+      "question": "Does anyone in the room understand Chinese? What would a machine need, beyond the right answers, to understand you?"
+    },
+    {
+      "name": "Newcomb's Problem",
+      "credit": "William Newcomb, published by Robert Nozick (1969)",
+      "text": "Before you are two boxes. The clear one holds $1,000. The opaque one holds either $1 million or nothing. A predictor who is almost never wrong has already filled it: with the million if it predicted you would take only the opaque box, and with nothing if it predicted you would take both.",
+      "question": "The money is already there or it isn't. Do you take one box or two?"
+    },
+    {
+      "name": "The Drowning Child",
+      "credit": "Peter Singer, \"Famine, Affluence, and Morality\" (1972)",
+      "text": "Walking past a shallow pond, you see a child drowning. Wading in would save the child but ruin your expensive shoes. Nearly everyone agrees you must wade in.",
+      "question": "If distance makes no moral difference, what do you owe to people in need on the other side of the world?"
+    },
+    {
+      "name": "The Non-Identity Problem",
+      "credit": "Derek Parfit, Reasons and Persons (1984)",
+      "text": "Parfit asked how much we owe to people who do not exist yet, and whose very identities depend on the choices we make now. A different policy today means different people are born a century from now.",
+      "question": "Can you wrong someone whose existence depends on the very choice that harms them?"
+    },
+    {
+      "name": "Buridan's Ass",
+      "credit": "A paradox named for Jean Buridan, 14th century",
+      "text": "A donkey stands exactly halfway between two identical bales of hay. Having no reason to prefer either, it cannot choose, and it starves.",
+      "question": "Where in your own life are you waiting for a reason to choose that will never come?"
+    },
+    {
+      "name": "The Teletransporter",
+      "credit": "Derek Parfit, Reasons and Persons (1984)",
+      "text": "A machine scans every cell of your body, destroys it, and builds an exact copy on Mars, with all your memories and character intact. The person on Mars is sure they are you.",
+      "question": "Would you step in? And if the machine malfunctioned and failed to destroy the original, which one would be you?"
+    },
+    {
+      "name": "The Ring of Gyges",
+      "credit": "Plato, Republic, Book II",
+      "text": "A shepherd finds a ring that makes him invisible. Free from any chance of being caught, he seduces the queen, kills the king and takes the throne.",
+      "question": "Would you behave any differently if no one could ever see you? Which of your virtues would survive?"
+    },
+    {
+      "name": "Theseus's Grandfather's Axe",
+      "credit": "A folk version of the Ship of Theseus",
+      "text": "\"This is my grandfather's axe. My father replaced the head, and I replaced the handle.\"",
+      "question": "Is it still his axe? What would have to change about an institution you belong to before it stopped being the same one?"
+    },
+    {
+      "name": "The Brain in a Vat",
+      "credit": "Hilary Putnam, Reason, Truth and History (1981), after Descartes",
+      "text": "Suppose your brain had been removed and kept alive in a vat, wired to a computer that feeds it every sensation you have ever had. Everything would seem exactly as it does now.",
+      "question": "What could you point to that proves this isn't so? And would it matter if it were?"
+    },
+    {
+      "name": "The Prisoner's Dilemma",
+      "credit": "Merrill Flood and Melvin Dresher (1950); named by Albert Tucker",
+      "text": "Two accomplices are questioned separately. If both stay silent, each gets a year. If one betrays the other, the betrayer walks free and the other gets ten. If both betray, both get five.",
+      "question": "Betrayal is the safer bet for each, yet silence is better for both. Where do you see this trap outside a police station?"
+    },
+    {
+      "name": "The Tragedy of the Commons",
+      "credit": "William Forster Lloyd (1833); Garrett Hardin (1968)",
+      "text": "Each herder on a shared pasture gains the whole benefit of adding one more cow, while the cost of overgrazing is shared among everyone. So each keeps adding cows until the pasture is ruined.",
+      "question": "What commons do you draw on every day, and who is looking after it?"
+    },
+    {
+      "name": "Pascal's Wager",
+      "credit": "Blaise Pascal, Pensées (1670)",
+      "text": "Pascal argued that a reasonable person should live as though God exists: if you are right you gain everything, and if you are wrong you lose little.",
+      "question": "Can you choose to believe something because believing it pays? What belief do you hold mainly because it is useful?"
+    },
+    {
+      "name": "The Lifeboat",
+      "credit": "Garrett Hardin, \"Lifeboat Ethics\" (1974)",
+      "text": "A lifeboat built for fifty holds fifty people. A hundred more are in the water, begging to come aboard. Take them all and the boat sinks.",
+      "question": "Who decides who climbs in, and by what right? Is Hardin's boat a fair picture of the world, or a convenient one?"
+    },
+    {
+      "name": "The Sorites Paradox",
+      "credit": "Eubulides of Miletus, 4th century BC",
+      "text": "One grain of sand is not a heap. Adding one grain to something that is not a heap never makes it a heap. Yet a million grains is surely a heap.",
+      "question": "Where exactly does a heap begin? What line in your own life have you crossed one grain at a time?"
+    },
+    {
+      "name": "Laplace's Demon",
+      "credit": "Pierre-Simon Laplace, A Philosophical Essay on Probabilities (1814)",
+      "text": "Imagine an intellect that knew the position and motion of every particle in the universe and every law of nature. For it, nothing would be uncertain: the future and the past would both be present to its eyes.",
+      "question": "If such a being could predict everything you will do today, in what sense are you choosing it?"
+    },
+    {
+      "name": "Mill's Happy Pig",
+      "credit": "John Stuart Mill, Utilitarianism (1863)",
+      "text": "\"It is better to be a human being dissatisfied than a pig satisfied; better to be Socrates dissatisfied than a fool satisfied.\"",
+      "question": "Is Mill right? Would you trade some of your understanding for more contentment?"
+    },
+    {
+      "name": "The Violinist",
+      "credit": "Judith Jarvis Thomson, \"A Defense of Abortion\" (1971)",
+      "text": "You wake up connected to a famous violinist with failing kidneys. A society of music lovers has plugged his circulation into yours; unplug him and he dies. In nine months he will recover.",
+      "question": "Are you obliged to stay connected? What does your answer say about what we owe one another's bodies?"
+    },
+    {
+      "name": "The Infinite Hotel",
+      "credit": "David Hilbert (1924)",
+      "text": "A hotel with infinitely many rooms is full. A new guest arrives. The manager moves the guest in room 1 to room 2, room 2 to room 3, and so on forever, and room 1 is free.",
+      "question": "Infinity breaks the rules that work for every finite thing. What else do you treat as limitless that isn't?"
+    },
+    {
+      "name": "The Surprise Exam",
+      "credit": "A paradox in circulation from the 1940s",
+      "text": "A teacher announces a surprise exam next week. A student reasons it can't be Friday, since by Thursday night it would no longer be a surprise; then not Thursday either, and so on back to Monday. Satisfied there can be no exam, he is surprised when it comes on Wednesday.",
+      "question": "Where did his reasoning fail? When has being too clever about the future left you unprepared for it?"
+    },
+    {
+      "name": "Wittgenstein's Beetle",
+      "credit": "Ludwig Wittgenstein, Philosophical Investigations (1953)",
+      "text": "Everyone has a box with something in it called a 'beetle'. No one can look into anyone else's box; each knows what a beetle is only by looking at their own.",
+      "question": "How do you know that what you call 'joy' or 'pain' is anything like what someone else means by it?"
+    },
+    {
+      "name": "The Omelas Choice",
+      "credit": "Ursula K. Le Guin, \"The Ones Who Walk Away from Omelas\" (1973)",
+      "text": "The city of Omelas is perfectly happy, but its happiness depends on one child being kept in misery in a dark cellar. Every citizen learns of it. Most stay. A few walk away and never return.",
+      "question": "Would you stay or walk away? And where is the cellar in the world you live in?"
+    },
+    {
+      "name": "The Stopped Clock",
+      "credit": "Bertrand Russell, Human Knowledge (1948); Edmund Gettier (1963)",
+      "text": "You look at a stopped clock that happens to show the correct time. You believe it is two o'clock, you have good reason to, and it is true.",
+      "question": "Do you know what time it is? What have you been right about only by luck?"
+    },
+    {
+      "name": "Zeno's Arrow",
+      "credit": "Zeno of Elea, 5th century BC",
+      "text": "At any single instant, a flying arrow occupies a space exactly its own size, and so is at rest. Time is made of instants. So the arrow never moves.",
+      "question": "Can something be made only of moments of stillness and still go somewhere? Think of how a habit forms."
+    },
+    {
+      "name": "The Value of a Life Unknown",
+      "credit": "After Thomas Schelling, \"The Life You Save May Be Your Own\" (1968)",
+      "text": "People will spend millions to rescue one trapped miner whose name they know, yet refuse a few dollars for safety measures that would save several unnamed people next year.",
+      "question": "Why does a known life move us more than a statistical one? Should it?"
+    },
+    {
+      "name": "Descartes' Demon",
+      "credit": "René Descartes, Meditations on First Philosophy (1641)",
+      "text": "Suppose an evil demon of great power has devoted itself to deceiving you about everything: the sky, your body, even simple arithmetic. Is anything left that you cannot doubt?",
+      "question": "Descartes found one thing: that he was thinking. What is the one thing you would hold on to?"
+    },
+    {
+      "name": "The Paradox of Tolerance",
+      "credit": "Karl Popper, The Open Society and Its Enemies (1945)",
+      "text": "Popper argued that unlimited tolerance leads to the disappearance of tolerance: a tolerant society that extends tolerance to those who would destroy it will be destroyed.",
+      "question": "Where should the line fall, and who should draw it?"
+    },
+    {
+      "name": "The Last Man",
+      "credit": "Richard Routley (Sylvan), \"Is There a Need for a New, an Environmental, Ethic?\" (1973)",
+      "text": "The last person alive on Earth, knowing they will die soon, sets about destroying every tree and animal that remains. No person will ever be harmed by it.",
+      "question": "Has he done anything wrong? If so, to whom?"
+    },
+    {
+      "name": "The Lottery of Birth",
+      "credit": "After Warren Buffett's \"ovarian lottery\"",
+      "text": "Imagine a genie offers to let you design the world you'll be born into, with one catch: you'll draw your ticket at random from seven billion people, and you can't choose which.",
+      "question": "How would that change what you think you earned and what you were simply given?"
+    },
+    {
+      "name": "Russell's Teapot",
+      "credit": "Bertrand Russell, \"Is There a God?\" (1952)",
+      "text": "Russell imagined claiming that a china teapot orbits the Sun between Earth and Mars, too small for any telescope to see. No one could disprove it, yet no one would be expected to believe it.",
+      "question": "Who carries the burden of proof in your disagreements: the one who asserts, or the one who doubts?"
+    },
+    {
+      "name": "The Repugnant Conclusion",
+      "credit": "Derek Parfit, Reasons and Persons (1984)",
+      "text": "A world of ten billion very happy people seems good. But if adding more people with lives barely worth living always adds to the total good, a vast world of such lives would be better still.",
+      "question": "Is a better world one with more happiness in total, or more happiness each? Where would you stop?"
+    },
+    {
+      "name": "The Swampman",
+      "credit": "Donald Davidson, \"Knowing One's Own Mind\" (1987)",
+      "text": "Lightning strikes a dead tree in a swamp beside Davidson and destroys him; by chance it also rearranges the swamp's molecules into an exact copy of him, who walks home, greets his friends and carries on his work.",
+      "question": "Does Swampman remember Davidson's friends, or only seem to? Is your history part of who you are?"
+    },
+    {
+      "name": "Call No One Happy",
+      "credit": "Aristotle, Nicomachean Ethics, Book I, after Solon",
+      "text": "Aristotle asked whether a person can be called happy before their life is over, since fortune can still turn, and even after death a person's children may bring them honour or disgrace.",
+      "question": "Can anything that happens after you die make your life better or worse?"
+    },
+    {
+      "name": "Plato's Cave",
+      "credit": "Plato, Republic, Book VII",
+      "text": "Prisoners chained in a cave since birth see only shadows cast on the wall by objects carried before a fire behind them, and take the shadows for the whole of reality. One is freed, climbs into the sunlight and returns to tell the others. They think he has gone mad.",
+      "question": "What shadows have you mistaken for the real thing? Whose news would you refuse to believe?"
+    },
+    {
+      "name": "The Dichotomy of Control",
+      "credit": "Epictetus, Encheiridion, I",
+      "text": "\"Of things some are in our power, and others are not.\" Epictetus held that opinions, desires and actions are ours; body, property, reputation and office are not, and suffering comes from confusing the two.",
+      "question": "Sort today's worries into the two piles. Which pile is heavier?"
+    }
+  ]
+}
