@@ -19,9 +19,11 @@
  *   GET /article?url=    — runs the extraction ladder, returns {type,text,method}
  *   GET /meta?url=       — just og:title / og:image, for feed card enrichment
  *   GET /politico?url=   — a POLITICO story's full text from open channels
+ *   GET /wire?url=       — a Reuters story from stations that run the wire
  */
 
 import { findPoliticoCopy } from "./politico.js";
+import { findWireCopy } from "./wire.js";
 
 const BROWSER_HEADERS = {
   "User-Agent":
@@ -518,6 +520,15 @@ export default {
         // or its licensed copies on Yahoo and MSN (see politico.js).
         if (!/(^|\.)politico\.(com|eu)$/.test(new URL(target).hostname)) return fail(request, env, "not a politico link", 400);
         const found = await withTimeout(findPoliticoCopy(target), 25000, "politico").catch(() => null);
+        if (!found) return fail(request, env, "no copy found", 404);
+        response = reply(JSON.stringify({ ok: true, ...found }), request, env, { ttl: CACHE_TTL.article });
+
+      } else if (path === "/wire") {
+        // A Reuters story from radio stations that publish the Reuters wire
+        // through their WordPress API (see wire.js).
+        if (!/(^|\.)reuters\.com$/.test(new URL(target).hostname)) return fail(request, env, "not a reuters link", 400);
+        const hint = (url.searchParams.get("title") || "").slice(0, 300);
+        const found = await withTimeout(findWireCopy(target, hint), 20000, "wire").catch(() => null);
         if (!found) return fail(request, env, "no copy found", 404);
         response = reply(JSON.stringify({ ok: true, ...found }), request, env, { ttl: CACHE_TTL.article });
 

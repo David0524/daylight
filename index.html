@@ -5599,6 +5599,7 @@ async function findLaterCopy(url) {
   const fromMsn = msn && articleFromEntry(msn, url);
   if (fromMsn && !fromMsn.partial && articleWords(fromMsn) >= 150) { fromMsn.via = msn.via; return fromMsn; }
   return await politicoCopyLive(url).catch(() => null)
+      || await wireCopyLive(url).catch(() => null)
       || await yahooCopyLive(url, { any: true }).catch(() => null)
       || await feedCopyLive(url).catch(() => null);
 }
@@ -7920,6 +7921,28 @@ async function politicoCopyLive(url) {
   return article;
 }
 
+// A Reuters story through the fetch service's /wire route: radio stations
+// that run the Reuters wire publish each story whole on their own sites
+// (worker/src/wire.js). Reuters' own pages refuse cloud servers.
+async function wireCopyLive(url) {
+  if (!HAS_WORKER || !/(^|\.)reuters\.com$/.test((() => { try { return new URL(url).hostname; } catch { return ""; } })())) return null;
+  const known = feedEntryFor?.(url)?.title || "";
+  const q = `url=${encodeURIComponent(url)}${known ? `&title=${encodeURIComponent(known)}` : ""}`;
+  const r = await withTimeout(fetch(`${WORKER_BASE}/wire?${q}`), 25000, "timeout");
+  if (!r.ok) return null;
+  const found = await r.json();
+  if (!found?.html) return null;
+  const page = `<html><head><title>${escHtml(found.title || "")}</title><meta property="og:title" content="${escHtml(found.title || "")}"></head>
+    <body><article><h1>${escHtml(found.title || "")}</h1>${found.html}</article></body></html>`;
+  const article = parseResult({ type: "html", text: page }, url);
+  if (!article || articleWords(article) < 80) return null;
+  article.url = url;
+  const station = String(found.via || "").split(":")[1] || "";
+  article.via = station ? `${station.replace(/\.com$/, "").toUpperCase()} (Reuters wire)` : "Reuters wire";
+  article.copyTried = true;
+  return article;
+}
+
 async function feedCopyLive(url) {
   let u;
   try { u = new URL(url); } catch { return null; }
@@ -8291,6 +8314,13 @@ async function fetchArticleOnce(url, _isRetry = false) {
     const article = await politicoCopyLive(url).catch(() => null);
     if (article) { logMethod("Politico", "ok", `${article.paragraphs.length} paragraphs`); return article; }
     logMethod("Politico", "fail", "No copy found");
+  }
+  if (HAS_WORKER && /(^|\.)reuters\.com$/.test(host)) {
+    loadingSub.textContent = "Looking for the Reuters wire copy…";
+    logMethod("Wire", "pending", "Stations that run the Reuters wire…");
+    const article = await wireCopyLive(url).catch(() => null);
+    if (article) { logMethod("Wire", "ok", `${article.paragraphs.length} paragraphs`); return article; }
+    logMethod("Wire", "fail", "No copy found");
   }
 
   // ── WordPress: the post's text from the site's own API ───────────────────
