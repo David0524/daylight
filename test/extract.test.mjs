@@ -166,5 +166,38 @@ const page_ = await import("data:text/javascript;base64," + Buffer.from(fn + "\n
 const key = canonicalUrl("https://www.wsj.com/world/x-1a2b3c4d?mod=rss_worldnews");
 check("the page and the build agree on article ids", page_.articleId(key) === articleId(key) && /^[0-9a-f]{16}$/.test(articleId(key)));
 
+
+// A JSON-LD body run together ("U.S." abbreviations, paragraphs with no space
+// between them) keeps every word when regrouped.
+{
+  const body = Array.from({ length: 14 }, (_, i) => `The U.S. Navy said on Dec. ${i + 1} that vessel ${i} was struck near the coast.`).join("");
+  const html = `<!doctype html><html><head><script type="application/ld+json">${JSON.stringify({ "@type": "NewsArticle", headline: "H", articleBody: body })}</script></head><body><h1>H</h1><p>Short.</p><!-- ${"pad ".repeat(150)} --></body></html>`;
+  const art = extractFromHtml(html, "https://example.org/story");
+  const text = art?.paragraphs.map(p => p.text).join(" ") || "";
+  check("a run-together JSON-LD body loses no words", art && art.words === 14 * 15);
+  check("...and keeps U.S. whole", /The U\.S\. Navy said on Dec\. 1 that/.test(text) && !/^S\. /.test(art.paragraphs[0].text));
+}
+
+// A video page with a caption is recognised as such.
+{
+  const html = `<!doctype html><html><head><title>Bird</title></head><body><article>
+    <p>Turkey vultures survive on rotting flesh and neutralize deadly pathogens with remarkably strong stomach acid, which they can also use in defence.</p>
+    <p>Disgusting? Yes. But also the reason landscapes are not filled with carcasses. Watch the video to find out more about how they do it.</p>
+    </article><!-- ${"pad ".repeat(150)} --></body></html>`;
+  check("a caption around a video is marked as a video", extractFromHtml(html, "https://example.org/v", { minWords: 30 })?.video === true);
+  check("an ordinary story is not", !extractFromHtml(`<!doctype html><html><body><article>${paras(8)}</article></body></html>`, "https://example.org/s")?.video);
+}
+
+// A newsletter's paid posts arrive in its feed as a line: teasers.
+{
+  const item = (t, words) => `<item><title>${t}</title><link>https://n.example.org/p/${t}</link><pubDate>${new Date().toUTCString()}</pubDate>`
+    + `<content:encoded><![CDATA[<p>${"word ".repeat(words)}</p>]]></content:encoded></item>`;
+  const xml = `<rss><channel>${item("free", 900)}${item("paid", 9)}</channel></rss>`;
+  const got = Object.fromEntries(parseFeed(xml, 10).map(i => [i.title, !!i._teaser]));
+  check("a paid post beside free ones is a teaser", got.paid === true && got.free === false);
+  check("a feed of short items flags none",
+    parseFeed(`<rss><channel>${item("a", 20)}${item("b", 30)}</channel></rss>`, 10).every(i => !i._teaser));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

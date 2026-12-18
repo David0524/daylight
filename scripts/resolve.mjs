@@ -145,6 +145,7 @@ export async function archivedCopy(item, note = () => {}) {
 // can lose the headline, date and picture.
 function finish(best, item) {
   if (!best) return null;
+  if (best.video) return { video: true };
   const { how, ...art } = best;
   // A copy read from a partner carries the partner's picture -- Morningstar's
   // is its own logo -- so the original's picture from the feed goes first.

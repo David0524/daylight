@@ -21,7 +21,7 @@ export const JUNK_TITLE = new RegExp([
   String.raw`\bodds\b.*\b(pick|prediction|spread|bets?)\b|\b(pick|prediction)s?,.*\bodds\b|\bbest bets?\b|\bparlay\b|\bplayer props\b|\bdfs\b|\bfantasy (football|baseball|basketball|hockey)\b.*\b(rankings|start|sit|waiver)`,
   String.raw`^podcast\b|\bpodcast:|\b(our|the|this week's) podcast\b|\bad[- ]free\b|\bepisode \d+\b`,
   String.raw`^the download:|\bnewsletter\b|^(the )?(morning|evening|weekend|daily) (briefing|edition|report|digest)\b|\bopen thread\b|\bdiscussion (post|thread)\b|\bgift subscriptions?\b|\bgive the gift of\b|\bsubscription discount\b|\bmost rec.d users\b|\bweek in review\b|\bwhat we're reading\b|\blinks for\b`,
-  String.raw`\bcrossword\b|\bwordle\b|\bconnections (hints|answers)\b|\bspelling bee\b|\bsudoku\b|\bhoroscope|\bquiz(zes)?\b|\badvent calendar\b`,
+  String.raw`\bcrossword\b|\bwordle\b|\bconnections (hints|answers)\b|\bspelling bee\b|\bsudoku\b|\bhoroscope|\bquiz(zes)?\b|\btrivia\b|\badvent calendar\b|\btop \d+ \w+ of the (week|month|year)\b`,
   String.raw`\b\d+\s?(%|percent) off\b|\bdeals? (on|of the day)\b|\bblack friday\b|\bcyber monday\b|\bprime day\b|\bpromo codes?\b|\bcoupon codes?\b|\bgift guide\b`,
   String.raw`\bphotos? of the (day|week)\b|\bpictures of the (day|week)\b|^(in pictures|photos)\s*[:|—–-]`,
   String.raw`^best of 20\d\d:.*\bpicks\b|\bto join the atlantic\b|\bjoins? (our|the) (staff|masthead)\b`,

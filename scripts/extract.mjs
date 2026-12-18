@@ -101,6 +101,20 @@ export const SITES = {
     body: "#storytext",
     drop: [".bucketwrap", ".enlarge_measure", ".credit-caption", "figure", "aside", ".internallink"],
     skip: [/^\W*prefer to listen to this story\b/i, /^sign up for (alerts|the|our)\b.{0,120}npr/i],
+    // A radio piece's page holds a few lines; the broadcast is in its transcript.
+    alt: (u) => { const m = u.match(/npr\.org\/\d{4}\/\d{2}\/\d{2}\/([a-z0-9-]+)\//i); return m ? [`https://www.npr.org/transcripts/${m[1]}`] : []; },
+  },
+  "cbsnews.com": {
+    ua: ["browser", "googlebot"],
+    body: ".content__body",
+    drop: ["figure", "aside", ".content__video", '[data-component="linkList"]'],
+  },
+  // Some of its pieces are a few paragraphs around a video, whole as they are.
+  "livescience.com": {
+    ua: ["browser", "googlebot"],
+    body: "#article-body",
+    minWords: 60,
+    drop: ["figure", "aside", ".jwplayer__widthsetter", ".newsletter-form__wrapper"],
   },
   "cnbc.com": {
     ua: ["browser", "discord"],
@@ -359,9 +373,13 @@ function fromArticleBody(body) {
   // Some sites store the body as one unbroken block; regroup it into
   // paragraphs of about three sentences so it does not read as one wall.
   if (paras.length < 3) {
-    const s = clean(body).match(/[^.!?]+[.!?]+["'”’]?(\s+|$)/g) || [clean(body)];
+    // Paragraphs run together with no space ("America.Thursday") are parted
+    // first. The split keeps every character: a sentence pattern that must
+    // match whole sentences drops text at "U.S." and the like.
+    const flat = clean(String(body).replace(/([a-z\d][.!?]["'”’]?)(?=[A-Z“"‘])/g, "$1 "));
+    const s = flat.split(/(?<=[a-z\d]{2}[.!?]["'”’]?)\s+(?=["“‘']?[A-Z])/);
     paras = [];
-    for (let i = 0; i < s.length; i += 3) paras.push(s.slice(i, i + 3).join("").trim());
+    for (let i = 0; i < s.length; i += 3) paras.push(s.slice(i, i + 3).join(" ").trim());
   }
   const out = [];
   for (const text of paras) {
@@ -381,6 +399,7 @@ function fromArticleBody(body) {
 export function extractFromHtml(html, url, { minWords = 120 } = {}) {
   if (!html || html.length < 500) return null;
   const site = siteFor(url);
+  if (site.minWords) minWords = Math.min(minWords, site.minWords);
   const { document } = parseHTML(html);
   const ld = jsonLd(document);
 
@@ -470,7 +489,9 @@ export function extractFromHtml(html, url, { minWords = 120 } = {}) {
   // and some sites put a profile URL there.
   author = clean(decode(author));
   if (/^https?:/.test(author) || /^[a-z]+(\.[a-z]+)+$/i.test(author) || author.length > 120) author = "";
-  return { headline, author, date, image, paragraphs, words, partial: cut || (walled && words < 600) };
+  // A few lines around a video: the story is the video, not text.
+  const video = words < 200 && /\bwatch (the|this|our) (full )?video\b|\bin (the|this) video\b/i.test(paragraphs.map(p => p.text).join(" "));
+  return { headline, author, date, image, paragraphs, words, partial: cut || (walled && words < 600), ...(video ? { video: true } : {}) };
 }
 
 // ── Fetching ──────────────────────────────────────────────────────────────
@@ -551,6 +572,14 @@ export async function readPage(url, { via = "direct", log } = {}) {
       record(k, false);
       tried.push(`${ua}:${e.name === "TimeoutError" ? "timeout" : "err"}`);
     }
+  }
+  // Where the page itself holds only an introduction, the site's other
+  // address for the story (NPR's transcript) is tried too.
+  for (const alt of (best && !best.partial && best.words >= 250) ? [] : siteFor(url).alt?.(url) || []) {
+    const got = await fetchHtml(via === "translate" ? translateUrl(alt) : alt, siteFor(url).ua[0], 20000).catch(() => ({}));
+    const art = got.html ? extractFromHtml(got.html, url) : null;
+    tried.push(`alt:${art ? art.words + "w" : got.status || "none"}`);
+    if (art && better(art, best)) best = art;
   }
   log?.(`${via} ${tried.join(" ")}`);
   return best;
