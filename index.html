@@ -1325,7 +1325,7 @@
     max-width: 720px; margin: 0 auto;
   }
   .np-page.on, .np-page.measuring { display: flex; }
-  /* Each page its own sheet: the Day paper's grain (the same tiles as
+  /* Each page its own sheet: the Day paper's fibres, tooth and clouding (the same tiles as
      .paper-sheet), laid behind the type across the whole screen and moved
      to a different part of the tile on every page, so turning a page
      brings a new piece of paper rather than the same grain under new words.
@@ -1333,6 +1333,7 @@
   body.matte .np-page::before {
     content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 50vw); width: 100vw; z-index: -1; pointer-events: none;
     background: var(--paper-fibres, none) var(--gx, 0) var(--gy, 0) / var(--paper-fibres-size, auto),
+                var(--paper-grain, none) var(--fy, 0) var(--gx, 0) / var(--paper-grain-size, auto),
                 var(--paper-floc, none) var(--fx, 0) var(--fy, 0) / var(--paper-floc-size, auto);
   }
   .np-page { isolation: isolate; }
