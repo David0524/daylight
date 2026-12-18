@@ -236,9 +236,9 @@
          never white, an ink that is never black, about 20:1 as measured
          off a Paperwhite (a lit screen gives 18:1 only at full black);
        · muted colour: links, markets and photos held back, as if printed;
-       · an etched sheet over the whole screen, still while the page
-         scrolls beneath it, with the texture where e-paper has it, in the
-         ink (see .matte-surface);
+       · matte glass over the whole screen, still while the page scrolls
+         beneath it (see .matte-surface), and under the words a paper with
+         a grain of its own that moves with them (see .paper-sheet);
        · photographs printed: a fine 45-degree screen of dots with the
          page showing between them, as in a paper or a book;
        · ink that sits in the page: a hair of spread on the edges of type;
@@ -267,20 +267,21 @@
     --fibers: none;
     --mottle: none;
   }
-  /* The e-ink sheet. Four still layers over everything, never taking a
-     touch, each a plain translucent picture, not a blend, so scrolling
-     costs nothing:
+  /* The glass. Still layers over everything, never taking a touch, each a
+     plain translucent picture, not a blend, so scrolling costs nothing.
+     They hold only what belongs to a matte screen, and so stays put while
+     the page moves beneath it; the texture of the page itself moves with
+     the page (see .paper-sheet):
        · the etch: drawn once on the device itself (see "E-ink sheet" in
          the script), one value per device pixel of this very screen, so it
-         never repeats and is never scaled. It holds what a Kindle's glass
-         holds still while the page changes under it: the anti-glare tooth
-         and its sparkle, the clumping of the ink capsules, the faint
-         clouding of an e-paper panel, the front light's glow along the
-         bottom edge where its LEDs sit, and the corners falling off, a
-         little warmer, as a light guide's do. Until it is drawn, a small
-         etched tile stands in;
+         never repeats and is never scaled: the anti-glare tooth, faint, a
+         few glints, the panel's broad unevenness of light, a hint of the
+         front light's LEDs along the bottom edge, and the light falling
+         off towards every edge and into the corners, a little warmer, as a
+         light guide's does. Until it is drawn, a small etched tile stands
+         in;
        · the anti-glare sparkle: one-pixel glints that come and go with the
-         tilt, as on etched glass (and a set drawn into the etch);
+         tilt, as on etched glass;
        · the room light: a broad soft light on the matte surface, shifted
          as the phone tilts, as a diffuse sheet brightens and dims with its
          angle to the lamp;
@@ -297,6 +298,23 @@
     background: var(--warm), url("textures/etch-grain.png?v=1") 0 0 / 128px 128px, var(--veil);
   }
   body.matte .matte-surface.etched { background: var(--warm), var(--etch-img) 0 0 / var(--etch-size) no-repeat, var(--veil); }
+  /* The paper itself, under the words and moving with them: its clouding
+     (the flocs of fibre a sheet is formed of, half a millimetre to a few
+     across), faint fibres a millimetre or three long, and now and then a
+     dark fleck of bark, as newsprint and uncoated book paper have. It is
+     an element inside the scrolled content (sized by script to the whole
+     of it), so it is drawn into the same tiles as the text and carried
+     with them pixel for pixel; a background on the scroller itself was
+     repainted during a scroll and lagged a frame behind. The glass's
+     etch stays still over it, as real paper under matte glass would. Two
+     tiles of different sizes, so the pattern only repeats every dozen
+     screens or so. */
+  .paper-sheet { display: none; }
+  body.matte .scroll-area { z-index: 0; }
+  body.matte .paper-sheet {
+    display: block; position: absolute; top: 0; left: 0; right: 0; z-index: -1; pointer-events: none;
+    background: var(--paper-fibres, none) 0 0 / var(--paper-fibres-size, auto), var(--paper-floc, none) 0 0 / var(--paper-floc-size, auto);
+  }
   /* The tilt's light and sparkle are there only while the phone reports
      its tilt: held still they would add nothing the etch has not got. */
   .eink-light, .eink-glint { display: none; }
@@ -973,7 +991,11 @@
      paper's stories numbered down the page like a front-page index. */
   .papers-wrap { padding-bottom: 20px; }
   .paper-tabs {
-    position: sticky; top: calc(var(--safe-top) + var(--top-h) * -1 + var(--top-h)); z-index: 5;
+    /* Sticky offsets are measured inside the scroller's padding, and that
+       padding is already the status bar and the top bar: 0 sticks the
+       row right under the bar. The safe area added again (as it was) left
+       a band its height between them, through which the stories showed. */
+    position: sticky; top: 0; z-index: 5;
     display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
     padding: 6px 20px 10px; margin-bottom: 2px;
     background: linear-gradient(var(--bg) 75%, transparent);
@@ -1293,6 +1315,7 @@
 
   <!-- Content -->
   <div class="scroll-area" id="scrollArea">
+    <div class="paper-sheet" id="paperSheet" aria-hidden="true"></div>
     <div id="viewIdle">
       <div class="feed-wrap" id="feedWrap">
         <div id="ptrIndicator" class="ptr-indicator">
@@ -1879,16 +1902,14 @@ const eink = (() => {
       const i = iy * n.gw + ix, a = n.g[i], b = n.g[i + 1], c = n.g[i + n.gw], e = n.g[i + n.gw + 1];
       return a + (b - a) * tx + (c - a) * ty + (a - b - c + e) * tx * ty;
     };
-    // Measured from photographs of Paperwhites (a studio shot, a lit one on
-    // a train, one on a shop stand): the white page is nearly smooth and the
-    // ink carries the texture, mottled in clumps of a few pixels, about four
-    // times the page's variation. A light touch shows far more on ink than
-    // on paper (white over a 30% ink moves it about eight times as far as
-    // over a 92% page), so the texture is mostly light: a clumped lifting
-    // that lives in the ink, over a fine dark tooth for the page.
-    const clump = grid(2.6);           // the ink's mottling, in clumps
-    const speck = grid(1.3);           // and its finer grit
-    const fine = grid(16 * d);         // e-paper's faint clouding, three scales
+    // Only what belongs to the glass: a faint tooth, a few glints and the
+    // light. A Kindle's ink is mottled in clumps, but its pages never
+    // scroll; held still over a scrolling page, that mottling was a pattern
+    // the pictures and the type slid beneath. Whatever reads as texture now
+    // moves with what it belongs to: the paper's grain with the page (see
+    // .paper-sheet), the print screen with each picture.
+    // The panel's broad unevenness of light. The paper's own clouding, at
+    // the scale of millimetres, is in the paper sheet, and moves with it.
     const mid = grid(70 * d);
     const broad = grid(230 * d);
     const cssW = W / d, cssH = H / d;
@@ -1916,15 +1937,13 @@ const eink = (() => {
       const dy = rowDy[y], db = (H - y) / d, nearBottom = db < 160, rf = rowFall[y];
       for (let x = 0; x < W; x++) {
         const dx = colDx[x];
-        // The ink's mottling: half the screen lifted a little, in clumps.
-        const m = at(clump, x, y) * 0.75 + at(speck, x, y) * 0.45;
-        let t = m > 0 ? m * 0.11 : m * 0.02;
-        // The tooth: every device pixel its own faint speck.
-        t += ((rnd() + rnd() + rnd()) / 3 - 0.5) * 0.085;
+        // The tooth: every device pixel its own faint speck, a little more
+        // often light than dark, lifting the blacks as matte glass does.
+        let t = ((rnd() + rnd() + rnd()) / 3 - 0.45) * 0.06;
         // A glint off the etch, here and there.
-        if (rnd() < 0.0012) t += 0.07;
-        // The panel's clouding.
-        t += at(fine, x, y) * 0.006 + at(mid, x, y) * 0.01 + at(broad, x, y) * 0.012;
+        if (rnd() < 0.0008) t += 0.05;
+        // The panel's unevenness.
+        t += at(mid, x, y) * 0.01 + at(broad, x, y) * 0.012;
         // The fall-off towards the edges; where two edges meet it adds up.
         const cf = colFall[x];
         t -= rf + cf + rf * cf * 6;
@@ -2026,6 +2045,119 @@ const eink = (() => {
     surface.style.setProperty("--glint-size", `${N / d}px`);
     surface.querySelectorAll(".eink-glint").forEach((el, i) => { el.style.backgroundImage = `url(${urls[i]})`; });
   }
+  // ── The paper: two tiles drawn on the device, in a worker where it can
+  // draw, laid under the words (see .paper-sheet).
+  //   floc    the sheet's clouding: value noise at five scales from half a
+  //           millimetre to two centimetres, wrapping at the tile's edge
+  //   fibres  hairline fibres, mostly lighter than the sheet, some darker,
+  //           and a few dark flecks of bark
+  // `make(w, h)` gives a canvas: an OffscreenCanvas in a worker, a canvas
+  // element in the page.
+  function paperTile(kind, S, r, make) {
+    const N = Math.round(S * r), c = make(N, N), g = c.getContext("2d");
+    let s = kind === "floc" ? 0x3c6ef372 : 0x510e527f;
+    const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
+    if (kind === "floc") {
+      // Cells in CSS px, each dividing the tile, so the noise wraps.
+      const octaves = [[3, 0.34], [7, 0.3], [16, 0.2], [42, 0.11], [112, 0.05]].map(([cell, w]) => {
+        const n = S / cell, v = new Float32Array(n * n);
+        for (let i = 0; i < v.length; i++) v[i] = rnd() * 2 - 1;
+        return { n, cell, w, v };
+      });
+      const img = g.createImageData(N, N), px = img.data;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        let t = 0;
+        for (const o of octaves) {
+          const fx = x / r / o.cell, fy = y / r / o.cell, ix = Math.floor(fx), iy = Math.floor(fy);
+          let tx = fx - ix, ty = fy - iy; tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty);
+          const at = (i, j) => o.v[((j % o.n + o.n) % o.n) * o.n + ((i % o.n + o.n) % o.n)];
+          const a = at(ix, iy), b = at(ix + 1, iy), c2 = at(ix, iy + 1), e = at(ix + 1, iy + 1);
+          t += o.w * (a + (b - a) * tx + (c2 - a) * ty + (a - b - c2 + e) * tx * ty);
+        }
+        // Flocs are denser, so darker, more often than thin places are light.
+        t = t < 0 ? t * 0.05 : t * 0.038;
+        const k = (y * N + x) * 4;
+        if (t < 0) { px[k] = 92; px[k + 1] = 72; px[k + 2] = 44; px[k + 3] = -t * 255; }
+        else { px[k] = 255; px[k + 1] = 252; px[k + 2] = 244; px[k + 3] = t * 255; }
+      }
+      g.putImageData(img, 0, 0);
+    } else {
+      g.lineCap = "round";
+      g.scale(r, r);
+      const wrap = (draw) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) draw(ox, oy); };
+      for (let i = 0; i < 380; i++) {
+        // A gently bent fibre, 5 to 22 CSS px long (one to three and a half
+        // millimetres), a quarter to half a CSS px wide.
+        const x = rnd() * S, y = rnd() * S, a = rnd() * Math.PI * 2, len = 5 + rnd() ** 1.6 * 17;
+        const bend = (rnd() - 0.5) * len * 0.35, ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
+        const mx = (x + ex) / 2 - Math.sin(a) * bend, my = (y + ey) / 2 + Math.cos(a) * bend;
+        const light = rnd() < 0.62, al = 0.035 + rnd() * 0.05;
+        g.strokeStyle = light ? `rgba(255,252,242,${al * 1.4})` : `rgba(92,72,44,${al})`;
+        g.lineWidth = 0.25 + rnd() * 0.25;
+        wrap((ox, oy) => { g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(mx + ox, my + oy, ex + ox, ey + oy); g.stroke(); });
+      }
+      for (let i = 0; i < 7; i++) {
+        // Flecks of bark: a few in a newspaper's square inch, darker, oval.
+        const x = rnd() * S, y = rnd() * S, rx = 0.3 + rnd() * 0.6, ry = rx * (0.5 + rnd() * 0.8), rot = rnd() * 3.2;
+        g.fillStyle = `rgba(70,52,30,${0.16 + rnd() * 0.2})`;
+        wrap((ox, oy) => { g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, rot, 0, 7); g.fill(); });
+      }
+    }
+    return c;
+  }
+  const sheet = document.getElementById("paperSheet");
+  let paperDrawn = false;
+  function paper() {
+    if (paperDrawn || !sheet) return;
+    paperDrawn = true;
+    const d = Math.min(3, window.devicePixelRatio || 1);
+    // The clouding is soft and needs no more than two pixels to the CSS
+    // pixel; the fibres are hairlines and take every pixel there is.
+    const jobs = [["floc", 336, Math.min(d, 2)], ["fibres", 296, d]];
+    const lay = (kind, S, blob) => {
+      const url = URL.createObjectURL(blob), img = new Image();
+      // Set on the body, so any page of paper can wear the same grain.
+      img.onload = () => { document.body.style.setProperty(`--paper-${kind}`, `url(${url})`); document.body.style.setProperty(`--paper-${kind}-size`, `${S}px ${S}px`); };
+      img.src = url;
+    };
+    const here = () => jobs.forEach(([kind, S, r]) =>
+      paperTile(kind, S, r, (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h }))
+        .toBlob((b) => b && lay(kind, S, b), "image/png"));
+    try {
+      const src = `const paperTile = ${paperTile.toString()};
+        onmessage = async (e) => {
+          const out = [];
+          for (const [kind, S, r] of e.data) {
+            const c = paperTile(kind, S, r, (w, h) => new OffscreenCanvas(w, h));
+            out.push([kind, S, await c.convertToBlob({ type: "image/png" })]);
+          }
+          postMessage(out);
+        };`;
+      const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+      const w = new Worker(url);
+      const end = () => { w.terminate(); URL.revokeObjectURL(url); };
+      w.onmessage = (e) => { end(); e.data.forEach(([kind, S, blob]) => lay(kind, S, blob)); };
+      w.onerror = () => { end(); here(); };
+      w.postMessage(jobs);
+    } catch { here(); }
+  }
+  // The sheet is as tall as what is showing, padding and all, and never
+  // shorter than the screen. Measured from the views, not from the
+  // scroller, whose height the sheet itself would hold up.
+  let sheetH = 0;
+  function sizeSheet() {
+    if (!sheet || !document.body.classList.contains("matte")) return;
+    let bottom = 0;
+    for (const c of scrollArea.children) if (c !== sheet && c.offsetHeight) bottom = Math.max(bottom, c.offsetTop + c.offsetHeight);
+    const h = Math.ceil(Math.max(bottom + (parseFloat(getComputedStyle(scrollArea).paddingBottom) || 0), scrollArea.clientHeight));
+    if (h !== sheetH) { sheetH = h; sheet.style.height = `${h}px`; }
+  }
+  if (sheet && "ResizeObserver" in window) {
+    const ro = new ResizeObserver(() => sizeSheet());
+    ro.observe(scrollArea);
+    for (const c of scrollArea.children) if (c !== sheet) ro.observe(c);
+  }
+
   let glintsDrawn = false;
 
   // The print screen: a 45-degree lattice of dots, one every two CSS
@@ -2157,6 +2289,7 @@ const eink = (() => {
       warmth();
       if (!document.body.classList.contains("matte")) return;
       hyphenateReader(document.getElementById("viewReader"));
+      paper(); sizeSheet();
       if (!glintsDrawn) { glintsDrawn = true; setTimeout(() => { glints(); printScreen(); }, 30); }
       requestAnimationFrame(() => setTimeout(etch, 60));
       if (fromTap) askTilt();
