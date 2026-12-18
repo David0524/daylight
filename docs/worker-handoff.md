@@ -68,9 +68,9 @@ terminal is needed. There are three tasks. Work in a new tab, and do them in ord
    task 2, with no `/health` and no trailing slash. This isn't a secret, so you
    can type it yourself.
 4. Click its **Save** button. Report the status line under it word for word.
-5. Test it: close the panel, tap the search box at the top, paste
-   `https://www.aljazeera.com/news/` followed by the newest story link you find on
-   https://www.aljazeera.com/news/, and press Enter. Report whether the story
+5. Test it. In another tab, open https://www.aljazeera.com/news/ and copy the
+   link of the newest story. Back in the app, close the panel, paste that link
+   into the search box at the top, and press Enter. Report whether the story
    opened with its full text and pictures. If it didn't, report the lines under
    **METHOD LOG** word for word.
 
