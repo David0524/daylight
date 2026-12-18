@@ -180,10 +180,14 @@ A pasted link is read in this order, stopping at the first full text:
 2. WSJ, Barron's and MarketWatch links look for the licensed copy on MSN
    (Bing News search, matched by MSN's `sourceHref`), then Kanebridge or
    Morningstar.
-3. Everything else is read through Jina as Markdown; a read that ends at a
+3. The fetch service (`worker/`, on Cloudflare's free plan), if its address is
+   saved under Reading sources, reads the page itself. A WordPress site's post
+   API (`/wp-json/wp/v2/posts?slug=…`) then gives the text of sites that fill
+   it in with script after the page loads (the Tribune papers).
+4. Everything else is read through Jina as Markdown; a read that ends at a
    subscription line or runs short is re-read as HTML, whose JSON-LD
    `articleBody` often holds the whole story (Vox, for one).
-4. A read that is still cut short looks for a licensed copy: the publisher's
+5. A read that is still cut short looks for a licensed copy: the publisher's
    own on MSN, or for wire stories (Reuters, AP, AFP, Bloomberg and the like)
    a syndicated copy on another site that credits the wire. The copy replaces
    the read only if it is clearly longer.

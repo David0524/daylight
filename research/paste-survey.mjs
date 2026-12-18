@@ -7,7 +7,8 @@
  *
  *   node research/paste-survey.mjs <urls.txt> [base-url]
  *
- * CHROME_PATH picks the browser; JINA_API_KEY, if set, is put in the page.
+ * CHROME_PATH picks the browser; JINA_API_KEY, if set, is put in the page,
+ * and WORKER_BASE as its fetch service.
  */
 import { readFileSync } from "node:fs";
 const pw = await import("playwright-core").catch(() => import("playwright"));
@@ -18,6 +19,9 @@ const browser = await pw.chromium.launch({ executablePath: process.env.CHROME_PA
 const ctx = await browser.newContext({ serviceWorkers: "block", ignoreHTTPSErrors: !!proxy, viewport: { width: 420, height: 900 } });
 const key = process.env.JINA_API_KEY || "";
 if (key) await ctx.addInitScript(k => localStorage.setItem("jinaKey", JSON.stringify(k)), key);
+// WORKER_BASE, if set, is the fetch service saved in the page (the app's
+// Fetch service field). It accepts only the app's own site, so survey that.
+if (process.env.WORKER_BASE) await ctx.addInitScript(w => localStorage.setItem("workerBase", JSON.stringify(w)), process.env.WORKER_BASE);
 
 const rows = [];
 async function one(u) {
