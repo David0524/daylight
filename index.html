@@ -1716,7 +1716,7 @@
   <!-- Top bar: floats over the content. Only controls sit on glass; the
        content layer below stays plain paper, per Apple's materials guidance. -->
   <header class="top-bar" id="topBar">
-    <button class="glass glass-circle" id="homeBtn" title="Back" aria-label="Back to Today">
+    <button class="glass glass-circle" id="homeBtn" title="Back" aria-label="Back">
       <svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5 7.5 12 15 19.5"/></svg>
     </button>
     <button class="top-title logo" id="logoBtn" type="button">Daylight</button>
@@ -2771,7 +2771,17 @@ function applyFontSize() {
 
 // ── View switching ───────────────────────────────────────────────────────────
 
+// Where each page was scrolled to when a story was opened from it, and the
+// tab the story was opened from, so that going back returns to that place
+// in that page, as iOS does, rather than to the top of Today.
+const viewScroll = {};
+let storyFrom = null;
+const isStoryView = (v) => ["reader", "loading", "error"].includes(v);
+
 function showView(name) {
+  const prev = state.view;
+  if (!isStoryView(prev)) viewScroll[prev] = scrollArea.scrollTop;
+  if (isStoryView(name) && !isStoryView(prev)) storyFrom = activeTab;
   state.view = name;
   const allViews = ["idle","loading","error","reader","papers","search","panel","deep"];
   allViews.forEach(k => {
@@ -2786,7 +2796,9 @@ function showView(name) {
   phone.classList.remove("bar-min", "scrolled");
   requestAnimationFrame(() => phone.classList.toggle("at-top", scrollArea.scrollTop <= 1));
   setTopTitle();
-  scrollArea.scrollTop = 0;
+  // Back from a story, the page is where it was left; anywhere else, at
+  // its top.
+  scrollArea.scrollTop = isStoryView(prev) && !isStoryView(name) ? (viewScroll[name] || 0) : 0;
   progressFill.style.width = "0%";
 }
 
@@ -2899,7 +2911,9 @@ function setTopTitle() {
   title.textContent = inStory ? (host || "Daylight") : TAB_TITLES[activeTab] || "Daylight";
 }
 
-function switchTab(tab) {
+// `back`: returning from a story to the tab it was opened from, which keeps
+// its place and does not raise the keyboard.
+function switchTab(tab, { back = false } = {}) {
   activeTab = tab;
   ["feed","papers","search","panel","deep"].forEach(t => {
     const el = document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1));
@@ -2917,7 +2931,7 @@ function switchTab(tab) {
     if (!state.papersLoaded) initPapers();
   } else if (tab === "search") {
     showView("search");
-    setTimeout(() => document.getElementById("searchInput")?.focus(), 80);
+    if (!back) setTimeout(() => document.getElementById("searchInput")?.focus(), 80);
   } else if (tab === "panel") {
     showView("panel");
     renderPanel();
@@ -2925,6 +2939,9 @@ function switchTab(tab) {
     showView("deep");
     renderDeep();
   }
+  // Saved and Deep are drawn afresh on the way in; the place is put back
+  // once they are.
+  if (back) scrollArea.scrollTop = viewScroll[state.view] || 0;
 }
 
 // ── History ───────────────────────────────────────────────────────────────────
@@ -2937,15 +2954,16 @@ function pushHistory(url) {
 
 // ── Home button ──────────────────────────────────────────────────────────────────
 
+// Back: to the tab the story was opened from, at the place it was left.
 homeBtn.addEventListener("click", () => {
-  switchTab("feed");
+  switchTab(storyFrom || "feed", { back: true });
   urlInput.value = "";
-  scrollArea.scrollTop = 0;
 });
 
 // ── Swipe back ───────────────────────────────────────────────────────────────
 // In a story, a swipe to the right drags the page with the finger, as on iOS;
-// let go past a third of the screen, or flick, and it slides off to Today.
+// let go past a third of the screen, or flick, and it slides off, back to
+// the page the story was opened from.
 // A mostly vertical move is left to scrolling, and anything that scrolls
 // sideways itself (a wide table, code) keeps its own swipe.
 (function() {
