@@ -252,6 +252,16 @@
     --shell: oklch(86% 0.022 80);
     --veil: oklch(92% 0.02 85 / 0.05);
     --etch-opacity: 0.9;
+    /* No texture that scrolls. On a Kindle the grain is the screen's own:
+       the words slide beneath it and it never moves. A paper grain painted
+       into the scrolling page as well was two textures sliding past each
+       other, and on an iPhone the page's own lagged a frame behind the
+       text, as a background drawn into a scroller is repainted rather than
+       carried with it. All of the Day paper's texture is in the still
+       sheet over the screen. */
+    --grain: none;
+    --fibers: none;
+    --mottle: none;
   }
   /* The e-ink sheet. Four still layers over everything, never taking a
      touch, each a plain translucent picture, not a blend, so scrolling
@@ -266,47 +276,43 @@
          little warmer, as a light guide's do. Until it is drawn, a small
          etched tile stands in;
        · the anti-glare sparkle: one-pixel glints that come and go with the
-         tilt, as on etched glass;
+         tilt, as on etched glass (and a set drawn into the etch);
        · the room light: a broad soft light on the matte surface, shifted
          as the phone tilts, as a diffuse sheet brightens and dims with its
          angle to the lamp;
        · the warm light: amber over the whole screen, rising in the evening
-         and falling by morning, as a Kindle's warmth schedule does;
-       · the refresh: the black-white blink of e-paper redrawing, shown
-         once when a story opens or closes. */
+         and falling by morning, as a Kindle's warmth schedule does. */
   .matte-surface { display: none; }
   body.matte .matte-surface {
     display: block; position: absolute; inset: 0; z-index: 2147483000; pointer-events: none;
     overflow: hidden; contain: strict;
-    background: url("textures/etch-grain.png?v=1") 0 0 / 128px 128px, var(--veil);
-    opacity: var(--etch-opacity);
+    /* The warm light and the veil of room light are the surface's own
+       colour, not layers of their own: every layer over the whole screen
+       is blended again on every frame of a scroll. */
+    --warm: linear-gradient(oklch(80% 0.13 70 / var(--warm-a, 0)) 0 0);
+    background: var(--warm), url("textures/etch-grain.png?v=1") 0 0 / 128px 128px, var(--veil);
   }
-  body.matte .matte-surface.etched { background: var(--veil); opacity: 1; }
-  .eink-etch { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s ease; }
-  .matte-surface.etched .eink-etch { opacity: 1; }
+  body.matte .matte-surface.etched { background: var(--warm), var(--etch-img) 0 0 / var(--etch-size) no-repeat, var(--veil); }
+  /* The tilt's light and sparkle are there only while the phone reports
+     its tilt: held still they would add nothing the etch has not got. */
+  .eink-light, .eink-glint { display: none; }
+  .matte-surface.tilting .eink-light, .matte-surface.tilting .eink-glint { display: block; }
   .eink-light {
-    position: absolute; left: -50%; top: -50%; width: 200%; height: 200%;
+    /* A little larger than the screen, so the tilt never shows its edge,
+       and no larger: a layer of twice the screen each way held four
+       screens' worth of pixels to blend. */
+    position: absolute; left: -15%; top: -15%; width: 130%; height: 130%;
     background:
-      radial-gradient(ellipse 38% 30% at 40% 38%, oklch(99% 0.01 85 / 0.075), oklch(99% 0.01 85 / 0) 100%),
-      radial-gradient(ellipse 60% 55% at 50% 50%, oklch(0% 0 0 / 0) 55%, oklch(25% 0.02 60 / 0.07) 100%);
+      radial-gradient(ellipse 58% 46% at 34.6% 31.5%, oklch(99% 0.01 85 / 0.075), oklch(99% 0.01 85 / 0) 100%),
+      radial-gradient(ellipse 92% 85% at 50% 50%, oklch(0% 0 0 / 0) 55%, oklch(25% 0.02 60 / 0.07) 100%);
     transform: translate3d(var(--tilt-x, 0px), var(--tilt-y, 0px), 0);
     will-change: transform;
   }
   /* The anti-glare sparkle: an etched surface scatters light into tiny
-     glints that come and go as the phone tilts. Two still sets of glints,
-     each one device pixel, cross-fade with the tilt. */
+     glints that come and go as the phone tilts. One set of one-pixel
+     glints is drawn into the etch and always there; a second set fades in
+     and out with the tilt. */
   .eink-glint { position: absolute; inset: 0; opacity: var(--glint-a, 0.5); background-size: var(--glint-size, 170px) var(--glint-size, 170px); }
-  .eink-glint.b { opacity: calc(1 - var(--glint-a, 0.5)); background-position: calc(var(--glint-size, 170px) * 0.37) calc(var(--glint-size, 170px) * 0.61); }
-  .eink-warm { position: absolute; inset: 0; background: oklch(80% 0.13 70); opacity: var(--warm-a, 0); transition: opacity 2s ease; }
-  .eink-flash { position: absolute; inset: 0; opacity: 0; }
-  .eink-flash.go { animation: einkRefresh 0.26s steps(1, end) 1; }
-  @keyframes einkRefresh {
-    0%   { opacity: 0.5;  background: oklch(22% 0.01 60); }
-    22%  { opacity: 0.85; background: oklch(18% 0.01 60); }
-    45%  { opacity: 0.7;  background: oklch(97% 0.01 85); }
-    70%  { opacity: 0.22; background: oklch(20% 0.01 60); }
-    100% { opacity: 0; }
-  }
   /* Ink that sits in the page: a hair heavier, its edge a little spread,
      as type on e-paper is. */
   body.matte .phone {
@@ -1431,7 +1437,7 @@
     </button>
   </nav>
 
-  <div class="matte-surface" id="matteSurface" aria-hidden="true"><canvas class="eink-etch" id="einkEtch"></canvas><div class="eink-light" id="einkLight"></div><div class="eink-glint a"></div><div class="eink-glint b"></div><div class="eink-warm"></div><div class="eink-flash" id="einkFlash"></div></div>
+  <div class="matte-surface" id="matteSurface" aria-hidden="true"><div class="eink-light" id="einkLight"></div><div class="eink-glint"></div></div>
 </div>
 
 <script>
@@ -1750,10 +1756,8 @@ applyTheme(state.theme);
 // and light guide never change. The work is done off the main thread.
 const eink = (() => {
   const surface = document.getElementById("matteSurface");
-  const canvas = document.getElementById("einkEtch");
   const light = document.getElementById("einkLight");
-  const flash = document.getElementById("einkFlash");
-  if (!surface || !canvas) return { refresh() {}, wake() {} };
+  if (!surface) return { wake() {} };
 
   // W, H in device pixels; d is device pixels to the CSS pixel. Tone is the
   // alpha of a darkening (negative) or lightening (positive) touch.
@@ -1771,44 +1775,59 @@ const eink = (() => {
       const i = iy * n.gw + ix, a = n.g[i], b = n.g[i + 1], c = n.g[i + n.gw], e = n.g[i + n.gw + 1];
       return a + (b - a) * tx + (c - a) * ty + (a - b - c + e) * tx * ty;
     };
-    const clump = grid(2.4);           // ink capsules bunch in twos and threes
+    // Measured from photographs of Paperwhites (a studio shot, a lit one on
+    // a train, one on a shop stand): the white page is nearly smooth and the
+    // ink carries the texture, mottled in clumps of a few pixels, about four
+    // times the page's variation. A light touch shows far more on ink than
+    // on paper (white over a 30% ink moves it about eight times as far as
+    // over a 92% page), so the texture is mostly light: a clumped lifting
+    // that lives in the ink, over a fine dark tooth for the page.
+    const clump = grid(2.6);           // the ink's mottling, in clumps
+    const speck = grid(1.3);           // and its finer grit
     const fine = grid(16 * d);         // e-paper's faint clouding, three scales
     const mid = grid(70 * d);
     const broad = grid(230 * d);
     const cssW = W / d, cssH = H / d;
-    // The front light's LEDs, along the bottom edge.
+    // The front light's LEDs, along the bottom edge: a hint of their fans,
+    // as the first Paperwhites showed, far too faint to see as such.
     const leds = [0.14, 0.38, 0.62, 0.86].map(f => f * cssW);
-    // Light that depends only on the position, worked out once per row and
-    // per column: the corners' fall-off and the glow off the bottom edge.
-    const rowLight = new Float32Array(H), rowDy = new Float32Array(H);
+    // The light falls off near every edge (the photographs show 3 to 6 per
+    // cent within the outer tenth or so, deepest at the bottom, the centre
+    // flat), and so most of all in the corners. Worked out once per row and
+    // per column.
+    const fall = (dist, depth, reach) => depth * Math.exp(-dist / reach);
+    const rowFall = new Float32Array(H), rowDy = new Float32Array(H);
     for (let y = 0; y < H; y++) {
-      const db = (H - y) / d;           // CSS px above the bottom edge
-      rowLight[y] = 0.028 * Math.exp(-db / 9) + 0.01 * Math.exp(-db / 70);
+      const top = y / d, bottom = (H - y) / d;
+      rowFall[y] = fall(top, 0.045, 34) + fall(bottom, 0.06, 40);
       rowDy[y] = (y / H - 0.5) * 2;
     }
-    const colDx = new Float32Array(W);
-    for (let x = 0; x < W; x++) colDx[x] = (x / W - 0.5) * 2;
+    const colFall = new Float32Array(W), colDx = new Float32Array(W);
+    for (let x = 0; x < W; x++) {
+      colFall[x] = fall(x / d, 0.05, 28) + fall((W - x) / d, 0.05, 28);
+      colDx[x] = (x / W - 0.5) * 2;
+    }
     const px = new Uint8ClampedArray(W * H * 4);
     for (let y = 0; y < H; y++) {
-      const dy = rowDy[y], db = (H - y) / d, nearBottom = db < 160;
+      const dy = rowDy[y], db = (H - y) / d, nearBottom = db < 160, rf = rowFall[y];
       for (let x = 0; x < W; x++) {
         const dx = colDx[x];
-        // The tooth: every device pixel its own speck, most faint, a few
-        // strong, and now and then a glint off the etch.
-        let t = ((rnd() + rnd() + rnd()) / 3 - 0.5) * 0.15 + at(clump, x, y) * 0.022;
-        if (rnd() < 0.0016) t += 0.085;
+        // The ink's mottling: half the screen lifted a little, in clumps.
+        const m = at(clump, x, y) * 0.75 + at(speck, x, y) * 0.45;
+        let t = m > 0 ? m * 0.11 : m * 0.02;
+        // The tooth: every device pixel its own faint speck.
+        t += ((rnd() + rnd() + rnd()) / 3 - 0.5) * 0.085;
+        // A glint off the etch, here and there.
+        if (rnd() < 0.0012) t += 0.07;
         // The panel's clouding.
-        t += at(fine, x, y) * 0.007 + at(mid, x, y) * 0.011 + at(broad, x, y) * 0.013;
-        // The corners fall off.
-        const r = Math.min(1, (dx * dx + dy * dy) / 2);
-        t -= 0.05 * r * r * Math.sqrt(r);
-        // The front light: bright at the very edge, a fan of light from
-        // each LED with faint shadows between.
-        t += rowLight[y];
+        t += at(fine, x, y) * 0.006 + at(mid, x, y) * 0.01 + at(broad, x, y) * 0.012;
+        // The fall-off towards the edges; where two edges meet it adds up.
+        const cf = colFall[x];
+        t -= rf + cf + rf * cf * 6;
         if (nearBottom) {
           const cx = x / d; let fan = 0;
           for (const lx of leds) { const q = (cx - lx) / (db * 0.9 + 10); fan += Math.exp(-q * q); }
-          t += (Math.min(fan, 1.3) - 0.55) * 0.016 * Math.exp(-db / 55);
+          t += (Math.min(fan, 1.3) - 0.65) * 0.008 * Math.exp(-db / 50);
         }
         const o = (y * W + x) * 4;
         if (t < 0) { px[o] = 34; px[o + 1] = 27; px[o + 2] = 20; px[o + 3] = -t * 255; }
@@ -1822,7 +1841,7 @@ const eink = (() => {
     return px;
   }
 
-  let drawnFor = "", pending = null;
+  let drawnFor = "", pending = null, drawn = null, lastUrl = "";
   function etch() {
     if (!document.body.classList.contains("matte")) return;
     const rect = surface.getBoundingClientRect();
@@ -1833,33 +1852,62 @@ const eink = (() => {
     d = Math.min(d, Math.sqrt(5e6 / (rect.width * rect.height)));
     const W = Math.round(rect.width * d), H = Math.round(rect.height * d), key = `${W}x${H}`;
     if (key === drawnFor || key === pending) return;
+    // The keyboard, or a toolbar coming and going, only shortens the
+    // screen: the sheet already drawn still covers it, held to the top at
+    // its own size, so it is neither stretched nor drawn again.
+    if (drawn && W === drawn.W && H <= drawn.H) return;
     pending = key;
-    const done = (buf) => {
+    // The sheet is made a picture, a PNG, and laid as the surface's own
+    // background: a plain image is one still layer, as cheap to carry over
+    // a scrolling page as the small tile was, where a canvas of the whole
+    // screen cost the scroll a frame in every few.
+    const show = (blob) => {
       if (pending !== key) return;
-      pending = null; drawnFor = key;
-      canvas.width = W; canvas.height = H;
-      canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(buf), W, H), 0, 0);
-      surface.classList.add("etched");
+      pending = null; drawnFor = key; drawn = { W, H };
+      const url = URL.createObjectURL(blob), img = new Image();
+      img.onload = () => {
+        surface.style.setProperty("--etch-img", `url(${url})`);
+        surface.style.setProperty("--etch-size", `${W / d}px ${H / d}px`);
+        surface.classList.add("etched");
+        if (lastUrl) setTimeout((u) => URL.revokeObjectURL(u), 1000, lastUrl);
+        lastUrl = url;
+      };
+      img.src = url;
+    };
+    // Without a worker, or one that cannot make the picture, the page does.
+    const here = (buf) => {
+      if (pending !== key) return;
+      const c = document.createElement("canvas"); c.width = W; c.height = H;
+      c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(buf || draw(W, H, d).buffer), W, H), 0, 0);
+      c.toBlob((blob) => blob && show(blob), "image/png");
     };
     try {
       const src = `const draw = ${draw.toString()};
-        onmessage = (e) => { const px = draw(...e.data); postMessage(px.buffer, [px.buffer]); };`;
+        onmessage = async (e) => {
+          const [W, H, d] = e.data, px = draw(W, H, d);
+          try {
+            const c = new OffscreenCanvas(W, H);
+            c.getContext("2d").putImageData(new ImageData(px, W, H), 0, 0);
+            postMessage({ blob: await c.convertToBlob({ type: "image/png" }) });
+          } catch { postMessage({ buf: px.buffer }, [px.buffer]); }
+        };`;
       const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
       const w = new Worker(url);
-      w.onmessage = (e) => { done(e.data); w.terminate(); URL.revokeObjectURL(url); };
-      w.onerror = () => { w.terminate(); URL.revokeObjectURL(url); setTimeout(() => done(draw(W, H, d).buffer), 0); };
+      const end = () => { w.terminate(); URL.revokeObjectURL(url); };
+      w.onmessage = (e) => { end(); e.data.blob ? show(e.data.blob) : here(e.data.buf); };
+      w.onerror = () => { end(); setTimeout(here, 0); };
       w.postMessage([W, H, d]);
-    } catch { setTimeout(() => done(draw(W, H, d).buffer), 0); }
+    } catch { setTimeout(here, 0); }
   }
 
-  // The glint tiles: 512 device pixels square, sparse one-pixel glints of
-  // warm white, a few with a fainter neighbour, so that each set reads as
+  // The glint tile: 512 device pixels square, sparse one-pixel glints of
+  // warm white, a few with a fainter neighbour, so that it reads as
   // sparkle rather than a pattern.
   function glints() {
     const d = window.devicePixelRatio || 1, N = 512;
     let s = 0x1b873593;
     const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
-    const urls = [0, 1].map(() => {
+    const urls = [0].map(() => {
       const c = document.createElement("canvas"); c.width = c.height = N;
       const g = c.getContext("2d"), img = g.createImageData(N, N), px = img.data;
       for (let i = 0; i < N * N * 0.0035; i++) {
@@ -1883,12 +1931,18 @@ const eink = (() => {
   // of the screen and eased, so it is felt more than seen.
   let tiltOn = false, tx = 0, ty = 0, gx = 0, gy = 0, base = null, raf = 0;
   function onTilt(e) {
-    if (e.beta == null || e.gamma == null) return;
-    if (!base) base = { b: e.beta, g: e.gamma };
+    if (e.beta == null || e.gamma == null || document.hidden || !document.body.classList.contains("matte")) return;
+    // Turned on its side, the phone's tilts swap over.
+    const turn = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+    let b = e.beta, g = e.gamma;
+    if (turn === 90) [b, g] = [-g, b];
+    else if (turn === -90 || turn === 270) [b, g] = [g, -b];
+    if (!base || base.turn !== turn) base = { b, g, turn };
     // Drift the rest position towards however the phone is being held.
-    base.b += (e.beta - base.b) * 0.004; base.g += (e.gamma - base.g) * 0.004;
+    base.b += (b - base.b) * 0.004; base.g += (g - base.g) * 0.004;
     const clamp = (v) => Math.max(-25, Math.min(25, v));
-    gx = clamp(e.gamma - base.g) / 25; gy = clamp(e.beta - base.b) / 25;
+    gx = clamp(g - base.g) / 25; gy = clamp(b - base.b) / 25;
+    surface.classList.add("tilting");
     if (!raf) raf = requestAnimationFrame(step);
   }
   function step() {
@@ -1955,11 +2009,6 @@ const eink = (() => {
       requestAnimationFrame(() => setTimeout(etch, 60));
       if (fromTap) askTilt();
     },
-    // The blink of e-paper redrawing the whole page.
-    refresh() {
-      if (!document.body.classList.contains("matte") || !flash) return;
-      flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go");
-    },
   };
 })();
 eink.wake(false);
@@ -1982,9 +2031,6 @@ function applyFontSize() {
 // ── View switching ───────────────────────────────────────────────────────────
 
 function showView(name) {
-  // Opening a story, or leaving one, redraws the page as e-paper does.
-  const story = (v) => ["reader", "loading", "error"].includes(v);
-  if (story(name) !== story(state.view)) eink.refresh();
   state.view = name;
   const allViews = ["idle","loading","error","reader","papers","search","panel","deep"];
   allViews.forEach(k => {
