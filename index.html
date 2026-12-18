@@ -7743,6 +7743,72 @@ async function feedCopyLive(url) {
   return null;
 }
 
+// Yahoo carries Forbes, Bloomberg and Reuters stories in full under license,
+// often with a reworded headline. Its news search names each result's
+// publisher, and the story page says whose it is in its structured data
+// (provider.name), which is checked before the copy is used.
+const YAHOO_PROVIDERS = [
+  { host: /(^|\.)forbes\.com$/, name: "Forbes" },
+  { host: /(^|\.)bloomberg\.com$/, name: "Bloomberg" },
+  { host: /(^|\.)reuters\.com$/, name: "Reuters" },
+  { host: /(^|\.)businessinsider\.com$/, name: "Business Insider" },
+  { host: /(^|\.)fortune\.com$/, name: "Fortune" },
+];
+
+// Every provider.name in a page's JSON-LD, lowercased.
+function yahooProviders(page) {
+  const names = [];
+  const walk = v => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== "object") return;
+    if (v.provider?.name) names.push(String(v.provider.name).toLowerCase());
+    Object.values(v).forEach(walk);
+  };
+  const doc = new DOMParser().parseFromString(page, "text/html");
+  for (const sc of doc.querySelectorAll('script[type="application/ld+json"]')) {
+    try { walk(JSON.parse(sc.textContent)); } catch {}
+  }
+  return names;
+}
+
+async function yahooCopyLive(url) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  const p = YAHOO_PROVIDERS.find(x => x.host.test(u.hostname));
+  if (!p || !HAS_WORKER) return null;
+  const known = feedEntryFor(url);
+  const slug = (u.pathname.split("/").filter(Boolean).pop() || "").replace(/\.html?$/i, "")
+    .replace(/-id[A-Z0-9]{6,}$/i, "").replace(/-\d{4}-\d{2}-\d{2}$/, "").replace(/-/g, " ");
+  const title = String(known?.title || slug).trim();
+  if (title.split(" ").length < 3) return null;
+  const html = await serviceText(`https://news.search.yahoo.com/search?p=${encodeURIComponent(title)}`, "json", 12000).catch(() => "");
+  const doc = new DOMParser().parseFromString(html || "", "text/html");
+  const hits = [];
+  for (const li of doc.querySelectorAll("li.ov-a, li[class*='ov-a']")) {
+    const a = li.querySelector("a[title]");
+    // "Forbes · via Yahoo Finance": the publisher is the label's own text.
+    const source = (li.querySelector("[class*='s-source']")?.firstChild?.textContent || "").trim();
+    const m = (a?.getAttribute("href") || "").match(/\/RU=([^/]+)\//);
+    let link = "";
+    try { link = m ? decodeURIComponent(m[1]) : a?.getAttribute("href") || ""; } catch {}
+    if (!/^https:\/\/([a-z]+\.)?yahoo\.com\//.test(link)) continue;
+    if (source.toLowerCase() !== p.name.toLowerCase()) continue;
+    if (licOverlap(title, a.getAttribute("title")) < 0.5) continue;
+    hits.push(link.replace(/[;?].*$/, ""));
+  }
+  for (const link of hits.slice(0, 2)) {
+    const page = await serviceText(link, "json", 15000).catch(() => "");
+    if (!page || !yahooProviders(page).includes(p.name.toLowerCase())) continue;
+    const article = parseResult({ type: "html", text: page }, link);
+    if (!article || articleWords(article) < 150) continue;
+    article.url = url;
+    article.via = `${p.name} on Yahoo`;
+    article.copyTried = true;
+    return article;
+  }
+  return null;
+}
+
 async function wordpressCopyLive(url) {
   let u;
   try { u = new URL(url); } catch { return null; }
@@ -8035,6 +8101,15 @@ async function fetchArticleOnce(url, _isRetry = false) {
       return article;
     }
     logMethod("MSN", "fail", "No copy on MSN");
+  }
+
+  // ── Licensed copy on Yahoo (Forbes, Bloomberg, Reuters) ──────────────────
+  if (HAS_WORKER && YAHOO_PROVIDERS.some(x => x.host.test(host) || x.host.test("www." + host))) {
+    loadingSub.textContent = "Looking for a licensed copy…";
+    logMethod("Yahoo", "pending", "Searching for the publisher's copy…");
+    const article = await yahooCopyLive(url).catch(() => null);
+    if (article) { logMethod("Yahoo", "ok", `${article.paragraphs.length} paragraphs`); return article; }
+    logMethod("Yahoo", "fail", "No copy on Yahoo");
   }
 
   // ── Tier 3c: NYT ─────────────────────────────────────────────────────────
