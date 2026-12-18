@@ -253,17 +253,69 @@
     --veil: oklch(92% 0.02 85 / 0.05);
     --etch-opacity: 0.9;
   }
-  /* The etched surface: fixed over everything, never moving, never taking
-     a touch. A plain translucent layer, not a blend, so it costs the
-     scrolling nothing. */
+  /* The e-ink sheet. Four still layers over everything, never taking a
+     touch, each a plain translucent picture, not a blend, so scrolling
+     costs nothing:
+       · the etch: drawn once on the device itself (see "E-ink sheet" in
+         the script), one value per device pixel of this very screen, so it
+         never repeats and is never scaled. It holds what a Kindle's glass
+         holds still while the page changes under it: the anti-glare tooth
+         and its sparkle, the clumping of the ink capsules, the faint
+         clouding of an e-paper panel, the front light's glow along the
+         bottom edge where its LEDs sit, and the corners falling off, a
+         little warmer, as a light guide's do. Until it is drawn, a small
+         etched tile stands in;
+       · the anti-glare sparkle: one-pixel glints that come and go with the
+         tilt, as on etched glass;
+       · the room light: a broad soft light on the matte surface, shifted
+         as the phone tilts, as a diffuse sheet brightens and dims with its
+         angle to the lamp;
+       · the warm light: amber over the whole screen, rising in the evening
+         and falling by morning, as a Kindle's warmth schedule does;
+       · the refresh: the black-white blink of e-paper redrawing, shown
+         once when a story opens or closes. */
   .matte-surface { display: none; }
   body.matte .matte-surface {
     display: block; position: absolute; inset: 0; z-index: 2147483000; pointer-events: none;
+    overflow: hidden; contain: strict;
     background: url("textures/etch-grain.png?v=1") 0 0 / 128px 128px, var(--veil);
     opacity: var(--etch-opacity);
   }
-  body.matte .phone { text-shadow: 0 0 0.5px color-mix(in srgb, currentColor 45%, transparent); }
-  body.matte img { filter: saturate(0.72) contrast(0.9) brightness(1.02); }
+  body.matte .matte-surface.etched { background: var(--veil); opacity: 1; }
+  .eink-etch { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s ease; }
+  .matte-surface.etched .eink-etch { opacity: 1; }
+  .eink-light {
+    position: absolute; left: -50%; top: -50%; width: 200%; height: 200%;
+    background:
+      radial-gradient(ellipse 38% 30% at 40% 38%, oklch(99% 0.01 85 / 0.075), oklch(99% 0.01 85 / 0) 100%),
+      radial-gradient(ellipse 60% 55% at 50% 50%, oklch(0% 0 0 / 0) 55%, oklch(25% 0.02 60 / 0.07) 100%);
+    transform: translate3d(var(--tilt-x, 0px), var(--tilt-y, 0px), 0);
+    will-change: transform;
+  }
+  /* The anti-glare sparkle: an etched surface scatters light into tiny
+     glints that come and go as the phone tilts. Two still sets of glints,
+     each one device pixel, cross-fade with the tilt. */
+  .eink-glint { position: absolute; inset: 0; opacity: var(--glint-a, 0.5); background-size: var(--glint-size, 170px) var(--glint-size, 170px); }
+  .eink-glint.b { opacity: calc(1 - var(--glint-a, 0.5)); background-position: calc(var(--glint-size, 170px) * 0.37) calc(var(--glint-size, 170px) * 0.61); }
+  .eink-warm { position: absolute; inset: 0; background: oklch(80% 0.13 70); opacity: var(--warm-a, 0); transition: opacity 2s ease; }
+  .eink-flash { position: absolute; inset: 0; opacity: 0; }
+  .eink-flash.go { animation: einkRefresh 0.26s steps(1, end) 1; }
+  @keyframes einkRefresh {
+    0%   { opacity: 0.5;  background: oklch(22% 0.01 60); }
+    22%  { opacity: 0.85; background: oklch(18% 0.01 60); }
+    45%  { opacity: 0.7;  background: oklch(97% 0.01 85); }
+    70%  { opacity: 0.22; background: oklch(20% 0.01 60); }
+    100% { opacity: 0; }
+  }
+  /* Ink that sits in the page: a hair heavier, its edge a little spread,
+     as type on e-paper is. */
+  body.matte .phone {
+    text-shadow: 0 0 0.5px color-mix(in srgb, currentColor 50%, transparent);
+    -webkit-text-stroke: 0.18px color-mix(in srgb, currentColor 70%, transparent);
+  }
+  /* Pictures printed on this paper, as on a Kindle Colorsoft: colour held
+     back, blacks no blacker than the ink, whites no whiter than the page. */
+  body.matte img { filter: saturate(0.58) contrast(0.86) brightness(0.98) sepia(0.08); }
   body.matte .glass {
     background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none;
     box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--text) 22%, transparent), 0 1px 3px oklch(0% 0 0 / 0.08);
@@ -1379,7 +1431,7 @@
     </button>
   </nav>
 
-  <div class="matte-surface" aria-hidden="true"></div>
+  <div class="matte-surface" id="matteSurface" aria-hidden="true"><canvas class="eink-etch" id="einkEtch"></canvas><div class="eink-light" id="einkLight"></div><div class="eink-glint a"></div><div class="eink-glint b"></div><div class="eink-warm"></div><div class="eink-flash" id="einkFlash"></div></div>
 </div>
 
 <script>
@@ -1684,9 +1736,233 @@ darkToggle.addEventListener("click", () => {
   state.theme = cycle[state.theme];
   applyTheme(state.theme);
   DB.set("theme", state.theme);
+  eink.wake(true);
 });
 // Apply initial theme
 applyTheme(state.theme);
+
+// ── E-ink sheet ──────────────────────────────────────────────────────────────
+// What makes the Day paper read as a Kindle rather than a glossy phone (see
+// .matte-surface). The etch is drawn here, on the device, at the screen's
+// own device pixels: a tile scaled to fit is soft on one phone and coarse on
+// the next, and repeats where the eye can find it. Drawn from a fixed seed,
+// so the same screen always has the same sheet, as a real panel's clouding
+// and light guide never change. The work is done off the main thread.
+const eink = (() => {
+  const surface = document.getElementById("matteSurface");
+  const canvas = document.getElementById("einkEtch");
+  const light = document.getElementById("einkLight");
+  const flash = document.getElementById("einkFlash");
+  if (!surface || !canvas) return { refresh() {}, wake() {} };
+
+  // W, H in device pixels; d is device pixels to the CSS pixel. Tone is the
+  // alpha of a darkening (negative) or lightening (positive) touch.
+  function draw(W, H, d) {
+    let s = 0x2545f491;
+    const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
+    const grid = (cell) => {
+      const gw = Math.ceil(W / cell) + 2, gh = Math.ceil(H / cell) + 2, g = new Float32Array(gw * gh);
+      for (let i = 0; i < g.length; i++) g[i] = rnd() * 2 - 1;
+      return { gw, cell, g };
+    };
+    const at = (n, x, y) => {
+      const fx = x / n.cell, fy = y / n.cell, ix = fx | 0, iy = fy | 0;
+      let tx = fx - ix, ty = fy - iy; tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty);
+      const i = iy * n.gw + ix, a = n.g[i], b = n.g[i + 1], c = n.g[i + n.gw], e = n.g[i + n.gw + 1];
+      return a + (b - a) * tx + (c - a) * ty + (a - b - c + e) * tx * ty;
+    };
+    const clump = grid(2.4);           // ink capsules bunch in twos and threes
+    const fine = grid(16 * d);         // e-paper's faint clouding, three scales
+    const mid = grid(70 * d);
+    const broad = grid(230 * d);
+    const cssW = W / d, cssH = H / d;
+    // The front light's LEDs, along the bottom edge.
+    const leds = [0.14, 0.38, 0.62, 0.86].map(f => f * cssW);
+    // Light that depends only on the position, worked out once per row and
+    // per column: the corners' fall-off and the glow off the bottom edge.
+    const rowLight = new Float32Array(H), rowDy = new Float32Array(H);
+    for (let y = 0; y < H; y++) {
+      const db = (H - y) / d;           // CSS px above the bottom edge
+      rowLight[y] = 0.028 * Math.exp(-db / 9) + 0.01 * Math.exp(-db / 70);
+      rowDy[y] = (y / H - 0.5) * 2;
+    }
+    const colDx = new Float32Array(W);
+    for (let x = 0; x < W; x++) colDx[x] = (x / W - 0.5) * 2;
+    const px = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) {
+      const dy = rowDy[y], db = (H - y) / d, nearBottom = db < 160;
+      for (let x = 0; x < W; x++) {
+        const dx = colDx[x];
+        // The tooth: every device pixel its own speck, most faint, a few
+        // strong, and now and then a glint off the etch.
+        let t = ((rnd() + rnd() + rnd()) / 3 - 0.5) * 0.15 + at(clump, x, y) * 0.022;
+        if (rnd() < 0.0016) t += 0.085;
+        // The panel's clouding.
+        t += at(fine, x, y) * 0.007 + at(mid, x, y) * 0.011 + at(broad, x, y) * 0.013;
+        // The corners fall off.
+        const r = Math.min(1, (dx * dx + dy * dy) / 2);
+        t -= 0.05 * r * r * Math.sqrt(r);
+        // The front light: bright at the very edge, a fan of light from
+        // each LED with faint shadows between.
+        t += rowLight[y];
+        if (nearBottom) {
+          const cx = x / d; let fan = 0;
+          for (const lx of leds) { const q = (cx - lx) / (db * 0.9 + 10); fan += Math.exp(-q * q); }
+          t += (Math.min(fan, 1.3) - 0.55) * 0.016 * Math.exp(-db / 55);
+        }
+        const o = (y * W + x) * 4;
+        if (t < 0) { px[o] = 34; px[o + 1] = 27; px[o + 2] = 20; px[o + 3] = -t * 255; }
+        else {
+          // The light grows warmer towards the edges, as a light guide's does.
+          const e = Math.min(1, Math.max(0, Math.max(Math.abs(dx), Math.abs(dy)) - 0.8) / 0.2);
+          px[o] = 255; px[o + 1] = 252 - e * 16; px[o + 2] = 246 - e * 42; px[o + 3] = t * 255;
+        }
+      }
+    }
+    return px;
+  }
+
+  let drawnFor = "", pending = null;
+  function etch() {
+    if (!document.body.classList.contains("matte")) return;
+    const rect = surface.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    // Device pixels, but no more than about five million of them: a large
+    // desktop window gets a little less than one per device pixel.
+    let d = window.devicePixelRatio || 1;
+    d = Math.min(d, Math.sqrt(5e6 / (rect.width * rect.height)));
+    const W = Math.round(rect.width * d), H = Math.round(rect.height * d), key = `${W}x${H}`;
+    if (key === drawnFor || key === pending) return;
+    pending = key;
+    const done = (buf) => {
+      if (pending !== key) return;
+      pending = null; drawnFor = key;
+      canvas.width = W; canvas.height = H;
+      canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(buf), W, H), 0, 0);
+      surface.classList.add("etched");
+    };
+    try {
+      const src = `const draw = ${draw.toString()};
+        onmessage = (e) => { const px = draw(...e.data); postMessage(px.buffer, [px.buffer]); };`;
+      const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+      const w = new Worker(url);
+      w.onmessage = (e) => { done(e.data); w.terminate(); URL.revokeObjectURL(url); };
+      w.onerror = () => { w.terminate(); URL.revokeObjectURL(url); setTimeout(() => done(draw(W, H, d).buffer), 0); };
+      w.postMessage([W, H, d]);
+    } catch { setTimeout(() => done(draw(W, H, d).buffer), 0); }
+  }
+
+  // The glint tiles: 512 device pixels square, sparse one-pixel glints of
+  // warm white, a few with a fainter neighbour, so that each set reads as
+  // sparkle rather than a pattern.
+  function glints() {
+    const d = window.devicePixelRatio || 1, N = 512;
+    let s = 0x1b873593;
+    const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
+    const urls = [0, 1].map(() => {
+      const c = document.createElement("canvas"); c.width = c.height = N;
+      const g = c.getContext("2d"), img = g.createImageData(N, N), px = img.data;
+      for (let i = 0; i < N * N * 0.0035; i++) {
+        const x = (rnd() * N) | 0, y = (rnd() * N) | 0, a = 40 + rnd() ** 2 * 150;
+        const put = (xx, yy, aa) => { const o = (((yy + N) % N) * N + ((xx + N) % N)) * 4; px[o] = 255; px[o + 1] = 253; px[o + 2] = 246; px[o + 3] = Math.max(px[o + 3], aa); };
+        put(x, y, a);
+        if (rnd() < 0.3) put(x + (rnd() < 0.5 ? 1 : 0), y + (rnd() < 0.5 ? 1 : -1), a * 0.45);
+      }
+      g.putImageData(img, 0, 0);
+      return c.toDataURL("image/png");
+    });
+    surface.style.setProperty("--glint-size", `${N / d}px`);
+    surface.querySelectorAll(".eink-glint").forEach((el, i) => { el.style.backgroundImage = `url(${urls[i]})`; });
+  }
+  let glintsDrawn = false;
+
+  let resizeTimer = 0;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(etch, 350); });
+
+  // ── Room light, following the phone's tilt. Held back to a few percent
+  // of the screen and eased, so it is felt more than seen.
+  let tiltOn = false, tx = 0, ty = 0, gx = 0, gy = 0, base = null, raf = 0;
+  function onTilt(e) {
+    if (e.beta == null || e.gamma == null) return;
+    if (!base) base = { b: e.beta, g: e.gamma };
+    // Drift the rest position towards however the phone is being held.
+    base.b += (e.beta - base.b) * 0.004; base.g += (e.gamma - base.g) * 0.004;
+    const clamp = (v) => Math.max(-25, Math.min(25, v));
+    gx = clamp(e.gamma - base.g) / 25; gy = clamp(e.beta - base.b) / 25;
+    if (!raf) raf = requestAnimationFrame(step);
+  }
+  function step() {
+    raf = 0;
+    tx += (gx - tx) * 0.12; ty += (gy - ty) * 0.12;
+    const w = surface.clientWidth, h = surface.clientHeight;
+    light.style.setProperty("--tilt-x", `${(-tx * w * 0.09).toFixed(1)}px`);
+    light.style.setProperty("--tilt-y", `${(-ty * h * 0.06).toFixed(1)}px`);
+    // Glints swap well within a few degrees of tilt, as real sparkle does.
+    surface.style.setProperty("--glint-a", (0.5 + 0.5 * Math.sin((tx * 3.1 + ty * 2.3) * Math.PI)).toFixed(3));
+    if (Math.abs(gx - tx) > 0.002 || Math.abs(gy - ty) > 0.002) raf = requestAnimationFrame(step);
+  }
+  function startTilt() {
+    if (tiltOn || typeof DeviceOrientationEvent === "undefined") return;
+    tiltOn = true;
+    window.addEventListener("deviceorientation", onTilt, { passive: true });
+  }
+  // iOS asks once, and only from a tap: when Day is chosen, or, if it was
+  // allowed before, the first tap of a later visit.
+  function askTilt() {
+    if (typeof DeviceOrientationEvent === "undefined") return;
+    if (typeof DeviceOrientationEvent.requestPermission !== "function") return startTilt();
+    DeviceOrientationEvent.requestPermission()
+      .then(r => { DB.set("tilt", r); if (r === "granted") startTilt(); })
+      .catch(() => {});
+  }
+  if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission !== "function") startTilt();
+  else if (DB.get("tilt", "") === "granted") {
+    document.addEventListener("pointerup", function once() {
+      document.removeEventListener("pointerup", once);
+      if (document.body.classList.contains("matte")) askTilt();
+    });
+  }
+
+  // ── Warm light: none through the day, rising from late afternoon to its
+  // fullest by ten at night, falling away again from five to eight.
+  function warmth() {
+    const now = new Date(), h = now.getHours() + now.getMinutes() / 60;
+    const ramp = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
+    const w = h >= 12 ? ramp(16.5, 22, h) : 1 - ramp(5, 8, h);
+    document.body.style.setProperty("--warm-a", (w * 0.075).toFixed(3));
+    // The status bar matches the warmed page.
+    if (document.body.classList.contains("matte")) {
+      try {
+        const c = document.createElement("canvas").getContext("2d");
+        c.canvas.width = c.canvas.height = 1;
+        const cs = getComputedStyle(document.body);
+        c.fillStyle = cs.getPropertyValue("--bg").trim(); c.fillRect(0, 0, 1, 1);
+        c.globalAlpha = w * 0.075; c.fillStyle = "oklch(80% 0.13 70)"; c.fillRect(0, 0, 1, 1);
+        const [r, g, b] = c.getImageData(0, 0, 1, 1).data;
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", `rgb(${r},${g},${b})`);
+      } catch {}
+    }
+  }
+  setInterval(warmth, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) warmth(); });
+
+  return {
+    // Called whenever the theme changes.
+    wake(fromTap) {
+      warmth();
+      if (!document.body.classList.contains("matte")) return;
+      if (!glintsDrawn) { glintsDrawn = true; setTimeout(glints, 30); }
+      requestAnimationFrame(() => setTimeout(etch, 60));
+      if (fromTap) askTilt();
+    },
+    // The blink of e-paper redrawing the whole page.
+    refresh() {
+      if (!document.body.classList.contains("matte") || !flash) return;
+      flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go");
+    },
+  };
+})();
+eink.wake(false);
 
 // Ruled paper in the reader: off unless chosen under Aa. Lines behind
 // long-form text add visual noise and cost contrast, so they are an option
@@ -1706,6 +1982,9 @@ function applyFontSize() {
 // ── View switching ───────────────────────────────────────────────────────────
 
 function showView(name) {
+  // Opening a story, or leaving one, redraws the page as e-paper does.
+  const story = (v) => ["reader", "loading", "error"].includes(v);
+  if (story(name) !== story(state.view)) eink.refresh();
   state.view = name;
   const allViews = ["idle","loading","error","reader","papers","search","panel","deep"];
   allViews.forEach(k => {
