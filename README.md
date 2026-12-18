@@ -53,7 +53,7 @@ way that actually works from a GitHub runner, measured with
 | The publisher's feed (`content:encoded`) | Politico, The Atlantic, Fortune, Tech Review, Substack-style newsletters |
 | Licensed copies (Morningstar, Kanebridge, Livemint), free ones only | WSJ, MarketWatch, Barron's |
 | Partners' own lists of what they republish (Yahoo Finance, Mint, Ars Technica, MSN) | Bloomberg, WSJ, FT, The Economist |
-| MSN's licensed WSJ copies, by its WSJ page or a Bing News headline search (`scripts/msn.mjs`) | WSJ |
+| MSN's licensed Dow Jones copies, by each paper's MSN page or a Bing News headline search (`scripts/msn.mjs`) | WSJ, MarketWatch, Barron's |
 | Mint's subscriber-only copies, published sealed (needs `SEAL_KEY`) | WSJ, The Economist |
 | Jina Reader, as Discord's link crawler | NYT (see Known gaps) |
 | A partner's syndicated copy, found through Google News and credit-checked | Bloomberg, FT |
