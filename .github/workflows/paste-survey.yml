@@ -30,6 +30,7 @@ jobs:
         env:
           JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
           LINKS: ${{ inputs.probe }}
+          ENGINES: browser,direct,cf-browser-rendering
         run: node research/jina-probe.mjs $LINKS
       - run: npm i --no-save playwright-core@1.63
         if: ${{ inputs.probe == '' }}

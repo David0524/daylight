@@ -4926,8 +4926,13 @@ function stripGoogleCacheChrome(text) {
 // error from the site in its header; a challenge page is short. A whole
 // article that merely mentions reCAPTCHA in a newsletter box, or the word
 // "unauthorized" in its text, is not one.
+// A site's 401 with the whole story in the page (the Chicago Tribune's meter)
+// is a page all the same: Jina's warning counts only when little came back.
 function jinaRefused(t) {
-  if (/Target URL returned error (401|403)|error 401/i.test(t.slice(0, 1500))) return true;
+  const body = t.split(/^Markdown Content:\s*$/m).pop();
+  const prose = body.split("\n").filter(l => l.trim().length > 120 && !/^[*\[!#>|]/.test(l.trim())).join(" ");
+  const little = (prose.match(/\S+/g) || []).length < 250;
+  if (/Target URL returned error (401|403)|error 401/i.test(t.slice(0, 1500))) return little;
   return t.length < 4000 && /\bCAPTCHA\b|\bUnauthorized\b/.test(t);
 }
 
