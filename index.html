@@ -6027,6 +6027,88 @@ function licOverlap(a, b) {
   return n / Math.max(1, Math.min(A.size, B.size));
 }
 
+// Dow Jones on MSN, looked up live for a link the build has not read (a
+// pasted one, say): the same route as scripts/msn.mjs. MSN publishes WSJ,
+// MarketWatch and Barron's stories whole under licence, and each copy names
+// its original, so only the pasted story's own copy is taken. MSN's service
+// answers only its own pages, so Bing News and MSN are both read through Jina.
+const MSN_PAPERS = [
+  { host: /(^|\.)wsj\.com$/, name: "The Wall Street Journal", search: "Wall Street Journal" },
+  { host: /(^|\.)marketwatch\.com$/, name: "MarketWatch", search: "MarketWatch" },
+  { host: /(^|\.)barrons\.com$/, name: "Barron's", search: "Barron's" },
+];
+const storyKeyOf = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^www\./, "") + x.pathname).replace(/\/$/, "").toLowerCase(); } catch { return ""; } };
+const sameMsnName = (a, b) => String(a || "").replace(/[’']/g, "'").toLowerCase() === String(b).replace(/[’']/g, "'").toLowerCase();
+
+async function msnCopyLive(url) {
+  let host = "";
+  try { host = new URL(url).hostname; } catch { return null; }
+  const paper = MSN_PAPERS.find(p => p.host.test(host));
+  if (!paper) return null;
+  const known = feedEntryFor(url);
+  let slugTitle = "";
+  try { slugTitle = new URL(url).pathname.split("/").filter(Boolean).pop().replace(/-[0-9a-f]{8}$/i, "").replace(/-/g, " "); } catch {}
+  const title = String(known?.title || slugTitle).replace(/^opinion\s*\|\s*/i, "").trim();
+  if (!title) return null;
+  const raw = async (target, ms) => {
+    const r = await withTimeout(fetch(`https://r.jina.ai/${encodeURIComponent(target)}`,
+      { headers: jinaHeaders({ "X-Return-Format": "text", Accept: "text/plain" }) }), ms, "timeout");
+    return r.ok ? r.text() : "";
+  };
+  // Bing News, asked two ways at once: the paper and the whole headline, and
+  // the headline's first words alone.
+  const queries = [`"${paper.search}" ${title}`, title.split(/\s+/).slice(0, 8).join(" ")];
+  const feeds = await Promise.all(queries.map(q =>
+    raw(`https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss`, 15000).catch(() => "")));
+  const ids = [];
+  for (const xml of feeds) {
+    for (const it of xml.replace(/&amp;/g, "&").split("<item>").slice(1)) {
+      const src = ((it.match(/<News:Source>([^<]*)/) || [])[1] || "").replace(/&#39;|&apos;/g, "'").trim();
+      if (!sameMsnName(src, `${paper.name} on MSN`)) continue;
+      let link = "";
+      try { link = decodeURIComponent((it.match(/[?&]url=([^&<]+)/) || [])[1] || ""); } catch {}
+      const id = (link.match(/\/ar-([A-Za-z0-9]{6,})/) || [])[1];
+      if (id && !ids.includes(id)) ids.push(id);
+    }
+  }
+  if (!ids.length) return null;
+  const want = storyKeyOf(url);
+  const stories = await Promise.all(ids.slice(0, 4).map(id =>
+    raw(`https://assets.msn.com/content/view/v2/Detail/en-us/${id}`, 15000)
+      .then(t => ({ id, s: JSON.parse(t) })).catch(() => null)));
+  const hit = stories.find(x => x && sameMsnName(x.s.provider?.name, paper.name) && storyKeyOf(x.s.sourceHref || "") === want);
+  if (!hit) return null;
+  return msnEntry(hit.s, hit.id, `MSN (${paper.name})`, title);
+}
+
+// MSN's own link, pasted: its story is read from the same service.
+async function msnLinkLive(url) {
+  const id = (String(url).match(/msn\.com\/.*\/ar-([A-Za-z0-9]{6,})/) || [])[1];
+  if (!id) return null;
+  const r = await withTimeout(fetch(`https://r.jina.ai/${encodeURIComponent(`https://assets.msn.com/content/view/v2/Detail/en-us/${id}`)}`,
+    { headers: jinaHeaders({ "X-Return-Format": "text", Accept: "text/plain" }) }), 20000, "timeout");
+  if (!r.ok) return null;
+  const s = JSON.parse(await r.text());
+  return msnEntry(s, id, s.provider?.name ? `MSN (${s.provider.name})` : "MSN", s.title || "");
+}
+
+function msnEntry(s, id, via, title) {
+  const doc = new DOMParser().parseFromString(`<!doctype html><html><body>${s.body || ""}</body></html>`, "text/html");
+  const paragraphs = [...doc.body.querySelectorAll("p, h2, h3, blockquote, li")]
+    .map(el => ({ tag: /^h/i.test(el.tagName) ? "h2" : el.tagName === "BLOCKQUOTE" ? "blockquote" : "p",
+                  text: (el.tagName === "LI" ? "• " : "") + el.textContent.replace(/\s+/g, " ").trim() }))
+    .filter(p => p.text && p.text !== "•");
+  if (!paragraphs.some(p => p.tag === "p")) return null;
+  const words = paragraphs.reduce((n, p) => n + p.text.split(/\s+/).length, 0);
+  const video = words < 200 && /\bwatch (the|this|our) (full )?video\b/i.test(paragraphs.map(p => p.text).join(" "));
+  return {
+    type: "article", headline: s.title || title, author: (s.authors || []).map(a => a.name).filter(Boolean).join(", "),
+    date: s.publishedDateTime || "", image: (s.imageResources || [])[0]?.url || "", paragraphs, words,
+    via, source: s.seo?.canonicalUrl || `https://www.msn.com/en-us/news/other/x/ar-${id}`,
+    ...(video ? { media: "video" } : {}),
+  };
+}
+
 async function licensedCopyLive(url) {
   // The headline, from the feed if the story is in it, else from the URL: WSJ
   // slugs are the headline, less the trailing article hash.
@@ -6117,15 +6199,25 @@ async function fetchArticle(url, _isRetry = false) {
   // find too, after half a minute of trying. Say so at once; the summary view
   // offers a live attempt for anyone who wants it anyway.
   // With a key of one's own saved under ... the live routes are quick and get
-  // past Jina's anonymous blocks, so those stories are fetched after all --
-  // except the Dow Jones titles, which no route reaches.
+  // past Jina's anonymous blocks, so those stories are fetched after all.
   const known = feedEntryFor(url);
   const ownKey = getJinaKey() && getJinaKey() !== JINA_KEY_DEFAULT;
   const walled = /(^|\.)(wsj|barrons|marketwatch)\.com$/.test(host);
-  if (known?.am && !state.forceLive && (!ownKey || walled)) {
+  // A Dow Jones story is looked up live all the same: MSN often runs it
+  // after the build has given up, and the lookup is quick.
+  if (known?.am && !state.forceLive && !ownKey && !walled) {
     logMethod("prefetched", "fail", "Not readable from the build");
     state.buildMiss = true;
     return null;
+  }
+
+  // ── An MSN link: the story straight from MSN's own service ────────────────
+  if (/(^|\.)msn\.com$/.test(host)) {
+    logMethod("MSN", "pending", "Reading MSN's copy…");
+    const entry = await msnLinkLive(url).catch(() => null);
+    const article = entry && articleFromEntry(entry, url);
+    if (article) { logMethod("MSN", "ok", `${article.paragraphs.length} paragraphs`); return article; }
+    logMethod("MSN", "fail", "No text");
   }
 
   // ── Worker first ─────────────────────────────────────────────────────────
@@ -6214,6 +6306,15 @@ async function fetchArticle(url, _isRetry = false) {
     // build -- is looked up live. Without one, stay in the app and show the
     // feed's own summary rather than bouncing the reader out to wsj.com.
     loadingSub.textContent = "Looking for a licensed copy…";
+    logMethod("MSN", "pending", "Licensed copy on MSN…");
+    const msn = await msnCopyLive(url).catch(() => null);
+    const msnArticle = msn && articleFromEntry(msn, url);
+    if (msnArticle) {
+      msnArticle.via = msn.via;
+      logMethod("MSN", "ok", `${msnArticle.paragraphs.length} paragraphs`);
+      return msnArticle;
+    }
+    logMethod("MSN", "fail", "No copy on MSN");
     logMethod("Licensed copy", "pending", "Kanebridge, Morningstar…");
     const copy = await licensedCopyLive(url).catch(() => null);
     const article = copy && parseResult(copy, copy.source);

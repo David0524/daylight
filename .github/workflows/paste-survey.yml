@@ -1,0 +1,30 @@
+name: Paste survey
+
+# Pastes each link in research/paste-urls.txt into the app and reads it live,
+# with the repository's Jina key, to measure what a reader gets for an
+# arbitrary article (research/paste-survey.mjs). Run by hand from Actions.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm i --no-save playwright-core@1.63
+      - name: Survey
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
+        run: |
+          python3 -m http.server 8080 >/dev/null 2>&1 &
+          sleep 1
+          node research/paste-survey.mjs research/paste-urls.txt | tee survey.txt
+          { echo '```'; cat survey.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
