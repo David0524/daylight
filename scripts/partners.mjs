@@ -199,6 +199,8 @@ const CHECK_VERSION = 1;
 export const PARTNER_FEEDS = {
   "yahoo-bloomberg": { lists: ["yahoo-bloomberg"], origin: "bloomberg.com" },
   "wsj-free": { lists: ["mint-wsj", "kanebridge-wsj"], origin: "wsj.com" },
+  // The Economist's stories as Mint runs them, about a week later.
+  "economist": { lists: ["mint-economist"], origin: "economist.com" },
 };
 
 const metaContent = (html, prop) =>
@@ -207,32 +209,37 @@ const metaContent = (html, prop) =>
 const unescape = (t) => t.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'")
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x27;/g, "'");
 
-async function check(entry, origin, via) {
+async function check(entry, origin, via, sealing = false) {
   const pub = publisherFor(`https://www.${origin}/x`);
   const got = await fetchHtml(entry.url, "browser", 20000).catch(() => ({}));
   entry.checked = new Date().toISOString();
   entry.cv = CHECK_VERSION;
   if (!got.html) { entry.ok = false; entry.why = `http${got.status || "-"}`; delete entry.checked; return null; }
-  if (subscriberOnly(got.html)) { entry.ok = false; entry.why = "subscriber-only"; return null; }
+  const locked = subscriberOnly(got.html);
+  if (locked && !sealing) { entry.ok = false; entry.why = "subscriber-only"; return null; }
   const art = extractFromHtml(got.html, got.url || entry.url);
   if (!art || art.partial || art.words < 150) { entry.ok = false; entry.why = art ? `${art.words}w` : "unreadable"; return null; }
   if (!credits(got.html, art, pub, got.url || entry.url)) { entry.ok = false; entry.why = "uncredited"; return null; }
   const when = Date.parse(art.date) || Date.parse(entry.at);
   entry.ok = true;
+  if (locked) entry.why = "subscriber-only"; else delete entry.why;
   entry.item = {
     title: art.headline,
     desc: unescape(metaContent(got.html, "og:description") || metaContent(got.html, "description")).slice(0, 300),
     image: art.image || "",
     pubDate: new Date(when).toISOString(),
   };
-  return { type: "article", ...art, source: got.url || entry.url, via };
+  return { type: "article", ...art, source: got.url || entry.url, via, ...(locked ? { seal: 1 } : {}) };
 }
 
 /**
  * The items of a partner feed, newest first, and the text of any copy read
  * while checking it (keyed by URL), so the article step need not read it again.
  */
-export async function partnerFeed(name, index, { log = () => {}, limit = 30 } = {}) {
+// Pages read per partner feed per build; the rest wait for the next build.
+const CHECKS_PER_BUILD = 60;
+
+export async function partnerFeed(name, index, { log = () => {}, limit = 30, sealing = false } = {}) {
   const feed = PARTNER_FEEDS[name];
   if (!feed) return { items: [], texts: new Map() };
   const texts = new Map();
@@ -240,11 +247,14 @@ export async function partnerFeed(name, index, { log = () => {}, limit = 30 } = 
     .sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
   let fresh = 0;
   for (const e of entries) {
-    if (e.checked && e.cv === CHECK_VERSION) continue;
+    // A subscriber-only copy turned down is looked at again once it can be sealed.
+    const recheck = sealing && e.why === "subscriber-only" && !e.ok;
+    if (e.checked && e.cv === CHECK_VERSION && !recheck) continue;
+    if (fresh >= CHECKS_PER_BUILD) continue;
     // A link on the list's page that names no original is Mint's own story.
     if (e.orig === "") { e.ok = false; e.why = "not a copy"; e.checked = new Date().toISOString(); e.cv = CHECK_VERSION; continue; }
     const spec = LISTINGS.find(s => s.list === e.list);
-    const art = await check(e, feed.origin, spec.via);
+    const art = await check(e, feed.origin, spec.via, sealing);
     fresh++;
     if (art) texts.set(e.url, art);
   }

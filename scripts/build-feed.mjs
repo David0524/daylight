@@ -442,9 +442,10 @@ async function fillImages(items, limit) {
 let partnerIndex = [];
 const partnerTexts = new Map();
 const partnerFeeds = new Map();
+let SEAL = null;   // set at the start of main(): the key for sealed text, if any
 function readPartnerFeed(name) {
   if (!partnerFeeds.has(name)) {
-    partnerFeeds.set(name, partnerFeed(name, partnerIndex, { log }).then(({ items, texts }) => {
+    partnerFeeds.set(name, partnerFeed(name, partnerIndex, { log, sealing: !!SEAL }).then(({ items, texts }) => {
       texts.forEach((v, k) => partnerTexts.set(k, v));
       return items;
     }).catch(() => []));
@@ -505,6 +506,10 @@ function selectCategory(cfg, items, taken) {
 async function main() {
   const started = Date.now();
   const categories = {};
+  // Text from a partner's subscriber-only copy is published sealed
+  // (scripts/seal.mjs); without SEAL_KEY that route is off.
+  SEAL = await sealKey(process.env.SEAL_KEY || "");
+  log(`  Sealed routes ${SEAL ? "on" : "off (no SEAL_KEY)"}`);
 
   // Partners' lists come first: some categories and papers are built from them.
   log("  Partner lists");
@@ -607,10 +612,6 @@ async function main() {
   const liveUrls = new Set([...everything, ...deepItems].map(i => canonicalUrl(i.link)));
   const staleDeep = {};
   const retried = {};
-  // Text from a web archive, or from a partner's subscriber-only copy, is
-  // published sealed (scripts/seal.mjs); without SEAL_KEY those routes are off.
-  const SEAL = await sealKey(process.env.SEAL_KEY || "");
-  log(`  Sealed routes ${SEAL ? "on" : "off (no SEAL_KEY)"}`);
   const articles = await carryForwardArticles(liveUrls, new Set(deepItems.map(i => canonicalUrl(i.link))), staleDeep, retried, SEAL);
   const carried = Object.keys(articles).length;
   // Copies read while checking a partner's list need not be read again.
@@ -706,13 +707,17 @@ async function main() {
 
   // ── Output ────────────────────────────────────────────────────────────────
 
-  // Video pages have no story to read; they are dropped from every list.
-  const isVideo = (i) => articles[canonicalUrl(i.link)]?.video;
+  // Video pages have no story to read; they are dropped from every list. So
+  // are stories from the walled papers (readableOnly in sources.json) that no
+  // licensed copy could be read for: their slots go to the partners' copies.
+  const walled = (i) => (SOURCES.readableOnly || []).some(d => { const h = i.origin || hostOf(i.link); return h === d || h.endsWith("." + d); });
+  const unread = (i) => { const e = articles[canonicalUrl(i.link)]; return !(e?.paragraphs || e?.sealed) || e.partial || (e.seal && !SEAL); };
+  const dropped = (i) => articles[canonicalUrl(i.link)]?.video || (walled(i) && unread(i));
   for (const c of Object.keys(categories)) {
-    categories[c] = categories[c].filter(i => !isVideo(i));
+    categories[c] = categories[c].filter(i => !dropped(i));
     if (!categories[c].length) delete categories[c];
   }
-  for (const p of Object.values(papers)) p.items = p.items.filter(i => !isVideo(i));
+  for (const p of Object.values(papers)) p.items = p.items.filter(i => !dropped(i));
 
   mkdirSync(join(OUT_DIR, "a"), { recursive: true });
   for (const i of everything) {

@@ -140,6 +140,7 @@
     },
     "Ideas": {
       "feeds": [
+        "partner:economist",
         "https://www.noahpinion.blog/feed",
         "https://www.slowboring.com/feed",
         "https://www.astralcodexten.com/feed",
@@ -295,6 +296,7 @@
       "readableFirst": true
     }
   },
+  "readableOnly": ["wsj.com", "barrons.com", "ft.com", "economist.com"],
   "categoryOrder": [
     "World",
     "AI",
