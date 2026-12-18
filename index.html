@@ -228,15 +228,19 @@
   }
 
   /* ── Matte ──────────────────────────────────────────────────────────────
-     A Kindle or matte glass, as near as a glossy OLED screen can come. It
-     is the finish of the Day paper (the second choice of the theme button)
-     and of no other:
-       · lower contrast: the page never pure white or black, the ink never
-         full black or white (about 12:1 rather than 18:1);
-       · muted colour: links, markets and photos desaturated, as if printed;
-       · an etched surface: a fine still grain over the whole screen, text
-         and pictures included, that the page scrolls beneath rather than
-         with, with a faint veil of room light that lifts the blacks;
+     A Kindle's matte page, and a printed one, as near as a glossy OLED
+     screen can come. It is the finish of the Day paper (the second choice
+     of the theme button) and of no other. Measured against photographs of
+     Paperwhites, and made in the ways print and e-paper are made:
+       · the contrast of e-paper and print, not of a screen: a page that is
+         never white, an ink that is never black, about 20:1 as measured
+         off a Paperwhite (a lit screen gives 18:1 only at full black);
+       · muted colour: links, markets and photos held back, as if printed;
+       · an etched sheet over the whole screen, still while the page
+         scrolls beneath it, with the texture where e-paper has it, in the
+         ink (see .matte-surface);
+       · photographs printed: a fine 45-degree screen of dots with the
+         page showing between them, as in a paper or a book;
        · ink that sits in the page: a hair of spread on the edges of type;
        · no gloss: the glass bars become flat, opaque cards. */
   body.matte {
@@ -252,6 +256,16 @@
     --shell: oklch(86% 0.022 80);
     --veil: oklch(92% 0.02 85 / 0.05);
     --etch-opacity: 0.9;
+    /* No texture that scrolls. On a Kindle the grain is the screen's own:
+       the words slide beneath it and it never moves. A paper grain painted
+       into the scrolling page as well was two textures sliding past each
+       other, and on an iPhone the page's own lagged a frame behind the
+       text, as a background drawn into a scroller is repainted rather than
+       carried with it. All of the Day paper's texture is in the still
+       sheet over the screen. */
+    --grain: none;
+    --fibers: none;
+    --mottle: none;
   }
   /* The e-ink sheet. Four still layers over everything, never taking a
      touch, each a plain translucent picture, not a blend, so scrolling
@@ -266,47 +280,43 @@
          little warmer, as a light guide's do. Until it is drawn, a small
          etched tile stands in;
        · the anti-glare sparkle: one-pixel glints that come and go with the
-         tilt, as on etched glass;
+         tilt, as on etched glass (and a set drawn into the etch);
        · the room light: a broad soft light on the matte surface, shifted
          as the phone tilts, as a diffuse sheet brightens and dims with its
          angle to the lamp;
        · the warm light: amber over the whole screen, rising in the evening
-         and falling by morning, as a Kindle's warmth schedule does;
-       · the refresh: the black-white blink of e-paper redrawing, shown
-         once when a story opens or closes. */
+         and falling by morning, as a Kindle's warmth schedule does. */
   .matte-surface { display: none; }
   body.matte .matte-surface {
     display: block; position: absolute; inset: 0; z-index: 2147483000; pointer-events: none;
     overflow: hidden; contain: strict;
-    background: url("textures/etch-grain.png?v=1") 0 0 / 128px 128px, var(--veil);
-    opacity: var(--etch-opacity);
+    /* The warm light and the veil of room light are the surface's own
+       colour, not layers of their own: every layer over the whole screen
+       is blended again on every frame of a scroll. */
+    --warm: linear-gradient(oklch(80% 0.13 70 / var(--warm-a, 0)) 0 0);
+    background: var(--warm), url("textures/etch-grain.png?v=1") 0 0 / 128px 128px, var(--veil);
   }
-  body.matte .matte-surface.etched { background: var(--veil); opacity: 1; }
-  .eink-etch { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s ease; }
-  .matte-surface.etched .eink-etch { opacity: 1; }
+  body.matte .matte-surface.etched { background: var(--warm), var(--etch-img) 0 0 / var(--etch-size) no-repeat, var(--veil); }
+  /* The tilt's light and sparkle are there only while the phone reports
+     its tilt: held still they would add nothing the etch has not got. */
+  .eink-light, .eink-glint { display: none; }
+  .matte-surface.tilting .eink-light, .matte-surface.tilting .eink-glint { display: block; }
   .eink-light {
-    position: absolute; left: -50%; top: -50%; width: 200%; height: 200%;
+    /* A little larger than the screen, so the tilt never shows its edge,
+       and no larger: a layer of twice the screen each way held four
+       screens' worth of pixels to blend. */
+    position: absolute; left: -15%; top: -15%; width: 130%; height: 130%;
     background:
-      radial-gradient(ellipse 38% 30% at 40% 38%, oklch(99% 0.01 85 / 0.075), oklch(99% 0.01 85 / 0) 100%),
-      radial-gradient(ellipse 60% 55% at 50% 50%, oklch(0% 0 0 / 0) 55%, oklch(25% 0.02 60 / 0.07) 100%);
+      radial-gradient(ellipse 58% 46% at 34.6% 31.5%, oklch(99% 0.01 85 / 0.075), oklch(99% 0.01 85 / 0) 100%),
+      radial-gradient(ellipse 92% 85% at 50% 50%, oklch(0% 0 0 / 0) 55%, oklch(25% 0.02 60 / 0.07) 100%);
     transform: translate3d(var(--tilt-x, 0px), var(--tilt-y, 0px), 0);
     will-change: transform;
   }
   /* The anti-glare sparkle: an etched surface scatters light into tiny
-     glints that come and go as the phone tilts. Two still sets of glints,
-     each one device pixel, cross-fade with the tilt. */
+     glints that come and go as the phone tilts. One set of one-pixel
+     glints is drawn into the etch and always there; a second set fades in
+     and out with the tilt. */
   .eink-glint { position: absolute; inset: 0; opacity: var(--glint-a, 0.5); background-size: var(--glint-size, 170px) var(--glint-size, 170px); }
-  .eink-glint.b { opacity: calc(1 - var(--glint-a, 0.5)); background-position: calc(var(--glint-size, 170px) * 0.37) calc(var(--glint-size, 170px) * 0.61); }
-  .eink-warm { position: absolute; inset: 0; background: oklch(80% 0.13 70); opacity: var(--warm-a, 0); transition: opacity 2s ease; }
-  .eink-flash { position: absolute; inset: 0; opacity: 0; }
-  .eink-flash.go { animation: einkRefresh 0.26s steps(1, end) 1; }
-  @keyframes einkRefresh {
-    0%   { opacity: 0.5;  background: oklch(22% 0.01 60); }
-    22%  { opacity: 0.85; background: oklch(18% 0.01 60); }
-    45%  { opacity: 0.7;  background: oklch(97% 0.01 85); }
-    70%  { opacity: 0.22; background: oklch(20% 0.01 60); }
-    100% { opacity: 0; }
-  }
   /* Ink that sits in the page: a hair heavier, its edge a little spread,
      as type on e-paper is. */
   body.matte .phone {
@@ -316,6 +326,18 @@
   /* Pictures printed on this paper, as on a Kindle Colorsoft: colour held
      back, blacks no blacker than the ink, whites no whiter than the page. */
   body.matte img { filter: saturate(0.58) contrast(0.86) brightness(0.98) sepia(0.08); }
+  /* Printed, not lit: a photograph in a paper or a book is a screen of ink
+     dots, the black screen turned to 45 degrees, at 85 to 150 lines to the
+     inch, with the paper showing between them. Here the picture is masked
+     by such a screen, drawn at the device's own pixels (see "print
+     screen" in the script), about 110 lines to the inch: the page shows
+     faintly between the dots, as the sheet does between ink. A fine,
+     still texture in the mid-tones and shadows, none in the highlights,
+     where picture and page are already alike. */
+  body.matte img:not(.panel-item-favicon) {
+    -webkit-mask-image: var(--print-screen); mask-image: var(--print-screen);
+    -webkit-mask-size: var(--print-size); mask-size: var(--print-size);
+  }
   body.matte .glass {
     background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none;
     box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--text) 22%, transparent), 0 1px 3px oklch(0% 0 0 / 0.08);
@@ -1182,6 +1204,20 @@
   .reader-p { font-family: var(--text-serif); font-optical-sizing: auto; }
   /* Rubrication: the first letter in margin red, as in a manuscript. */
   .reader-body > .reader-p:first-of-type::first-letter { color: var(--red); }
+  /* On the Day paper, a story is set as a book or a Kindle sets it:
+     justified and hyphenated, so the column is a clean block; old-style
+     figures, that sit in a line of text as its lower case does; and
+     punctuation hung outside the measure at both ends, so the edges of
+     the block look straight to the eye. The hyphenation is the app's own,
+     by the TeX patterns books are set with (see hyphenateReader), not the
+     browser's, which some lack: justified without it, a phone's narrow
+     column opens wide gaps. The other papers stay ragged and unbroken. */
+  body.matte .reader-p {
+    text-align: justify; -webkit-hyphens: manual; hyphens: manual;
+    font-variant-numeric: oldstyle-nums proportional-nums;
+    hanging-punctuation: first allow-end last;
+  }
+  body:not(.matte) .reader-p { -webkit-hyphens: none; hyphens: none; }
 
   /* Loading and error pages sit under the top bar like any other page. */
   #viewLoading, #viewError { padding-top: 4px; }
@@ -1318,7 +1354,9 @@
   .np-text p {
     text-align: justify; -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 6 3 3;
     text-indent: 1.15em; widows: 2; orphans: 2; overflow-wrap: break-word;
+    font-variant-numeric: oldstyle-nums proportional-nums;
   }
+  .np.hy .np-text p { -webkit-hyphens: manual; hyphens: manual; }
   .np-text p.np-first, .np-text p.np-cont, .np-text h4 + p, .np-text blockquote + p, .np-text figure + p { text-indent: 0; }
   .np-text p.np-split { text-align-last: justify; }
   .np-text p.np-first::first-letter {
@@ -1338,17 +1376,12 @@
   }
   .np-m { display: inline-block; width: 0; height: 1em; vertical-align: baseline; }
 
-  /* Pictures: halftoned onto the sheet, as newsprint takes a photograph. */
+  /* Pictures: grey on the sheet; the Day finish's print screen ("print
+     screen" in the script) dots them as newsprint takes a photograph. */
   .np-photo { position: relative; overflow: hidden; background: color-mix(in srgb, var(--np-ink) 12%, transparent); }
   .np .np-photo img {
     display: block; width: 100%; height: 100%; object-fit: cover;
     filter: grayscale(1) contrast(1.14) brightness(1.03); mix-blend-mode: multiply;
-  }
-  .np-photo::after {
-    content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0.5;
-    background-image: radial-gradient(circle, oklch(20% 0.01 60 / 0.5) 0 0.55px, transparent 0.95px),
-                      radial-gradient(circle, oklch(20% 0.01 60 / 0.5) 0 0.55px, transparent 0.95px);
-    background-size: 3px 3px; background-position: 0 0, 1.5px 1.5px;
   }
   .np-cap { font-family: var(--np-body); font-style: italic; font-size: calc(10.8px * var(--s)); line-height: 1.28; color: var(--np-grey); margin-top: calc(4px * var(--s)); text-align: left; text-indent: 0; }
   .np-credit { font-style: normal; font-weight: 700; font-size: calc(8px * var(--s)); letter-spacing: 0.1em; color: var(--np-ink); }
@@ -1492,7 +1525,23 @@
   .np-strip header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: calc(5px * var(--s)); }
   .np-strip h3 { font-family: var(--np-body); font-weight: 700; font-size: calc(15px * var(--s)); }
   .np-strip header span { font-family: var(--np-sans); font-weight: 700; font-size: calc(8.2px * var(--s)); letter-spacing: 0.12em; text-transform: uppercase; text-align: right; }
-  .np-strip .np-art { margin: 0 auto; background: #fff; }
+  .np-strip .np-art { margin: 0 auto; background: #fff; flex: none; }
+  /* A daily strip runs at the size it would have in print and slides past
+     under the finger, panel by panel, off both edges of the page: read along
+     the row as along a paper's, never turned on its side to fit. */
+  .np-reel {
+    display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+    margin: 0 calc(-1 * var(--np-m)); padding: 0 var(--np-m); scroll-padding: 0 var(--np-m);
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x;
+  }
+  .np-reel::-webkit-scrollbar { display: none; }
+  .np-reel .np-art { margin: 0; }
+  .np-reel::after { content: ""; flex: none; width: var(--np-m); }
+  .np-strip header em { font-family: var(--np-sans); font-style: normal; font-weight: 700; font-size: calc(8.2px * var(--s)); letter-spacing: 0.12em; text-transform: uppercase; color: var(--np-grey); white-space: nowrap; }
+  .np-reel-bar { height: 2px; margin-top: calc(5px * var(--s)); background: color-mix(in srgb, var(--np-ink) 14%, transparent); }
+  .np-reel-bar i { display: block; height: 100%; width: var(--seen, 30%); background: var(--np-ink); transition: width 0.08s linear; }
+  /* Line art is printed solid, not through a photograph's screen. */
+  body.matte .np .np-strip img, body.matte .np .np-zoom img { -webkit-mask-image: none; mask-image: none; }
   .np .np-strip .np-art img { display: block; width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) contrast(1.06); mix-blend-mode: multiply; }
   .np-strip .np-cap { text-align: center; }
 
@@ -1556,12 +1605,11 @@
   .np-press p { font-family: var(--np-body); font-style: italic; font-size: 14px; color: var(--np-grey); max-width: 22em; }
   .np-press .np-btn { margin-top: 8px; }
 
-  /* A comic held up close: a wide strip is turned sideways to fill a
-     phone held upright, as you would turn the paper. */
+  /* A panel cartoon held up close. (A strip is never turned sideways: it
+     slides along its row instead, see .np-reel.) */
   .np-zoom { position: absolute; inset: 0; z-index: 7; display: none; background: var(--bg); align-items: center; justify-content: center; }
   .np.zoom-on .np-zoom { display: flex; }
   .np-zoom img { max-width: 94%; max-height: 88%; filter: grayscale(1) contrast(1.06); mix-blend-mode: multiply; }
-  .np-zoom.turned img { max-width: none; max-height: none; transform: rotate(90deg); }
   .np-zoom small { position: absolute; bottom: calc(var(--safe-bottom) + 18px); font-family: var(--np-sans); font-weight: 700; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--np-grey); }
 
   /* First time in: how to turn the page. */
@@ -1588,14 +1636,6 @@
   .pe-hed { grid-column: 1; font-family: 'Playfair Display', var(--display); font-weight: 700; font-size: 15.5px; line-height: 1.2; margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .pe-go { grid-column: 2; grid-row: 1 / span 3; font-family: 'Libre Franklin', var(--ui); font-weight: 800; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; border-left: 1px solid color-mix(in srgb, var(--text) 30%, transparent); padding-left: 12px; align-self: stretch; display: flex; align-items: center; }
 
-  /* The e-ink refresh, lighter: most page turns redraw with a faint flicker,
-     and every few a full black-and-white blink clears the ghosting. */
-  .eink-flash.soft { animation: einkSoft 0.17s steps(1, end) 1; }
-  @keyframes einkSoft {
-    0%   { opacity: 0.13; background: oklch(20% 0.01 60); }
-    50%  { opacity: 0.06; background: oklch(97% 0.01 85); }
-    100% { opacity: 0; }
-  }
 </style>
 </head>
 <body>
@@ -1840,7 +1880,7 @@
     <div class="np-hint" id="npHint" hidden>Tap the right side to turn the page · the left side to go back · the top for sections</div>
   </div>
 
-  <div class="matte-surface" id="matteSurface" aria-hidden="true"><canvas class="eink-etch" id="einkEtch"></canvas><div class="eink-light" id="einkLight"></div><div class="eink-glint a"></div><div class="eink-glint b"></div><div class="eink-warm"></div><div class="eink-flash" id="einkFlash"></div></div>
+  <div class="matte-surface" id="matteSurface" aria-hidden="true"><div class="eink-light" id="einkLight"></div><div class="eink-glint"></div></div>
 </div>
 
 <script>
@@ -2150,6 +2190,49 @@ darkToggle.addEventListener("click", () => {
 // Apply initial theme
 applyTheme(state.theme);
 
+// ── Hyphenation ──────────────────────────────────────────────────────────────
+// A story on the Day paper is justified, as a book is, and a justified
+// column as narrow as a phone's needs hyphenation or it opens wide gaps.
+// Browsers hyphenate unevenly (some not at all), so the app does it itself:
+// Liang's method with the TeX US-English patterns (vendor/hyphen-en-us.js,
+// fetched the first time it is needed). Soft hyphens go into the text, and
+// show only where a line breaks; words under six letters are left whole.
+let hyphenatorP = null;
+function hyphenator() {
+  return hyphenatorP ||= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "vendor/hyphen-en-us.js?v=1";
+    s.onload = () => {
+      try { resolve(window.createHyphenator(window.hyphenationPatternsEnUs, { minWordLength: 6 })); }
+      catch (e) { reject(e); }
+    };
+    s.onerror = () => { hyphenatorP = null; reject(new Error("hyphenation unavailable")); };
+    document.head.appendChild(s);
+  });
+}
+async function hyphenateReader(container) {
+  if (!container || !document.body.classList.contains("matte") || container.dataset.hyphenated) return;
+  let hy;
+  try { hy = await hyphenator(); } catch { return; }
+  const paras = container.querySelectorAll(".reader-p, .reader-blockquote");
+  if (!paras.length || !paras[0].isConnected) return;
+  container.dataset.hyphenated = "1";
+  for (const p of paras) {
+    const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, {
+      // Links and code keep their text exactly.
+      acceptNode: (n) => n.parentElement.closest("a, code") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    });
+    for (let n; (n = walk.nextNode());) if (/[A-Za-z]{6}/.test(n.nodeValue)) n.nodeValue = hy(n.nodeValue);
+  }
+}
+// What is copied is the text, not the hyphenation.
+document.addEventListener("copy", (e) => {
+  const text = String(getSelection());
+  if (!text.includes("\u00AD") || !e.clipboardData) return;
+  e.clipboardData.setData("text/plain", text.replace(/\u00AD/g, ""));
+  e.preventDefault();
+});
+
 // ── E-ink sheet ──────────────────────────────────────────────────────────────
 // What makes the Day paper read as a Kindle rather than a glossy phone (see
 // .matte-surface). The etch is drawn here, on the device, at the screen's
@@ -2159,10 +2242,8 @@ applyTheme(state.theme);
 // and light guide never change. The work is done off the main thread.
 const eink = (() => {
   const surface = document.getElementById("matteSurface");
-  const canvas = document.getElementById("einkEtch");
   const light = document.getElementById("einkLight");
-  const flash = document.getElementById("einkFlash");
-  if (!surface || !canvas) return { refresh() {}, wake() {} };
+  if (!surface) return { wake() {} };
 
   // W, H in device pixels; d is device pixels to the CSS pixel. Tone is the
   // alpha of a darkening (negative) or lightening (positive) touch.
@@ -2180,44 +2261,59 @@ const eink = (() => {
       const i = iy * n.gw + ix, a = n.g[i], b = n.g[i + 1], c = n.g[i + n.gw], e = n.g[i + n.gw + 1];
       return a + (b - a) * tx + (c - a) * ty + (a - b - c + e) * tx * ty;
     };
-    const clump = grid(2.4);           // ink capsules bunch in twos and threes
+    // Measured from photographs of Paperwhites (a studio shot, a lit one on
+    // a train, one on a shop stand): the white page is nearly smooth and the
+    // ink carries the texture, mottled in clumps of a few pixels, about four
+    // times the page's variation. A light touch shows far more on ink than
+    // on paper (white over a 30% ink moves it about eight times as far as
+    // over a 92% page), so the texture is mostly light: a clumped lifting
+    // that lives in the ink, over a fine dark tooth for the page.
+    const clump = grid(2.6);           // the ink's mottling, in clumps
+    const speck = grid(1.3);           // and its finer grit
     const fine = grid(16 * d);         // e-paper's faint clouding, three scales
     const mid = grid(70 * d);
     const broad = grid(230 * d);
     const cssW = W / d, cssH = H / d;
-    // The front light's LEDs, along the bottom edge.
+    // The front light's LEDs, along the bottom edge: a hint of their fans,
+    // as the first Paperwhites showed, far too faint to see as such.
     const leds = [0.14, 0.38, 0.62, 0.86].map(f => f * cssW);
-    // Light that depends only on the position, worked out once per row and
-    // per column: the corners' fall-off and the glow off the bottom edge.
-    const rowLight = new Float32Array(H), rowDy = new Float32Array(H);
+    // The light falls off near every edge (the photographs show 3 to 6 per
+    // cent within the outer tenth or so, deepest at the bottom, the centre
+    // flat), and so most of all in the corners. Worked out once per row and
+    // per column.
+    const fall = (dist, depth, reach) => depth * Math.exp(-dist / reach);
+    const rowFall = new Float32Array(H), rowDy = new Float32Array(H);
     for (let y = 0; y < H; y++) {
-      const db = (H - y) / d;           // CSS px above the bottom edge
-      rowLight[y] = 0.028 * Math.exp(-db / 9) + 0.01 * Math.exp(-db / 70);
+      const top = y / d, bottom = (H - y) / d;
+      rowFall[y] = fall(top, 0.045, 34) + fall(bottom, 0.06, 40);
       rowDy[y] = (y / H - 0.5) * 2;
     }
-    const colDx = new Float32Array(W);
-    for (let x = 0; x < W; x++) colDx[x] = (x / W - 0.5) * 2;
+    const colFall = new Float32Array(W), colDx = new Float32Array(W);
+    for (let x = 0; x < W; x++) {
+      colFall[x] = fall(x / d, 0.05, 28) + fall((W - x) / d, 0.05, 28);
+      colDx[x] = (x / W - 0.5) * 2;
+    }
     const px = new Uint8ClampedArray(W * H * 4);
     for (let y = 0; y < H; y++) {
-      const dy = rowDy[y], db = (H - y) / d, nearBottom = db < 160;
+      const dy = rowDy[y], db = (H - y) / d, nearBottom = db < 160, rf = rowFall[y];
       for (let x = 0; x < W; x++) {
         const dx = colDx[x];
-        // The tooth: every device pixel its own speck, most faint, a few
-        // strong, and now and then a glint off the etch.
-        let t = ((rnd() + rnd() + rnd()) / 3 - 0.5) * 0.15 + at(clump, x, y) * 0.022;
-        if (rnd() < 0.0016) t += 0.085;
+        // The ink's mottling: half the screen lifted a little, in clumps.
+        const m = at(clump, x, y) * 0.75 + at(speck, x, y) * 0.45;
+        let t = m > 0 ? m * 0.11 : m * 0.02;
+        // The tooth: every device pixel its own faint speck.
+        t += ((rnd() + rnd() + rnd()) / 3 - 0.5) * 0.085;
+        // A glint off the etch, here and there.
+        if (rnd() < 0.0012) t += 0.07;
         // The panel's clouding.
-        t += at(fine, x, y) * 0.007 + at(mid, x, y) * 0.011 + at(broad, x, y) * 0.013;
-        // The corners fall off.
-        const r = Math.min(1, (dx * dx + dy * dy) / 2);
-        t -= 0.05 * r * r * Math.sqrt(r);
-        // The front light: bright at the very edge, a fan of light from
-        // each LED with faint shadows between.
-        t += rowLight[y];
+        t += at(fine, x, y) * 0.006 + at(mid, x, y) * 0.01 + at(broad, x, y) * 0.012;
+        // The fall-off towards the edges; where two edges meet it adds up.
+        const cf = colFall[x];
+        t -= rf + cf + rf * cf * 6;
         if (nearBottom) {
           const cx = x / d; let fan = 0;
           for (const lx of leds) { const q = (cx - lx) / (db * 0.9 + 10); fan += Math.exp(-q * q); }
-          t += (Math.min(fan, 1.3) - 0.55) * 0.016 * Math.exp(-db / 55);
+          t += (Math.min(fan, 1.3) - 0.65) * 0.008 * Math.exp(-db / 50);
         }
         const o = (y * W + x) * 4;
         if (t < 0) { px[o] = 34; px[o + 1] = 27; px[o + 2] = 20; px[o + 3] = -t * 255; }
@@ -2231,7 +2327,7 @@ const eink = (() => {
     return px;
   }
 
-  let drawnFor = "", pending = null;
+  let drawnFor = "", pending = null, drawn = null, lastUrl = "";
   function etch() {
     if (!document.body.classList.contains("matte")) return;
     const rect = surface.getBoundingClientRect();
@@ -2242,33 +2338,62 @@ const eink = (() => {
     d = Math.min(d, Math.sqrt(5e6 / (rect.width * rect.height)));
     const W = Math.round(rect.width * d), H = Math.round(rect.height * d), key = `${W}x${H}`;
     if (key === drawnFor || key === pending) return;
+    // The keyboard, or a toolbar coming and going, only shortens the
+    // screen: the sheet already drawn still covers it, held to the top at
+    // its own size, so it is neither stretched nor drawn again.
+    if (drawn && W === drawn.W && H <= drawn.H) return;
     pending = key;
-    const done = (buf) => {
+    // The sheet is made a picture, a PNG, and laid as the surface's own
+    // background: a plain image is one still layer, as cheap to carry over
+    // a scrolling page as the small tile was, where a canvas of the whole
+    // screen cost the scroll a frame in every few.
+    const show = (blob) => {
       if (pending !== key) return;
-      pending = null; drawnFor = key;
-      canvas.width = W; canvas.height = H;
-      canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(buf), W, H), 0, 0);
-      surface.classList.add("etched");
+      pending = null; drawnFor = key; drawn = { W, H };
+      const url = URL.createObjectURL(blob), img = new Image();
+      img.onload = () => {
+        surface.style.setProperty("--etch-img", `url(${url})`);
+        surface.style.setProperty("--etch-size", `${W / d}px ${H / d}px`);
+        surface.classList.add("etched");
+        if (lastUrl) setTimeout((u) => URL.revokeObjectURL(u), 1000, lastUrl);
+        lastUrl = url;
+      };
+      img.src = url;
+    };
+    // Without a worker, or one that cannot make the picture, the page does.
+    const here = (buf) => {
+      if (pending !== key) return;
+      const c = document.createElement("canvas"); c.width = W; c.height = H;
+      c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(buf || draw(W, H, d).buffer), W, H), 0, 0);
+      c.toBlob((blob) => blob && show(blob), "image/png");
     };
     try {
       const src = `const draw = ${draw.toString()};
-        onmessage = (e) => { const px = draw(...e.data); postMessage(px.buffer, [px.buffer]); };`;
+        onmessage = async (e) => {
+          const [W, H, d] = e.data, px = draw(W, H, d);
+          try {
+            const c = new OffscreenCanvas(W, H);
+            c.getContext("2d").putImageData(new ImageData(px, W, H), 0, 0);
+            postMessage({ blob: await c.convertToBlob({ type: "image/png" }) });
+          } catch { postMessage({ buf: px.buffer }, [px.buffer]); }
+        };`;
       const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
       const w = new Worker(url);
-      w.onmessage = (e) => { done(e.data); w.terminate(); URL.revokeObjectURL(url); };
-      w.onerror = () => { w.terminate(); URL.revokeObjectURL(url); setTimeout(() => done(draw(W, H, d).buffer), 0); };
+      const end = () => { w.terminate(); URL.revokeObjectURL(url); };
+      w.onmessage = (e) => { end(); e.data.blob ? show(e.data.blob) : here(e.data.buf); };
+      w.onerror = () => { end(); setTimeout(here, 0); };
       w.postMessage([W, H, d]);
-    } catch { setTimeout(() => done(draw(W, H, d).buffer), 0); }
+    } catch { setTimeout(here, 0); }
   }
 
-  // The glint tiles: 512 device pixels square, sparse one-pixel glints of
-  // warm white, a few with a fainter neighbour, so that each set reads as
+  // The glint tile: 512 device pixels square, sparse one-pixel glints of
+  // warm white, a few with a fainter neighbour, so that it reads as
   // sparkle rather than a pattern.
   function glints() {
     const d = window.devicePixelRatio || 1, N = 512;
     let s = 0x1b873593;
     const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
-    const urls = [0, 1].map(() => {
+    const urls = [0].map(() => {
       const c = document.createElement("canvas"); c.width = c.height = N;
       const g = c.getContext("2d"), img = g.createImageData(N, N), px = img.data;
       for (let i = 0; i < N * N * 0.0035; i++) {
@@ -2285,6 +2410,53 @@ const eink = (() => {
   }
   let glintsDrawn = false;
 
+  // The print screen: a 45-degree lattice of dots, one every two CSS
+  // pixels across and down, a dot at each corner and one in the middle,
+  // so their pitch is 1.4 CSS pixels: on a 460 ppi iPhone, 110 lines to
+  // the inch. The mask is whole over the dots and thins in the small gaps
+  // between them, letting the page show. Eight cells square, each dot a
+  // little larger or smaller than the next, as ink spreads unevenly into
+  // paper.
+  function printScreen() {
+    // A screen of dots 1.4 CSS pixels apart needs at least two device
+    // pixels to the CSS pixel to be dots at all; coarser, it is left off.
+    if ((window.devicePixelRatio || 1) < 1.75) return;
+    const d = Math.round(window.devicePixelRatio);
+    const a = 2 * d, cells = 8, N = a * cells;
+    let s = 0x68e31da4;
+    const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
+    // Each lattice point's own spread, corners shared across the tile's
+    // edges so it repeats without a seam.
+    const corner = Array.from({ length: cells * cells }, () => 0.9 + rnd() * 0.25);
+    const centre = Array.from({ length: cells * cells }, () => 0.9 + rnd() * 0.25);
+    const at = (arr, i, j) => arr[((j + cells) % cells) * cells + ((i + cells) % cells)];
+    const gap = 0.86;  // how much of the picture stays where the page shows most
+    const c = document.createElement("canvas"); c.width = c.height = N;
+    const g = c.getContext("2d"), img = g.createImageData(N, N), px = img.data;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = (x + 0.5) / a, fy = (y + 0.5) / a, i = Math.floor(fx), j = Math.floor(fy);
+      const u = fx - i, v = fy - j;
+      // Where the page shows: not along the lanes between dots, which read
+      // as a mesh, but in the small separate specks a shadow keeps where
+      // four dots have all but met, midway along each cell's sides. Each
+      // speck takes its size from the dots around it.
+      let best = Infinity, spread = 1;
+      for (const [cx, cy, k] of [[0.5, 0, at(corner, i, j) + at(corner, i + 1, j)], [0, 0.5, at(corner, i, j) + at(corner, i, j + 1)],
+                                 [0.5, 1, at(corner, i, j + 1) + at(corner, i + 1, j + 1)], [1, 0.5, at(corner, i + 1, j) + at(corner, i + 1, j + 1)]]) {
+        const r = Math.hypot(u - cx, v - cy) / (k / 2);
+        if (r < best) { best = r; spread = k; }
+      }
+      // 1 at a speck's heart, 0 by a third of a cell from it.
+      const e = Math.max(0, 1 - best / 0.34);
+      const alpha = 1 - (1 - gap) * e * e * (3 - 2 * e);
+      const o = (y * N + x) * 4;
+      px[o] = px[o + 1] = px[o + 2] = 0; px[o + 3] = Math.round(alpha * 255);
+    }
+    g.putImageData(img, 0, 0);
+    document.body.style.setProperty("--print-screen", `url(${c.toDataURL("image/png")})`);
+    document.body.style.setProperty("--print-size", `${N / d}px ${N / d}px`);
+  }
+
   let resizeTimer = 0;
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(etch, 350); });
 
@@ -2292,12 +2464,18 @@ const eink = (() => {
   // of the screen and eased, so it is felt more than seen.
   let tiltOn = false, tx = 0, ty = 0, gx = 0, gy = 0, base = null, raf = 0;
   function onTilt(e) {
-    if (e.beta == null || e.gamma == null) return;
-    if (!base) base = { b: e.beta, g: e.gamma };
+    if (e.beta == null || e.gamma == null || document.hidden || !document.body.classList.contains("matte")) return;
+    // Turned on its side, the phone's tilts swap over.
+    const turn = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+    let b = e.beta, g = e.gamma;
+    if (turn === 90) [b, g] = [-g, b];
+    else if (turn === -90 || turn === 270) [b, g] = [g, -b];
+    if (!base || base.turn !== turn) base = { b, g, turn };
     // Drift the rest position towards however the phone is being held.
-    base.b += (e.beta - base.b) * 0.004; base.g += (e.gamma - base.g) * 0.004;
+    base.b += (b - base.b) * 0.004; base.g += (g - base.g) * 0.004;
     const clamp = (v) => Math.max(-25, Math.min(25, v));
-    gx = clamp(e.gamma - base.g) / 25; gy = clamp(e.beta - base.b) / 25;
+    gx = clamp(g - base.g) / 25; gy = clamp(b - base.b) / 25;
+    surface.classList.add("tilting");
     if (!raf) raf = requestAnimationFrame(step);
   }
   function step() {
@@ -2360,15 +2538,10 @@ const eink = (() => {
     wake(fromTap) {
       warmth();
       if (!document.body.classList.contains("matte")) return;
-      if (!glintsDrawn) { glintsDrawn = true; setTimeout(glints, 30); }
+      hyphenateReader(document.getElementById("viewReader"));
+      if (!glintsDrawn) { glintsDrawn = true; setTimeout(() => { glints(); printScreen(); }, 30); }
       requestAnimationFrame(() => setTimeout(etch, 60));
       if (fromTap) askTilt();
-    },
-    // The blink of e-paper redrawing the whole page.
-    // `light`: the faint flicker of a page turn rather than the full blink.
-    refresh(light = false) {
-      if (!document.body.classList.contains("matte") || !flash) return;
-      flash.classList.remove("go", "soft"); void flash.offsetWidth; flash.classList.add(light ? "soft" : "go");
     },
   };
 })();
@@ -2392,9 +2565,6 @@ function applyFontSize() {
 // ── View switching ───────────────────────────────────────────────────────────
 
 function showView(name) {
-  // Opening a story, or leaving one, redraws the page as e-paper does.
-  const story = (v) => ["reader", "loading", "error"].includes(v);
-  if (story(name) !== story(state.view)) eink.refresh();
   state.view = name;
   const allViews = ["idle","loading","error","reader","papers","search","panel","deep"];
   allViews.forEach(k => {
@@ -5094,6 +5264,8 @@ function renderReader(article) {
     </div></div>`;
 
   container.innerHTML = html;
+  delete container.dataset.hyphenated;
+  hyphenateReader(container);
   applyReaderFont(state.readerFont);
   container.querySelector("[data-live-retry]")?.addEventListener("click", (e) => {
     e.preventDefault();
@@ -7124,6 +7296,28 @@ async function syndicatedCopyLive(url, host, title, items) {
   const candidates = items.filter(o => {
     try { const h = new URL(o.link).hostname.replace(/^www\./, ""); return h !== bare && !h.endsWith("." + bare) && !/msn\.com$/.test(h); } catch { return false; }
   }).filter(o => licOverlap(title, o.title) >= 0.85).slice(0, 3);
+  // The pasted page may itself be the copy: papers run the big syndicators'
+  // stories (the Seattle Times, the NYT's) under the same headline. The
+  // original, read the way the app reads that publisher, is the same story.
+  const hostIs = (link, d) => { try { const h = new URL(link).hostname.replace(/^www\./, ""); return h === d || h.endsWith("." + d); } catch { return false; } };
+  const originals = items.filter(o => !hostIs(o.link, bare) && Object.keys(PUBLISHER_CREDIT).some(d => hostIs(o.link, d)))
+    .filter(o => licOverlap(title, o.title) >= 0.85).slice(0, 2);
+  if (!syndicatedCopyLive.busy) {
+    syndicatedCopyLive.busy = true;
+    try {
+      for (const o of originals) {
+        logMethod("Original", "pending", `Same headline at ${o.src}…`);
+        const a = await fetchArticle(o.link, true).catch(() => null);
+        if (a && !a.metaOnly && !a.partial && !a.via && articleWords(a) >= 250) {
+          logMethod("Original", "ok", `${a.paragraphs.length} paragraphs`);
+          return { type: "article", headline: a.headline || o.title, author: a.author || "", date: a.date || "",
+                   image: a.heroImage || "", paragraphs: a.paragraphs, words: articleWords(a),
+                   via: `${o.src.replace(/\s+on MSN$/i, "")}, the original`, source: o.link };
+        }
+        logMethod("Original", "fail", `${o.src}: not readable`);
+      }
+    } finally { syndicatedCopyLive.busy = false; }
+  }
   const jina = FETCH_METHODS.find(m => m.name === "Jina");
   // The fetch service reads a copy itself; Jina is the way without one.
   const readCopy = async (link) => {
@@ -7172,28 +7366,60 @@ async function msnLinkLive(url) {
 async function wordpressCopyLive(url) {
   let u;
   try { u = new URL(url); } catch { return null; }
-  const slug = u.pathname.split("/").filter(Boolean).pop()?.replace(/\.html?$/, "") || "";
-  if (!/^[a-z0-9]+(-[a-z0-9]+){2,}$/i.test(slug)) return null;
-  const api = `${u.origin}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&_fields=title,content,date,link,yoast_head_json`;
-  const read = async (fetcher) => {
-    try {
-      const r = await Promise.race([fetcher(), new Promise((_, rej) => setTimeout(() => rej(new Error("Timeout")), 10000))]);
-      if (!r.ok) return null;
-      const t = await r.text();
-      const j = JSON.parse(t.trim().startsWith("{") ? (JSON.parse(t).text || "null") : t);
-      return Array.isArray(j) ? j : null;
-    } catch { return null; }
+  // The post's slug: the last part of the path, or the one before a trailing
+  // number (The Hill's /video/<slug>/12477725/).
+  const parts = u.pathname.split("/").filter(Boolean).map(x => x.replace(/\.html?$/, ""));
+  const slug = [...parts].reverse().find(x => /^[a-z0-9]+(-[a-z0-9]+){2,}$/i.test(x)) || "";
+  if (!slug) return null;
+  const read = async (api) => {
+    const get = async (fetcher) => {
+      try {
+        const r = await Promise.race([fetcher(), new Promise((_, rej) => setTimeout(() => rej(new Error("Timeout")), 10000))]);
+        if (!r.ok) return null;
+        return JSON.parse(await r.text());
+      } catch { return null; }
+    };
+    return await get(() => fetch(api, { headers: { Accept: "application/json" } }))
+      ?? (HAS_WORKER ? await get(() => fetch(`${WORKER_BASE}/json?url=${encodeURIComponent(api)}`)) : null);
   };
-  let posts = await read(() => fetch(api, { headers: { Accept: "application/json" } }));
-  if (!posts && HAS_WORKER) posts = await read(() => fetch(`${WORKER_BASE}/json?url=${encodeURIComponent(api)}`));
+  const FIELDS = "_fields=title,content,date,link,yoast_head_json";
   const path = (l) => { try { return new URL(l).pathname.replace(/\/+$/, ""); } catch { return ""; } };
-  const post = (posts || []).find(p => path(p.link) === u.pathname.replace(/\/+$/, "")) || (posts?.length === 1 ? posts[0] : null);
+  const lastSlug = (l) => path(l).split("/").filter(Boolean).pop() || "";
+  let posts = await read(`${u.origin}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&${FIELDS}`);
+  if (!Array.isArray(posts)) return null;      // not WordPress, or its API is closed
+  let post = posts.find(p => path(p.link) === u.pathname.replace(/\/+$/, "")) || (posts.length === 1 ? posts[0] : null);
+  // Other kinds of post (videos, galleries) have endpoints of their own;
+  // WordPress's search covers them all and links each result to its own.
+  if (!post) {
+    // All the slug's words, then its first six: a long search can miss.
+    const words = slug.split("-");
+    let hit = null;
+    for (const q of [words.join(" "), words.slice(0, 6).join(" ")].filter((q, i, a) => a.indexOf(q) === i)) {
+      const hits = await read(`${u.origin}/wp-json/wp/v2/search?search=${encodeURIComponent(q)}&per_page=8&_fields=id,url,_links`);
+      hit = (Array.isArray(hits) ? hits : []).find(h => { const l = lastSlug(h.url); return l === slug || l.startsWith(slug) || slug.startsWith(l) && l.length > 20; });
+      if (hit) break;
+    }
+    const self = hit?._links?.self?.[0]?.href;
+    if (self && new URL(self).origin === u.origin) post = await read(`${self}${self.includes("?") ? "&" : "?"}${FIELDS}`);
+  }
   const body = post?.content?.rendered || "";
-  if (body.length < 800) return null;
+  if (!body) return null;
   const esc = (t) => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
   const y = post.yoast_head_json || {};
   const hero = y.og_image?.[0]?.url || "";
   const title = new DOMParser().parseFromString(post.title?.rendered || "", "text/html").body.textContent || "";
+  // A video's post is the player and a line or two: shown as a video story.
+  const doc = new DOMParser().parseFromString(body, "text/html");
+  const video = doc.querySelector("iframe[src*='youtube'], iframe[src*='vimeo'], iframe[src*='jwplayer'], video, .wp-block-embed.is-type-video");
+  const lines = [...doc.querySelectorAll("p")].map(p => p.textContent.replace(/\s+/g, " ").trim())
+    .map(t => t.replace(/(\s#[\w-]+)+\s*$/, "").trim()).filter(t => t && !/^(#[\w-]+\s*)+$/.test(t) && !/^watch the full episode here/i.test(t));
+  const textWords = lines.join(" ").split(/\s+/).filter(Boolean).length;
+  if (video && textWords < 200 && textWords >= 10) {
+    return { headline: title, author: y.author || "", date: post.date || "", heroImage: hero,
+             paragraphs: lines.map(text => ({ tag: "p", text })), wordCount: textWords, readTime: 1,
+             url, media: "video" };
+  }
+  if (body.length < 800) return null;
   const page = `<!doctype html><html><head><title>${esc(title)}</title>` +
     `<meta property="og:title" content="${esc(title)}">` +
     (/^https:/.test(hero) ? `<meta property="og:image" content="${esc(hero)}">` : "") +
@@ -8714,10 +8940,18 @@ const PAPER = (() => {
   let labels = [];         // "A1", "A2", ...
   let toc = [];            // [{ name, sub, page }]
   let owner = [];          // page -> toc entry, where it isn't simply the one before it
-  let cur = 0, turns = 0, setFor = "";
+  let cur = 0, setFor = "";
 
   // Pages are measured, so the type must be the type they will be read in:
   // first the stylesheet that names the faces, then the faces themselves.
+  // The columns are hyphenated as the Day paper's stories are, by the TeX
+  // patterns (hyphenator(), see "Hyphenation"), not by the browser's own,
+  // which some lack. Soft hyphens go into the text before it is measured.
+  let hy = null;
+  function hyphensReady() {
+    if (hy) return Promise.resolve();
+    return withTimeout(hyphenator().then(f => { hy = f; root().classList.add("hy"); }), 6000, "hyphens").catch(() => {});
+  }
   let fontSheet = null;
   function fontsReady() {
     if (!fontSheet) fontSheet = new Promise(res => {
@@ -8851,7 +9085,7 @@ const PAPER = (() => {
     const deck = norm(st.desc);
     for (const p of st.paras || []) {
       if (p.t === "p" && deck.length > 40 && norm(p.text) === deck) continue;
-      if (p.t === "p") { q.push({ t: "p", text: p.text, first }); first = false; }
+      if (p.t === "p") { q.push({ t: "p", text: hy ? hy(p.text) : p.text, first }); first = false; }
       else if (p.t === "more") q.push({ t: "endnote", html: `The story continues in ${esc(printName(st.source))}. <span data-read="${esc(st.link)}">Read it in full ›</span>` });
       else q.push({ ...p });
     }
@@ -9192,21 +9426,37 @@ const PAPER = (() => {
   function setComics(width) {
     if (!ED.comics.length) return null;
     const first = pages.length;
+    // A strip's height as it would run in a paper on a phone's width:
+    // panels about as large as a paper prints them.
+    const reelH = Math.round(Math.min(230, Math.max(160, width * 0.5)));
     const blocks = ED.comics.map(c => (box, left, alone) => {
       const el = document.createElement("div");
       el.className = "np-strip";
-      // As large as the room allows. A strip set at less than three-quarters
-      // of its full size waits for a page of its own instead.
+      const ratio = c.w / c.h;
       const chrome = 64;
-      const full = width * c.h / c.w;
+      const head = `<header><h3>${esc(c.name)}</h3><span>${esc(c.by || "")}</span></header>`;
+      const img = `<img src="${esc(c.img)}" alt="${esc(c.alt || c.title || c.name)}" referrerpolicy="no-referrer" decoding="async" loading="eager">`;
+      const cap = c.title && c.title !== c.name && c.shape !== "strip" ? `<div class="np-cap">“${esc(c.title)}”</div>` : "";
+      if (ratio > 1.9 && reelH * ratio > width + 8) {
+        // A daily strip: a row read by sliding it along.
+        // A little shorter, rather than a hole at the foot of the page.
+        const h = alone || left >= reelH + chrome ? reelH : Math.round(left - chrome);
+        if (h < reelH * 0.85) return null;
+        const w = Math.round(h * ratio);
+        el.classList.add("reel");
+        el.innerHTML = `${head}<div class="np-reel"><div class="np-art" style="width:${w}px;height:${h}px">${img}</div></div>
+          <div class="np-reel-bar" style="--seen:${(100 * Math.min(1, width / w)).toFixed(1)}%"><i></i></div>`;
+        return el;
+      }
+      // A panel, a square or a tall one: inset on the page, never more than
+      // most of it, and larger with a tap.
+      const full = Math.min(width * c.h / c.w, box.clientHeight * 0.62);
       const maxH = Math.max(120, (alone ? box.clientHeight : left) - chrome);
-      if (!alone && maxH < Math.min(full, box.clientHeight - chrome) * 0.75) return null;
-      let h = full, w = width;
-      if (h > maxH) { h = maxH; w = h * c.w / c.h; }
-      el.innerHTML = `<header><h3>${esc(c.name)}</h3><span>${esc(c.by || "")}</span></header>
-        <div class="np-art" style="width:${w.toFixed(0)}px;height:${h.toFixed(0)}px" data-zoom="${esc(c.img)}" data-ratio="${(c.w / c.h).toFixed(3)}">
-          <img src="${esc(c.img)}" alt="${esc(c.alt || c.title || c.name)}" referrerpolicy="no-referrer" decoding="async" loading="eager"></div>
-        ${c.title && c.title !== c.name ? `<div class="np-cap">“${esc(c.title)}”</div>` : ""}`;
+      if (!alone && maxH < full * 0.75) return null;
+      let h = full, w = h * ratio;
+      if (w > width) { w = width; h = w / ratio; }
+      if (h > maxH) { h = maxH; w = h * ratio; }
+      el.innerHTML = `${head}<div class="np-art" style="width:${w.toFixed(0)}px;height:${h.toFixed(0)}px" data-zoom="${esc(c.img)}" data-ratio="${ratio.toFixed(3)}">${img}</div>${cap}`;
       return el;
     });
     setBlocks("comics", "D", { flag: "Comics", tag: "A few laughs with your coffee." }, blocks);
@@ -9325,12 +9575,6 @@ const PAPER = (() => {
     r.style.setProperty("--np-p", `${((cur + 1) / pages.length * 100).toFixed(1)}%`);
     const pn = document.getElementById("npBarPage");
     if (pn) pn.textContent = `Page ${labels[cur]} · ${cur + 1} of ${pages.length}`;
-    if (!quiet) {
-      // Every sixth turn, a full refresh clears the ghosting; otherwise the
-      // page redraws with only a faint flicker.
-      turns++;
-      eink.refresh(turns % 6 !== 0);
-    }
   }
 
   async function ensureEdition(progress) {
@@ -9392,7 +9636,7 @@ const PAPER = (() => {
       document.getElementById("npPressNo").textContent = `No. ${ED && !needCompose ? ED.no : "—"}`;
     }
     try {
-      await Promise.all([fontsReady(), ensureEdition((msg, f) => pressing(true, msg, f))]);
+      await Promise.all([fontsReady(), hyphensReady(), ensureEdition((msg, f) => pressing(true, msg, f))]);
       mend().catch(() => {});
     } catch {
       pressing(true, "The paper didn't print", 1);
@@ -9413,7 +9657,6 @@ const PAPER = (() => {
     pages.forEach(p => p.classList.remove("on"));
     go(auto || returnTo ? (returnTo ? cur0 : 0) : (saved?.date === ED.date ? saved.i : 0), { quiet: true });
     returnTo = false;
-    eink.refresh();
     DB.set("paperOpened", ED.date);
     if (!DB.get("paperHinted", false)) {
       DB.set("paperHinted", true);
@@ -9431,7 +9674,6 @@ const PAPER = (() => {
     r.hidden = true;
     phone.classList.remove("paper-open");
     if (mendPending) { setFor = ""; mendPending = false; }
-    eink.refresh();
   }
 
   // A story from the paper opens in the reader; leaving the reader comes
@@ -9447,18 +9689,7 @@ const PAPER = (() => {
 
   function zoom(el) {
     const z = document.getElementById("npZoom");
-    const ratio = Number(el.dataset.ratio) || 1;
-    const turned = ratio > 1.6 && innerHeight > innerWidth;
-    z.classList.toggle("turned", turned);
-    const img = z.querySelector("img");
-    img.src = el.dataset.zoom;
-    if (turned) {
-      // Rotated, the strip's width runs down the screen's height.
-      const H = innerHeight * 0.86, W = innerWidth * 0.9;
-      let w = H, h = w / ratio;
-      if (h > W) { h = W; w = h * ratio; }
-      img.style.width = `${w}px`; img.style.height = `${h}px`;
-    } else { img.style.width = img.style.height = ""; }
+    z.querySelector("img").src = el.dataset.zoom;
     root().classList.add("zoom-on");
   }
 
@@ -9475,9 +9706,19 @@ const PAPER = (() => {
   // ── Touch ──
   function wire() {
     const r = root();
-    let x0 = 0, y0 = 0, t0 = 0, swiped = false;
-    r.addEventListener("touchstart", e => { if (e.touches.length !== 1) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; swiped = false; }, { passive: true });
+    let x0 = 0, y0 = 0, t0 = 0, swiped = false, inReel = false;
+    r.addEventListener("touchstart", e => { if (e.touches.length !== 1) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; swiped = false; inReel = !!e.target.closest?.(".np-reel"); }, { passive: true });
+    // A comic strip's row: the finger slides it, so a swipe there reads the
+    // strip rather than turning the page, and a bar beneath shows how much
+    // of it has gone by.
+    r.addEventListener("scroll", e => {
+      const reel = e.target;
+      if (!reel.classList?.contains("np-reel")) return;
+      const seen = (reel.scrollLeft + reel.clientWidth) / reel.scrollWidth;
+      reel.parentElement.querySelector(".np-reel-bar")?.style.setProperty("--seen", `${Math.min(100, seen * 100).toFixed(1)}%`);
+    }, { capture: true, passive: true });
     r.addEventListener("touchend", e => {
+      if (inReel) return;
       if (r.classList.contains("zoom-on") || r.classList.contains("contents-on") || r.classList.contains("pressing")) return;
       const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3 && e.timeStamp - t0 < 700) {
@@ -9495,6 +9736,7 @@ const PAPER = (() => {
       if (act === "contents") { r.classList.contains("contents-on") ? r.classList.remove("contents-on") : showContents(); return; }
       if (act === "size") { cycleSize(); return; }
       if (t.closest(".np-bar")) return;
+      if (t.closest(".np-reel")) return;
       const goto = t.closest("[data-goto]");
       if (goto && goto.dataset.goto !== "") { r.classList.remove("contents-on", "bar-on"); go(Number(goto.dataset.goto)); return; }
       if (r.classList.contains("contents-on")) return;
@@ -9542,7 +9784,6 @@ const PAPER = (() => {
     setEdition();
     cur = 0;
     go(Math.round(frac * pages.length), { quiet: true });
-    eink.refresh();
   }
 
   // ── The entry on Today ──

@@ -230,14 +230,21 @@ same page. In the paper:
 
 - Taps work like a Kindle: right side forward, left side back, top for the
   bar (Close, type size, Sections). Swipes and arrow keys work too.
-- A comic opens full screen, and a wide strip turns on its side.
+- A daily strip runs across the page at about the size a paper prints it,
+  off the page's edges, and slides along under your finger panel by panel
+  (a bar beneath it shows how far you've read). It's never turned on its
+  side. A panel cartoon opens larger with a tap. A swipe or tap on a strip
+  reads the strip; it doesn't turn the page.
 
 **How it's set.** Pages are measured, not scrolled: each one is a fixed box of
-two justified, hyphenated columns, and type is poured into it paragraph by
+two justified columns, hyphenated by the TeX patterns the Day theme's stories use, and type is poured into it paragraph by
 paragraph. A paragraph that won't fit is split at the last word that does
 (binary search on a marker at its end), and the rest jumps to the next page.
 The front page shrinks its photo, then drops a secondary story, until the lead
-has room to open. A change of screen size or type size re-sets the edition.
+has room to open. A change of screen size or type size re-sets the edition. The Day theme's
+matte finish (the still etched sheet and the dot screen on photographs) lies
+over the paper as over the rest of the app; comics are exempt from the dot
+screen, as line art is printed solid.
 
 **Where its parts come from.**
 
