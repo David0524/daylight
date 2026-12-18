@@ -6711,6 +6711,9 @@ function withPagePictures(article, result, url) {
       figures = pageFigures(doc, url);
     }
     article.paragraphs = withFigures(article.paragraphs, figures, article.heroImage || "");
+    // Kept for when two reads of one page are compared (see Tier 1): a read
+    // whose text wins may have had fewer of the pictures.
+    Object.defineProperty(article, "figures", { value: figures, enumerable: false });
   } catch {}
   return article;
 }
@@ -7396,7 +7399,14 @@ async function fetchArticleOnce(url, _isRetry = false) {
         const article = parseResult(result, url);
         if (!article) { logMethod(method.name, "fail", "No content"); continue; }
         logMethod(method.name, "ok", `${article.paragraphs.length} paragraphs`);
-        if (held) { held = articleWords(article) > articleWords(held) ? article : held; break; }
+        if (held) {
+          const [win, other] = articleWords(article) > articleWords(held) ? [article, held] : [held, article];
+          // The text of the longer read, with the pictures of both.
+          const figs = [...(win.figures || []), ...(other.figures || [])];
+          if (figs.length) win.paragraphs = withFigures(win.paragraphs.filter(p => p.tag !== "img"), figs, win.heroImage || "");
+          held = win;
+          break;
+        }
         if (method.name === "Jina" && looksCut(article)) { held = article; continue; }
         return article;
       } catch(e) { logMethod(method.name, "fail", e.message || "Network error"); }
