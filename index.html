@@ -1204,6 +1204,20 @@
   .reader-p { font-family: var(--text-serif); font-optical-sizing: auto; }
   /* Rubrication: the first letter in margin red, as in a manuscript. */
   .reader-body > .reader-p:first-of-type::first-letter { color: var(--red); }
+  /* On the Day paper, a story is set as a book or a Kindle sets it:
+     justified and hyphenated, so the column is a clean block; old-style
+     figures, that sit in a line of text as its lower case does; and
+     punctuation hung outside the measure at both ends, so the edges of
+     the block look straight to the eye. The hyphenation is the app's own,
+     by the TeX patterns books are set with (see hyphenateReader), not the
+     browser's, which some lack: justified without it, a phone's narrow
+     column opens wide gaps. The other papers stay ragged and unbroken. */
+  body.matte .reader-p {
+    text-align: justify; -webkit-hyphens: manual; hyphens: manual;
+    font-variant-numeric: oldstyle-nums proportional-nums;
+    hanging-punctuation: first allow-end last;
+  }
+  body:not(.matte) .reader-p { -webkit-hyphens: none; hyphens: none; }
 
   /* Loading and error pages sit under the top bar like any other page. */
   #viewLoading, #viewError { padding-top: 4px; }
@@ -1763,6 +1777,49 @@ darkToggle.addEventListener("click", () => {
 // Apply initial theme
 applyTheme(state.theme);
 
+// ── Hyphenation ──────────────────────────────────────────────────────────────
+// A story on the Day paper is justified, as a book is, and a justified
+// column as narrow as a phone's needs hyphenation or it opens wide gaps.
+// Browsers hyphenate unevenly (some not at all), so the app does it itself:
+// Liang's method with the TeX US-English patterns (vendor/hyphen-en-us.js,
+// fetched the first time it is needed). Soft hyphens go into the text, and
+// show only where a line breaks; words under six letters are left whole.
+let hyphenatorP = null;
+function hyphenator() {
+  return hyphenatorP ||= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "vendor/hyphen-en-us.js?v=1";
+    s.onload = () => {
+      try { resolve(window.createHyphenator(window.hyphenationPatternsEnUs, { minWordLength: 6 })); }
+      catch (e) { reject(e); }
+    };
+    s.onerror = () => { hyphenatorP = null; reject(new Error("hyphenation unavailable")); };
+    document.head.appendChild(s);
+  });
+}
+async function hyphenateReader(container) {
+  if (!container || !document.body.classList.contains("matte") || container.dataset.hyphenated) return;
+  let hy;
+  try { hy = await hyphenator(); } catch { return; }
+  const paras = container.querySelectorAll(".reader-p, .reader-blockquote");
+  if (!paras.length || !paras[0].isConnected) return;
+  container.dataset.hyphenated = "1";
+  for (const p of paras) {
+    const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, {
+      // Links and code keep their text exactly.
+      acceptNode: (n) => n.parentElement.closest("a, code") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    });
+    for (let n; (n = walk.nextNode());) if (/[A-Za-z]{6}/.test(n.nodeValue)) n.nodeValue = hy(n.nodeValue);
+  }
+}
+// What is copied is the text, not the hyphenation.
+document.addEventListener("copy", (e) => {
+  const text = String(getSelection());
+  if (!text.includes("\u00AD") || !e.clipboardData) return;
+  e.clipboardData.setData("text/plain", text.replace(/\u00AD/g, ""));
+  e.preventDefault();
+});
+
 // ── E-ink sheet ──────────────────────────────────────────────────────────────
 // What makes the Day paper read as a Kindle rather than a glossy phone (see
 // .matte-surface). The etch is drawn here, on the device, at the screen's
@@ -2068,6 +2125,7 @@ const eink = (() => {
     wake(fromTap) {
       warmth();
       if (!document.body.classList.contains("matte")) return;
+      hyphenateReader(document.getElementById("viewReader"));
       if (!glintsDrawn) { glintsDrawn = true; setTimeout(() => { glints(); printScreen(); }, 30); }
       requestAnimationFrame(() => setTimeout(etch, 60));
       if (fromTap) askTilt();
@@ -4791,6 +4849,8 @@ function renderReader(article) {
     </div></div>`;
 
   container.innerHTML = html;
+  delete container.dataset.hyphenated;
+  hyphenateReader(container);
   applyReaderFont(state.readerFont);
   container.querySelector("[data-live-retry]")?.addEventListener("click", (e) => {
     e.preventDefault();
