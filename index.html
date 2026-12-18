@@ -969,7 +969,11 @@
      paper's stories numbered down the page like a front-page index. */
   .papers-wrap { padding-bottom: 20px; }
   .paper-tabs {
-    position: sticky; top: calc(var(--safe-top) + var(--top-h) * -1 + var(--top-h)); z-index: 5;
+    /* Sticky offsets are measured inside the scroller's padding, and that
+       padding is already the status bar and the top bar: 0 sticks the
+       row right under the bar. The safe area added again (as it was) left
+       a band its height between them, through which the stories showed. */
+    position: sticky; top: 0; z-index: 5;
     display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
     padding: 6px 20px 10px; margin-bottom: 2px;
     background: linear-gradient(var(--bg) 75%, transparent);
