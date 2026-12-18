@@ -7310,7 +7310,10 @@ function inJunkBox(el, stop) {
       const href = n.getAttribute("href") || "";
       if (href && !/\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(href) && !/^#/.test(href)) return true;
     }
-    const cls = `${n.getAttribute?.("class") || ""} ${n.getAttribute?.("id") || ""} ${n.getAttribute?.("data-component") || ""}`;
+    // Utility classes that carry values ("[--col-top-sidebar-xl:...]",
+    // "lg:grid-cols-[1fr_300px]") describe layout, not what a box holds.
+    const cls = `${n.getAttribute?.("class") || ""} ${n.getAttribute?.("id") || ""} ${n.getAttribute?.("data-component") || ""}`
+      .split(/\s+/).filter(t => !/[\[\]:]/.test(t)).join(" ");
     if (cls.trim() && IMG_BOX_RE.test(cls)) return true;
   }
   return false;
@@ -7320,6 +7323,15 @@ const tooSmall = (img) => ["width", "height"].some(a => {
   const v = parseInt(img.getAttribute(a) || "", 10);
   return v > 0 && v < 200;
 });
+
+/** Whether a block sits in a caption or credit box (by real class names). */
+function inCaptionBox(el) {
+  for (let n = el, i = 0; n && i < 6; n = n.parentElement, i++) {
+    const cls = (n.getAttribute?.("class") || "").split(/\s+/).filter(t => !/[\[\]:]/.test(t)).join(" ");
+    if (/caption|credit/i.test(cls)) return true;
+  }
+  return false;
+}
 
 /**
  * Every picture in the page, in order, each with the text of the block before
@@ -7358,7 +7370,7 @@ function pageFigures(root, base) {
     if (t.length < 20) continue;
     // A caption set apart from its picture (NPR's) captions it; it is not
     // the text that follows.
-    if (el.closest("[class*='caption' i], [class*='credit' i]")) {
+    if (inCaptionBox(el)) {
       const f = pending[pending.length - 1];
       if (f && !f.text) f.text = t.slice(0, 500);
       continue;
@@ -7411,10 +7423,15 @@ function withFigures(paragraphs, figures, hero) {
   }
   if (!placed) return paragraphs;
   const out = paragraphs.flatMap((p, i) => [p, ...(after.get(i) || [])]);
-  // A caption the text route kept as a line of its own, beside its picture.
+  // A caption the text route kept as a line of its own: beside its picture,
+  // or anywhere at all when it repeats a caption word for word (the caption
+  // may add a credit: "Teyana Taylor attends... (Cindy Ord, Getty Images)").
   const cap = (q) => q?.tag === "img" && q.text ? imgNorm(q.text) : null;
+  const caps = out.map(cap).filter(Boolean);
+  const bare = out.filter(q => q.tag === "img" && q.text).map(q => imgNorm(q.text.replace(/\s*\([^()]*\)\s*$/, "")));
+  const repeats = (t) => bare.includes(t) || caps.some(c => c === t || t.length >= 30 && c.startsWith(t));
   return out.filter((p, i) => p.tag === "img" || !p.text ||
-    ![out[i - 1], out[i + 1]].some(q => cap(q) && cap(q) === imgNorm(p.text)));
+    !([out[i - 1], out[i + 1]].some(q => cap(q) && cap(q) === imgNorm(p.text)) || repeats(imgNorm(p.text))));
 }
 
 /**
@@ -7789,13 +7806,22 @@ function yahooProviders(page) {
   return names;
 }
 
-async function yahooCopyLive(url) {
+// Whether a publisher's name ("USA TODAY", "The Motley Fool") is the site's
+// (usatoday.com, fool.com): one squeezed name contains the other.
+function outletMatchesHost(name, hostname) {
+  const n = String(name || "").toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]/g, "");
+  const h = hostname.replace(/^www\./, "").split(".").slice(-2)[0] || "";
+  return n.length >= 3 && h.length >= 3 && (h.includes(n) || n.includes(h));
+}
+
+async function yahooCopyLive(url, { any = false } = {}) {
   let u;
   try { u = new URL(url); } catch { return null; }
-  const p = YAHOO_PROVIDERS.find(x => x.host.test(u.hostname));
+  const p = YAHOO_PROVIDERS.find(x => x.host.test(u.hostname)) || (any ? { name: "" } : null);
   if (!p || !HAS_WORKER) return null;
   const known = feedEntryFor(url);
-  const slug = (u.pathname.split("/").filter(Boolean).pop() || "").replace(/\.html?$/i, "")
+  // The address's last wordy part ("/story/.../katie-holmes-.../93299384007/").
+  const slug = ([...u.pathname.split("/").filter(s => /[a-z]{2,}-[a-z]{2,}/i.test(s))].pop() || "").replace(/\.html?$/i, "")
     .replace(/-id[A-Z0-9]{6,}$/i, "").replace(/-\d{4}-\d{2}-\d{2}$/, "").replace(/-/g, " ");
   const title = String(known?.title || slug).trim();
   if (title.split(" ").length < 3) return null;
@@ -7810,17 +7836,17 @@ async function yahooCopyLive(url) {
     let link = "";
     try { link = m ? decodeURIComponent(m[1]) : a?.getAttribute("href") || ""; } catch {}
     if (!/^https:\/\/([a-z]+\.)?yahoo\.com\//.test(link)) continue;
-    if (source.toLowerCase() !== p.name.toLowerCase()) continue;
+    if (p.name ? source.toLowerCase() !== p.name.toLowerCase() : !outletMatchesHost(source, u.hostname)) continue;
     if (licOverlap(title, a.getAttribute("title")) < 0.5) continue;
-    hits.push(link.replace(/[;?].*$/, ""));
+    hits.push({ link: link.replace(/[;?].*$/, ""), source });
   }
-  for (const link of hits.slice(0, 2)) {
+  for (const { link, source } of hits.slice(0, 2)) {
     const page = await serviceText(link, "json", 15000).catch(() => "");
-    if (!page || !yahooProviders(page).includes(p.name.toLowerCase())) continue;
+    if (!page || !yahooProviders(page).includes((p.name || source).toLowerCase())) continue;
     const article = parseResult({ type: "html", text: page }, link);
     if (!article || articleWords(article) < 150) continue;
     article.url = url;
-    article.via = `${p.name} on Yahoo`;
+    article.via = `${p.name || source} on Yahoo`;
     article.copyTried = true;
     return article;
   }
@@ -8308,6 +8334,17 @@ async function fetchArticleOnce(url, _isRetry = false) {
       } catch(e) { logMethod(method.name, "fail", e.message || "Network error"); }
     }
     if (held) return held;
+  }
+
+  // ── Licensed copy on Yahoo, for any other publisher ─────────────────────
+  // Yahoo carries hundreds of outlets in full (USA Today, Time, The
+  // Independent, Investopedia, Fox Business...). Last before giving up: the
+  // copy is checked to be credited to the same outlet as the link.
+  if (HAS_WORKER && !_isRetry && !YAHOO_PROVIDERS.some(x => x.host.test(host) || x.host.test("www." + host))) {
+    logMethod("Yahoo", "pending", "Searching for the publisher's copy…");
+    const article = await yahooCopyLive(url, { any: true }).catch(() => null);
+    if (article) { logMethod("Yahoo", "ok", `${article.paragraphs.length} paragraphs`); return article; }
+    logMethod("Yahoo", "fail", "No copy on Yahoo");
   }
 
   // ── Open version search (NYT/WSJ/hard-blocked sites) ─────────────────────
