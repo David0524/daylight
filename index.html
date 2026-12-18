@@ -306,14 +306,18 @@
      of it), so it is drawn into the same tiles as the text and carried
      with them pixel for pixel; a background on the scroller itself was
      repainted during a scroll and lagged a frame behind. The glass's
-     etch stays still over it, as real paper under matte glass would. Two
-     tiles of different sizes, so the pattern only repeats every dozen
-     screens or so. */
+     etch stays still over it, as real paper under matte glass would.
+     Three tiles of different sizes (see "The paper" in the script), so
+     the pattern only repeats every dozen screens or so. Dim and Dark have
+     a sheet of their own ink; Light is the clean sheet and has none. */
   .paper-sheet { display: none; }
-  body.matte .scroll-area { z-index: 0; }
-  body.matte .paper-sheet {
+  body.matte .scroll-area, body.dim .scroll-area, body.dark .scroll-area { z-index: 0; }
+  body.matte .paper-sheet, body.dim .paper-sheet, body.dark .paper-sheet {
     display: block; position: absolute; top: 0; left: 0; right: 0; z-index: -1; pointer-events: none;
-    background: var(--paper-fibres, none) 0 0 / var(--paper-fibres-size, auto), var(--paper-floc, none) 0 0 / var(--paper-floc-size, auto);
+    background:
+      var(--paper-fibres, none) 0 0 / var(--paper-fibres-size, auto),
+      var(--paper-grain, none) 0 0 / var(--paper-grain-size, auto),
+      var(--paper-floc, none) 0 0 / var(--paper-floc-size, auto);
   }
   /* The tilt's light and sparkle are there only while the phone reports
      its tilt: held still they would add nothing the etch has not got. */
@@ -442,6 +446,10 @@
     padding-top: calc(var(--safe-top) + var(--top-h));
     padding-bottom: calc(var(--safe-bottom) + 108px);
   }
+  /* Day, Dim and Dark lay their paper on the moving sheet instead. */
+  body.matte .scroll-area, body.dim .scroll-area, body.dark .scroll-area { background-image: none; }
+  /* Cards at night are of the same soft stock as the page. */
+  body.dim .group, body.dark .group { background-image: var(--paper-grain, none); background-size: var(--paper-grain-size, auto); }
   .scroll-area::-webkit-scrollbar { display: none; }
   .phone[data-view="reader"] .scroll-area { padding-top: 0; }
   /* Today opens on the masthead itself, level with the theme button, not
@@ -2501,18 +2509,61 @@ const eink = (() => {
     surface.style.setProperty("--glint-size", `${N / d}px`);
     surface.querySelectorAll(".eink-glint").forEach((el, i) => { el.style.backgroundImage = `url(${urls[i]})`; });
   }
-  // ── The paper: two tiles drawn on the device, in a worker where it can
-  // draw, laid under the words (see .paper-sheet).
+  // ── The paper: three tiles drawn on the device, in a worker where it
+  // can draw, laid under the words (see .paper-sheet), in the ink of each
+  // paper that has a grain: the Day sheet's and the night's (Dim, Dark).
+  //   grain   the tooth of the sheet: every device pixel its own speck,
+  //           with clumps of two or three; the scrapbook feel. A screen
+  //           flattens texture that paper in the hand would show, so on
+  //           Day it is drawn bolder than measured paper. At night it is
+  //           mostly the clumps, soft, as dark card stock is: lone bright
+  //           pixels on a dark page read as static, not paper
   //   floc    the sheet's clouding: value noise at five scales from half a
-  //           millimetre to two centimetres, wrapping at the tile's edge
-  //   fibres  hairline fibres, mostly lighter than the sheet, some darker,
-  //           and a few dark flecks of bark
-  // `make(w, h)` gives a canvas: an OffscreenCanvas in a worker, a canvas
-  // element in the page.
-  function paperTile(kind, S, r, make) {
-    const N = Math.round(S * r), c = make(N, N), g = c.getContext("2d");
-    let s = kind === "floc" ? 0x3c6ef372 : 0x510e527f;
+  //           millimetre to two centimetres
+  //   fibres  hairline fibres, some lighter than the sheet, some darker,
+  //           and on Day a few dark flecks of bark
+  // Each tile wraps at its edges; the three are of different sizes, so
+  // together they repeat only every dozen screens or so. `make(w, h)` gives
+  // a canvas: an OffscreenCanvas in a worker, a canvas element in the page.
+  const INKS = {
+    day: {
+      dark: [86, 66, 40], light: [255, 252, 244],
+      grain: { px: 0.34, clump: 0.05, dark: 1, light: 0.9 },
+      floc: [0.08, 0.055],
+      fibres: { n: 520, a: [0.045, 0.065], lightShare: 0.55, flecks: 9 },
+    },
+    night: {
+      dark: [0, 0, 0], light: [255, 244, 222],
+      grain: { px: 0.08, clump: 0.07, dark: 1, light: 0.5 },
+      floc: [0.05, 0.03],
+      fibres: { n: 200, a: [0.016, 0.022], lightShare: 0.6, flecks: 0 },
+    },
+  };
+  function paperTile(kind, S, r, make, ink) {
+    let s = { grain: 0x6a09e667, floc: 0x3c6ef372, fibres: 0x510e527f }[kind];
     const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
+    const tone = (px, k, t, dk, lt) => {
+      if (t < 0) { px[k] = ink.dark[0]; px[k + 1] = ink.dark[1]; px[k + 2] = ink.dark[2]; px[k + 3] = Math.min(255, -t * dk * 255); }
+      else { px[k] = ink.light[0]; px[k + 1] = ink.light[1]; px[k + 2] = ink.light[2]; px[k + 3] = Math.min(255, t * lt * 255); }
+    };
+    if (kind === "grain") {
+      // Clumps two device pixels across, on a grid that divides the tile.
+      const c = 2, N = Math.round(S * r / c) * c, n = N / c, g = new Float32Array(n * n);
+      for (let i = 0; i < g.length; i++) g[i] = rnd() * 2 - 1;
+      const cv = make(N, N), ctx = cv.getContext("2d"), img = ctx.createImageData(N, N), px = img.data;
+      const G = ink.grain;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const fx = x / c, fy = y / c, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+        const at = (i, j) => g[(j % n) * n + (i % n)];
+        const a = at(ix, iy), b = at(ix + 1, iy), d = at(ix, iy + 1), e = at(ix + 1, iy + 1);
+        const clump = a + (b - a) * tx + (d - a) * ty + (a - b - d + e) * tx * ty;
+        const t = ((rnd() + rnd() + rnd()) / 3 - 0.5) * G.px + clump * G.clump;
+        tone(px, (y * N + x) * 4, t, G.dark, G.light);
+      }
+      ctx.putImageData(img, 0, 0);
+      return { canvas: cv, size: N / r };
+    }
+    const N = Math.round(S * r), cv = make(N, N), g = cv.getContext("2d");
     if (kind === "floc") {
       // Cells in CSS px, each dividing the tile, so the noise wraps.
       const octaves = [[3, 0.34], [7, 0.3], [16, 0.2], [42, 0.11], [112, 0.05]].map(([cell, w]) => {
@@ -2531,70 +2582,82 @@ const eink = (() => {
           t += o.w * (a + (b - a) * tx + (c2 - a) * ty + (a - b - c2 + e) * tx * ty);
         }
         // Flocs are denser, so darker, more often than thin places are light.
-        t = t < 0 ? t * 0.05 : t * 0.038;
-        const k = (y * N + x) * 4;
-        if (t < 0) { px[k] = 92; px[k + 1] = 72; px[k + 2] = 44; px[k + 3] = -t * 255; }
-        else { px[k] = 255; px[k + 1] = 252; px[k + 2] = 244; px[k + 3] = t * 255; }
+        tone(px, (y * N + x) * 4, t, ink.floc[0], ink.floc[1]);
       }
       g.putImageData(img, 0, 0);
     } else {
+      const F = ink.fibres, rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
       g.lineCap = "round";
       g.scale(r, r);
       const wrap = (draw) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) draw(ox, oy); };
-      for (let i = 0; i < 380; i++) {
+      for (let i = 0; i < F.n; i++) {
         // A gently bent fibre, 5 to 22 CSS px long (one to three and a half
         // millimetres), a quarter to half a CSS px wide.
         const x = rnd() * S, y = rnd() * S, a = rnd() * Math.PI * 2, len = 5 + rnd() ** 1.6 * 17;
         const bend = (rnd() - 0.5) * len * 0.35, ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
         const mx = (x + ex) / 2 - Math.sin(a) * bend, my = (y + ey) / 2 + Math.cos(a) * bend;
-        const light = rnd() < 0.62, al = 0.035 + rnd() * 0.05;
-        g.strokeStyle = light ? `rgba(255,252,242,${al * 1.4})` : `rgba(92,72,44,${al})`;
-        g.lineWidth = 0.25 + rnd() * 0.25;
+        const light = rnd() < F.lightShare, al = F.a[0] + rnd() * F.a[1];
+        g.strokeStyle = light ? rgba(ink.light, al * 1.4) : rgba(ink.dark, al);
+        g.lineWidth = 0.25 + rnd() * 0.3;
         wrap((ox, oy) => { g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(mx + ox, my + oy, ex + ox, ey + oy); g.stroke(); });
       }
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < F.flecks; i++) {
         // Flecks of bark: a few in a newspaper's square inch, darker, oval.
         const x = rnd() * S, y = rnd() * S, rx = 0.3 + rnd() * 0.6, ry = rx * (0.5 + rnd() * 0.8), rot = rnd() * 3.2;
-        g.fillStyle = `rgba(70,52,30,${0.16 + rnd() * 0.2})`;
+        g.fillStyle = `rgba(70,52,30,${0.18 + rnd() * 0.22})`;
         wrap((ox, oy) => { g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, rot, 0, 7); g.fill(); });
       }
     }
-    return c;
+    return { canvas: cv, size: S };
   }
   const sheet = document.getElementById("paperSheet");
-  let paperDrawn = false;
+  const papers = {};   // ink -> { kind: [url, size] }, drawn once each
+  const paperInk = () => document.body.classList.contains("matte") ? "day"
+    : document.body.classList.contains("dim") || document.body.classList.contains("dark") ? "night" : null;
+  // The grain's tiles are set on the body, so any page of paper can wear
+  // them (the morning paper's pages do).
+  function layPaper() {
+    const ink = paperInk(), set = ink && papers[ink];
+    for (const kind of ["grain", "floc", "fibres"]) {
+      const t = set && set[kind];
+      if (t) { document.body.style.setProperty(`--paper-${kind}`, `url(${t[0]})`); document.body.style.setProperty(`--paper-${kind}-size`, `${t[1]}px ${t[1]}px`); }
+      else { document.body.style.removeProperty(`--paper-${kind}`); document.body.style.removeProperty(`--paper-${kind}-size`); }
+    }
+  }
   function paper() {
-    if (paperDrawn || !sheet) return;
-    paperDrawn = true;
+    const ink = paperInk();
+    layPaper();
+    if (!ink || !sheet || papers[ink]) return;
+    papers[ink] = {};
     const d = Math.min(3, window.devicePixelRatio || 1);
-    // The clouding is soft and needs no more than two pixels to the CSS
-    // pixel; the fibres are hairlines and take every pixel there is.
-    const jobs = [["floc", 336, Math.min(d, 2)], ["fibres", 296, d]];
-    const lay = (kind, S, blob) => {
+    // The tooth and the fibres take every device pixel there is; the
+    // clouding is soft and needs no more than two to the CSS pixel.
+    const jobs = [["grain", 248, d], ["floc", 336, Math.min(d, 2)], ["fibres", 296, d]];
+    const got = (kind, blob, size) => {
       const url = URL.createObjectURL(blob), img = new Image();
-      // Set on the body, so any page of paper can wear the same grain.
-      img.onload = () => { document.body.style.setProperty(`--paper-${kind}`, `url(${url})`); document.body.style.setProperty(`--paper-${kind}-size`, `${S}px ${S}px`); };
+      img.onload = () => { papers[ink][kind] = [url, size]; layPaper(); };
       img.src = url;
     };
-    const here = () => jobs.forEach(([kind, S, r]) =>
-      paperTile(kind, S, r, (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h }))
-        .toBlob((b) => b && lay(kind, S, b), "image/png"));
+    const here = () => jobs.forEach(([kind, S, r]) => {
+      const t = paperTile(kind, S, r, (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h }), INKS[ink]);
+      t.canvas.toBlob((b) => b && got(kind, b, t.size), "image/png");
+    });
     try {
       const src = `const paperTile = ${paperTile.toString()};
         onmessage = async (e) => {
-          const out = [];
-          for (const [kind, S, r] of e.data) {
-            const c = paperTile(kind, S, r, (w, h) => new OffscreenCanvas(w, h));
-            out.push([kind, S, await c.convertToBlob({ type: "image/png" })]);
+          const [jobs, ink] = e.data, out = [];
+          for (const [kind, S, r] of jobs) {
+            const t = paperTile(kind, S, r, (w, h) => new OffscreenCanvas(w, h), ink);
+            out.push([kind, await t.canvas.convertToBlob({ type: "image/png" }), t.size]);
           }
           postMessage(out);
         };`;
       const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
       const w = new Worker(url);
       const end = () => { w.terminate(); URL.revokeObjectURL(url); };
-      w.onmessage = (e) => { end(); e.data.forEach(([kind, S, blob]) => lay(kind, S, blob)); };
+      w.onmessage = (e) => { end(); e.data.forEach(([kind, blob, size]) => got(kind, blob, size)); };
       w.onerror = () => { end(); here(); };
-      w.postMessage(jobs);
+      w.postMessage([jobs, INKS[ink]]);
     } catch { here(); }
   }
   // The sheet is as tall as what is showing, padding and all, and never
@@ -2602,14 +2665,17 @@ const eink = (() => {
   // scroller, whose height the sheet itself would hold up.
   let sheetH = 0;
   function sizeSheet() {
-    if (!sheet || !document.body.classList.contains("matte")) return;
+    if (!sheet || !paperInk()) return;
     let bottom = 0;
     for (const c of scrollArea.children) if (c !== sheet && c.offsetHeight) bottom = Math.max(bottom, c.offsetTop + c.offsetHeight);
     const h = Math.ceil(Math.max(bottom + (parseFloat(getComputedStyle(scrollArea).paddingBottom) || 0), scrollArea.clientHeight));
     if (h !== sheetH) { sheetH = h; sheet.style.height = `${h}px`; }
   }
   if (sheet && "ResizeObserver" in window) {
-    const ro = new ResizeObserver(() => sizeSheet());
+    // Sized in the next frame, not inside the observer's own callback,
+    // where a change of height is a loop the browser warns of.
+    let queued = false;
+    const ro = new ResizeObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; sizeSheet(); }); } });
     ro.observe(scrollArea);
     for (const c of scrollArea.children) if (c !== sheet) ro.observe(c);
   }
@@ -2743,9 +2809,9 @@ const eink = (() => {
     // Called whenever the theme changes.
     wake(fromTap) {
       warmth();
+      paper(); sizeSheet();
       if (!document.body.classList.contains("matte")) return;
       hyphenateReader(document.getElementById("viewReader"));
-      paper(); sizeSheet();
       if (!glintsDrawn) { glintsDrawn = true; setTimeout(() => { glints(); printScreen(); }, 30); }
       requestAnimationFrame(() => setTimeout(etch, 60));
       if (fromTap) askTilt();
