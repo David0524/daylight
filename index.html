@@ -6351,6 +6351,21 @@ const sameMsnName = (a, b) => String(a || "").replace(/[’']/g, "'").toLowerCas
 // `any`: any publisher MSN runs ("Reuters on MSN", "CNN on MSN"...), for a
 // link nothing else could read. The copy must still name the link itself as
 // its original.
+// A page of plain text (a Bing News feed, MSN's story JSON) by way of the
+// fetch service when one is set -- its own plain fetch, which neither Jina's
+// rate limit nor its blocks apply to -- and otherwise through Jina.
+async function serviceText(target, kind, ms = 15000) {
+  if (HAS_WORKER) {
+    try {
+      const r = await withTimeout(fetch(`${WORKER_BASE}/${kind === "rss" ? "rss" : "json"}?url=${encodeURIComponent(target)}`), ms, "timeout");
+      if (r.ok) { const t = await r.text(); if (t) return t; }
+    } catch {}
+  }
+  const r = await withTimeout(fetch(`https://r.jina.ai/${encodeURIComponent(target)}`,
+    { headers: jinaHeaders({ "X-Return-Format": "text", Accept: "text/plain" }) }), ms, "timeout");
+  return r.ok ? r.text() : "";
+}
+
 async function msnCopyLive(url, { any = false } = {}) {
   let host = "";
   try { host = new URL(url).hostname; } catch { return null; }
@@ -6364,11 +6379,7 @@ async function msnCopyLive(url, { any = false } = {}) {
   } catch {}
   const title = String(known?.title || slugTitle).replace(/^opinion\s*\|\s*/i, "").trim();
   if (!title) return null;
-  const raw = async (target, ms) => {
-    const r = await withTimeout(fetch(`https://r.jina.ai/${encodeURIComponent(target)}`,
-      { headers: jinaHeaders({ "X-Return-Format": "text", Accept: "text/plain" }) }), ms, "timeout");
-    return r.ok ? r.text() : "";
-  };
+  const raw = (target, ms) => serviceText(target, /bing\.com\/news/.test(target) ? "rss" : "json", ms);
   // Bing News, asked two ways at once: the paper and the whole headline, and
   // the headline's first words alone.
   const queries = paper.search ? [`"${paper.search}" ${title}`, title.split(/\s+/).slice(0, 8).join(" ")]
@@ -6423,9 +6434,20 @@ async function syndicatedCopyLive(url, host, title, items) {
     try { const h = new URL(o.link).hostname.replace(/^www\./, ""); return h !== bare && !h.endsWith("." + bare) && !/msn\.com$/.test(h); } catch { return false; }
   }).filter(o => licOverlap(title, o.title) >= 0.85).slice(0, 3);
   const jina = FETCH_METHODS.find(m => m.name === "Jina");
+  // The fetch service reads a copy itself; Jina is the way without one.
+  const readCopy = async (link) => {
+    if (HAS_WORKER) {
+      try {
+        const r = await withTimeout(fetch(`${WORKER_BASE}/article?url=${encodeURIComponent(link)}`), 20000, "timeout");
+        const p = await r.json();
+        if (p?.ok && p.text) return { type: p.type, text: p.text };
+      } catch {}
+    }
+    return withTimeout(jina.fetch(link), 20000, "timeout");
+  };
   for (const c of candidates) {
     try {
-      const result = await withTimeout(jina.fetch(c.link), 20000, "timeout");
+      const result = await readCopy(c.link);
       const article = parseResult(result, c.link);
       if (!article || articleWords(article) < 150 || looksCut(article) && articleWords(article) < 300) continue;
       const ends = [article.author || "", ...article.paragraphs.slice(0, 2), ...article.paragraphs.slice(-4)].map(p => typeof p === "string" ? p : p.text);
@@ -6443,10 +6465,9 @@ async function syndicatedCopyLive(url, host, title, items) {
 async function msnLinkLive(url) {
   const id = (String(url).match(/msn\.com\/.*\/ar-([A-Za-z0-9]{6,})/) || [])[1];
   if (!id) return null;
-  const r = await withTimeout(fetch(`https://r.jina.ai/${encodeURIComponent(`https://assets.msn.com/content/view/v2/Detail/en-us/${id}`)}`,
-    { headers: jinaHeaders({ "X-Return-Format": "text", Accept: "text/plain" }) }), 20000, "timeout");
-  if (!r.ok) return null;
-  const s = JSON.parse(await r.text());
+  const t = await serviceText(`https://assets.msn.com/content/view/v2/Detail/en-us/${id}`, "json", 20000);
+  if (!t) return null;
+  const s = JSON.parse(t);
   return msnEntry(s, id, s.provider?.name ? `MSN (${s.provider.name})` : "MSN", s.title || "");
 }
 
@@ -6473,7 +6494,7 @@ async function wordpressCopyLive(url) {
     } catch { return null; }
   };
   let posts = await read(() => fetch(api, { headers: { Accept: "application/json" } }));
-  if (!posts && HAS_WORKER) posts = await read(() => fetch(`${WORKER_BASE}/article?url=${encodeURIComponent(api)}`));
+  if (!posts && HAS_WORKER) posts = await read(() => fetch(`${WORKER_BASE}/json?url=${encodeURIComponent(api)}`));
   const path = (l) => { try { return new URL(l).pathname.replace(/\/+$/, ""); } catch { return ""; } };
   const post = (posts || []).find(p => path(p.link) === u.pathname.replace(/\/+$/, "")) || (posts?.length === 1 ? posts[0] : null);
   const body = post?.content?.rendered || "";
@@ -6689,6 +6710,25 @@ async function fetchArticleOnce(url, _isRetry = false) {
     logMethod("WordPress", "fail", "Not a WordPress post");
   }
 
+  // ── The publisher's own copy on MSN, early ───────────────────────────────
+  // With the fetch service, the search costs a second or two and needs no
+  // Jina; sites that refuse every server (Politico, Reuters) license their
+  // stories to MSN, so it comes before the slow tiers below.
+  let msnTried = false;
+  if (HAS_WORKER && !inSet(NYT_DOMAINS)) {
+    msnTried = true;
+    loadingSub.textContent = "Looking for a licensed copy…";
+    logMethod("MSN", "pending", "Searching for the publisher's copy…");
+    const msn = await msnCopyLive(url, { any: true }).catch(() => null);
+    const article = msn && articleFromEntry(msn, url);
+    if (article) {
+      article.via = msn.via; article.copyTried = true;
+      logMethod("MSN", "ok", `${article.paragraphs.length} paragraphs`);
+      return article;
+    }
+    logMethod("MSN", "fail", "No copy on MSN");
+  }
+
   // ── Tier 3c: NYT ─────────────────────────────────────────────────────────
   if (inSet(NYT_DOMAINS)) {
     // Try direct fetch first — uses user's own residential IP and cookies
@@ -6888,8 +6928,9 @@ async function fetchArticleOnce(url, _isRetry = false) {
 
   // ── The publisher's own copy on MSN ──────────────────────────────────────
   // MSN runs hundreds of publishers' stories under licence, each naming its
-  // original: Reuters, CNN, USA Today and more. Tried last, as it is a search.
-  {
+  // original: Reuters, CNN, USA Today and more. Tried last, as it is a search
+  // (and early, above, when the fetch service makes it cheap).
+  if (!msnTried) {
     loadingSub.textContent = "Looking for a licensed copy…";
     logMethod("MSN", "pending", "Searching for the publisher's copy…");
     const msn = await msnCopyLive(url, { any: true }).catch(() => null);
