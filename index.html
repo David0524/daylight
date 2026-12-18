@@ -6758,6 +6758,28 @@ async function syndicatedCopyLive(url, host, title, items) {
   const candidates = items.filter(o => {
     try { const h = new URL(o.link).hostname.replace(/^www\./, ""); return h !== bare && !h.endsWith("." + bare) && !/msn\.com$/.test(h); } catch { return false; }
   }).filter(o => licOverlap(title, o.title) >= 0.85).slice(0, 3);
+  // The pasted page may itself be the copy: papers run the big syndicators'
+  // stories (the Seattle Times, the NYT's) under the same headline. The
+  // original, read the way the app reads that publisher, is the same story.
+  const hostIs = (link, d) => { try { const h = new URL(link).hostname.replace(/^www\./, ""); return h === d || h.endsWith("." + d); } catch { return false; } };
+  const originals = items.filter(o => !hostIs(o.link, bare) && Object.keys(PUBLISHER_CREDIT).some(d => hostIs(o.link, d)))
+    .filter(o => licOverlap(title, o.title) >= 0.85).slice(0, 2);
+  if (!syndicatedCopyLive.busy) {
+    syndicatedCopyLive.busy = true;
+    try {
+      for (const o of originals) {
+        logMethod("Original", "pending", `Same headline at ${o.src}…`);
+        const a = await fetchArticle(o.link, true).catch(() => null);
+        if (a && !a.metaOnly && !a.partial && !a.via && articleWords(a) >= 250) {
+          logMethod("Original", "ok", `${a.paragraphs.length} paragraphs`);
+          return { type: "article", headline: a.headline || o.title, author: a.author || "", date: a.date || "",
+                   image: a.heroImage || "", paragraphs: a.paragraphs, words: articleWords(a),
+                   via: `${o.src.replace(/\s+on MSN$/i, "")}, the original`, source: o.link };
+        }
+        logMethod("Original", "fail", `${o.src}: not readable`);
+      }
+    } finally { syndicatedCopyLive.busy = false; }
+  }
   const jina = FETCH_METHODS.find(m => m.name === "Jina");
   // The fetch service reads a copy itself; Jina is the way without one.
   const readCopy = async (link) => {
@@ -6806,28 +6828,60 @@ async function msnLinkLive(url) {
 async function wordpressCopyLive(url) {
   let u;
   try { u = new URL(url); } catch { return null; }
-  const slug = u.pathname.split("/").filter(Boolean).pop()?.replace(/\.html?$/, "") || "";
-  if (!/^[a-z0-9]+(-[a-z0-9]+){2,}$/i.test(slug)) return null;
-  const api = `${u.origin}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&_fields=title,content,date,link,yoast_head_json`;
-  const read = async (fetcher) => {
-    try {
-      const r = await Promise.race([fetcher(), new Promise((_, rej) => setTimeout(() => rej(new Error("Timeout")), 10000))]);
-      if (!r.ok) return null;
-      const t = await r.text();
-      const j = JSON.parse(t.trim().startsWith("{") ? (JSON.parse(t).text || "null") : t);
-      return Array.isArray(j) ? j : null;
-    } catch { return null; }
+  // The post's slug: the last part of the path, or the one before a trailing
+  // number (The Hill's /video/<slug>/12477725/).
+  const parts = u.pathname.split("/").filter(Boolean).map(x => x.replace(/\.html?$/, ""));
+  const slug = [...parts].reverse().find(x => /^[a-z0-9]+(-[a-z0-9]+){2,}$/i.test(x)) || "";
+  if (!slug) return null;
+  const read = async (api) => {
+    const get = async (fetcher) => {
+      try {
+        const r = await Promise.race([fetcher(), new Promise((_, rej) => setTimeout(() => rej(new Error("Timeout")), 10000))]);
+        if (!r.ok) return null;
+        return JSON.parse(await r.text());
+      } catch { return null; }
+    };
+    return await get(() => fetch(api, { headers: { Accept: "application/json" } }))
+      ?? (HAS_WORKER ? await get(() => fetch(`${WORKER_BASE}/json?url=${encodeURIComponent(api)}`)) : null);
   };
-  let posts = await read(() => fetch(api, { headers: { Accept: "application/json" } }));
-  if (!posts && HAS_WORKER) posts = await read(() => fetch(`${WORKER_BASE}/json?url=${encodeURIComponent(api)}`));
+  const FIELDS = "_fields=title,content,date,link,yoast_head_json";
   const path = (l) => { try { return new URL(l).pathname.replace(/\/+$/, ""); } catch { return ""; } };
-  const post = (posts || []).find(p => path(p.link) === u.pathname.replace(/\/+$/, "")) || (posts?.length === 1 ? posts[0] : null);
+  const lastSlug = (l) => path(l).split("/").filter(Boolean).pop() || "";
+  let posts = await read(`${u.origin}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&${FIELDS}`);
+  if (!Array.isArray(posts)) return null;      // not WordPress, or its API is closed
+  let post = posts.find(p => path(p.link) === u.pathname.replace(/\/+$/, "")) || (posts.length === 1 ? posts[0] : null);
+  // Other kinds of post (videos, galleries) have endpoints of their own;
+  // WordPress's search covers them all and links each result to its own.
+  if (!post) {
+    // All the slug's words, then its first six: a long search can miss.
+    const words = slug.split("-");
+    let hit = null;
+    for (const q of [words.join(" "), words.slice(0, 6).join(" ")].filter((q, i, a) => a.indexOf(q) === i)) {
+      const hits = await read(`${u.origin}/wp-json/wp/v2/search?search=${encodeURIComponent(q)}&per_page=8&_fields=id,url,_links`);
+      hit = (Array.isArray(hits) ? hits : []).find(h => { const l = lastSlug(h.url); return l === slug || l.startsWith(slug) || slug.startsWith(l) && l.length > 20; });
+      if (hit) break;
+    }
+    const self = hit?._links?.self?.[0]?.href;
+    if (self && new URL(self).origin === u.origin) post = await read(`${self}${self.includes("?") ? "&" : "?"}${FIELDS}`);
+  }
   const body = post?.content?.rendered || "";
-  if (body.length < 800) return null;
+  if (!body) return null;
   const esc = (t) => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
   const y = post.yoast_head_json || {};
   const hero = y.og_image?.[0]?.url || "";
   const title = new DOMParser().parseFromString(post.title?.rendered || "", "text/html").body.textContent || "";
+  // A video's post is the player and a line or two: shown as a video story.
+  const doc = new DOMParser().parseFromString(body, "text/html");
+  const video = doc.querySelector("iframe[src*='youtube'], iframe[src*='vimeo'], iframe[src*='jwplayer'], video, .wp-block-embed.is-type-video");
+  const lines = [...doc.querySelectorAll("p")].map(p => p.textContent.replace(/\s+/g, " ").trim())
+    .map(t => t.replace(/(\s#[\w-]+)+\s*$/, "").trim()).filter(t => t && !/^(#[\w-]+\s*)+$/.test(t) && !/^watch the full episode here/i.test(t));
+  const textWords = lines.join(" ").split(/\s+/).filter(Boolean).length;
+  if (video && textWords < 200 && textWords >= 10) {
+    return { headline: title, author: y.author || "", date: post.date || "", heroImage: hero,
+             paragraphs: lines.map(text => ({ tag: "p", text })), wordCount: textWords, readTime: 1,
+             url, media: "video" };
+  }
+  if (body.length < 800) return null;
   const page = `<!doctype html><html><head><title>${esc(title)}</title>` +
     `<meta property="og:title" content="${esc(title)}">` +
     (/^https:/.test(hero) ? `<meta property="og:image" content="${esc(hero)}">` : "") +
