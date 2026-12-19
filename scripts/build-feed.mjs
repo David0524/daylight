@@ -368,6 +368,81 @@ async function resolveItem(item, ctx) {
 
 // ── Markets ─────────────────────────────────────────────────────────────────
 
+// The morning paper's markets desk: what the Today page's three quotes don't
+// say. The real index levels (not their ETFs), the day's biggest gainers and
+// losers among companies big enough to matter, and the tickers traders are
+// talking about, each with the reason why. Every part is optional: whatever
+// a source refuses is left out, and the paper prints what came.
+const DESK_INDEXES = [
+  { id: "dji",  name: "Dow",          symbol: "^DJI" },
+  { id: "sp",   name: "S&P 500",      symbol: "^GSPC" },
+  { id: "nq",   name: "Nasdaq",       symbol: "^IXIC" },
+  { id: "rut",  name: "Russell 2000", symbol: "^RUT" },
+  { id: "vix",  name: "VIX",          symbol: "^VIX" },
+  { id: "tnx",  name: "10-yr yield",  symbol: "^TNX", unit: "%" },
+  { id: "oil",  name: "Oil",          symbol: "CL=F", unit: "$" },
+  { id: "gold", name: "Gold",         symbol: "GC=F", unit: "$" },
+  { id: "btc",  name: "Bitcoin",      symbol: "BTC-USD", unit: "$" },
+];
+
+async function getJsonQuiet(url, ms = 12000) {
+  try {
+    const r = await withTimeout(fetch(url, { headers: { "User-Agent": UA_BROWSER, Accept: "application/json" } }), ms, "desk");
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
+async function deskIndex({ id, name, symbol, unit }) {
+  const j = await getJsonQuiet(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`);
+  const res = j?.chart?.result?.[0];
+  const value = res?.meta?.regularMarketPrice;
+  // The move is against the last close before today's, from the daily bars
+  // (the meta's chartPreviousClose is the close before the whole range).
+  const closes = (res?.indicators?.quote?.[0]?.close || []).filter(Number.isFinite);
+  const prev = closes.length >= 2 ? closes[closes.length - 2] : null;
+  if (!Number.isFinite(value) || !prev) return null;
+  return { id, name, value, pct: (value / prev - 1) * 100, ...(unit ? { unit } : {}) };
+}
+
+// Gainers and losers: Yahoo's day screeners, kept to companies worth over
+// $2 billion that traded in size, so the list is news and not penny stocks.
+async function deskMovers(scr) {
+  const j = await getJsonQuiet(`https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=${scr}&count=40`);
+  return (j?.finance?.result?.[0]?.quotes || [])
+    .filter(q => q.quoteType === "EQUITY" && q.marketCap >= 2e9 && q.regularMarketVolume >= 5e5
+      && Number.isFinite(q.regularMarketPrice) && Number.isFinite(q.regularMarketChangePercent))
+    .slice(0, 5)
+    .map(q => ({ sym: q.symbol, name: cleanCo(q.shortName || q.longName || q.symbol), price: q.regularMarketPrice,
+                 pct: q.regularMarketChangePercent, cap: q.marketCap }));
+}
+const cleanCo = (n) => String(n).replace(/,?\s+(Inc|Inc\.|Corp|Corporation|Ltd|Ltd\.|PLC|plc|PBC|Holdings|Holding|Co|Company|N\.V\.|S\.A\.|SA|AG|SE|Group)\.?$/i, "").replace(/,?\s+(Inc|Corp|Ltd|Holdings)\.?$/i, "").trim();
+
+// What's trending: Stocktwits' trending tickers carry a written summary of
+// why each is being talked about, which is the part worth passing on.
+async function deskTrending() {
+  const j = await getJsonQuiet("https://api.stocktwits.com/api/2/trending/symbols.json");
+  const firstSentence = (t) => { const m = String(t || "").match(/^.{30,260}?[.!?](?=\s|$)/); return (m ? m[0] : String(t || "").slice(0, 220)).trim(); };
+  return (j?.symbols || [])
+    .filter(s => s.trends?.summary && !/\.X$/.test(s.symbol))   // stocks, not coins
+    .slice(0, 5)
+    .map(s => ({ sym: s.symbol_display || s.symbol, name: cleanCo(s.title || s.symbol), why: firstSentence(s.trends.summary) }));
+}
+
+async function marketsDesk() {
+  const [indexes, gainers, losers, trending] = await Promise.all([
+    Promise.all(DESK_INDEXES.map(deskIndex)).then(a => a.filter(Boolean)),
+    deskMovers("day_gainers"), deskMovers("day_losers"), deskTrending(),
+  ]);
+  // A trending ticker's own move, where a screener already quoted it.
+  const quoted = new Map([...gainers, ...losers].map(q => [q.sym, q.pct]));
+  trending.forEach(t => { if (quoted.has(t.sym)) t.pct = quoted.get(t.sym); });
+  await Promise.all(trending.filter(t => t.pct == null).map(async t => {
+    const r = await deskIndex({ id: t.sym, name: t.sym, symbol: t.sym });
+    if (r) t.pct = r.pct;
+  }));
+  return { at: new Date().toISOString(), indexes, gainers, losers, trending };
+}
+
 async function marketQuotes() {
   // Nasdaq's public quote API, which is the only keyless source left that
   // answers from a build runner. Yahoo blocks cloud IP ranges outright, and
@@ -378,7 +453,7 @@ async function marketQuotes() {
   // for what is actually quoted rather than for the index, since an ETF's
   // price is not the index level and its move differs slightly.
   const out = [];
-  for (const { id, label, symbol, assetclass } of (SOURCES.markets || [])) {
+  for (const { id, label, name, symbol, assetclass } of (SOURCES.markets || [])) {
     try {
       const url = `https://api.nasdaq.com/api/quote/${encodeURIComponent(symbol)}/info?assetclass=${assetclass}`;
       const r = await withTimeout(fetch(url, {
@@ -398,7 +473,7 @@ async function marketQuotes() {
       if (pct !== null && pctRaw.trim().startsWith("-")) pct = -Math.abs(pct);
 
       if (price === null || pct === null) { log(`    miss  ${symbol} (no data)`); continue; }
-      out.push({ id, label, price, pct });
+      out.push({ id, label, name: name || label, price, pct });
     } catch (e) {
       log(`    miss  ${symbol} (${String(e.message || e).slice(0, 40)})`);
     }
@@ -627,6 +702,8 @@ async function main() {
   log("  Markets");
   const markets = await marketQuotes();
   log(`    ${markets.length}/${(SOURCES.markets || []).length} quotes`);
+  const desk = await marketsDesk().catch(() => null);
+  log(`    desk: ${desk?.indexes.length || 0} indexes, ${desk?.gainers.length || 0}/${desk?.losers.length || 0} movers, ${desk?.trending.length || 0} trending`);
 
   // ── Article text ──────────────────────────────────────────────────────────
   //
@@ -828,7 +905,7 @@ async function main() {
     // Each category's freshness half-life in hours, so the page ranks a
     // month-long category the way the build did.
     halfLife: Object.fromEntries(Object.entries(SOURCES.categories).map(([n, c]) => [n, halfLifeHours(c.maxAgeDays || 2)])),
-    categories, papers, markets, deep,
+    categories, papers, markets, desk, deep,
     // "ok", sealed: lets the page check an unlock key before saving it.
     ...(SEAL ? { sealCheck: (await seal({ paragraphs: "ok" }, SEAL)).sealed } : {}),
     counts: {

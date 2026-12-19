@@ -312,19 +312,22 @@
       "id": "dji",
       "label": "DIA",
       "symbol": "DIA",
-      "assetclass": "etf"
+      "assetclass": "etf",
+      "name": "Dow"
     },
     {
       "id": "sp",
       "label": "SPY",
       "symbol": "SPY",
-      "assetclass": "etf"
+      "assetclass": "etf",
+      "name": "S&P 500"
     },
     {
       "id": "nq",
       "label": "NASDAQ",
       "symbol": "COMP",
-      "assetclass": "index"
+      "assetclass": "index",
+      "name": "Nasdaq"
     }
   ],
   "deepFresh": {

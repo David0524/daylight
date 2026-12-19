@@ -859,17 +859,26 @@
   }
   .large-title-sub { font-family: var(--text-serif); font-size: var(--fs-15); line-height: 1.45; color: var(--sub); padding: 0 20px 6px; }
 
-  /* Index quotes: one quiet ticker line under the dateline. */
+  /* Index quotes: the masthead's market band, under the dateline and closed
+     by its own rule, as the markets box on a broadsheet's front page: three
+     equal columns between hairlines, the name over its price and move. */
   .market-row {
-    display: flex; justify-content: center; flex-wrap: wrap; column-gap: 14px; row-gap: 2px;
-    margin: 0 20px; padding: 8px 0 2px;
-    font-family: var(--mono); font-size: 10.5px; font-variant-numeric: tabular-nums;
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    padding: 7px 0 8px; border-bottom: 1px solid var(--rule);
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.25; font-variant-numeric: tabular-nums;
   }
-  .market-tile { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
-  @media (max-width: 389px) { .market-row { column-gap: 10px; font-size: 10px; } }
-  .market-tile-name { color: var(--sub); }
+  .market-tile {
+    display: grid; grid-template-columns: auto auto; justify-content: center; align-items: baseline;
+    column-gap: 6px; row-gap: 2px; white-space: nowrap;
+  }
+  .market-tile + .market-tile { border-left: 1px solid color-mix(in srgb, var(--rule) 40%, transparent); }
+  @media (max-width: 389px) { .market-row { font-size: 10.5px; } .market-tile { column-gap: 4px; } }
+  .market-tile-name {
+    grid-column: 1 / -1; font-family: 'Libre Franklin', var(--ui); font-weight: 700;
+    font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sub);
+  }
   .market-tile-price { font-weight: 500; color: var(--text); }
-  .market-tile-change { font-weight: 500; }
+  .market-tile-change { font-size: 0.92em; font-weight: 500; }
   .market-up { color: var(--green); }
   .market-down { color: var(--red); }
   .market-tile.loading .market-tile-price { color: var(--sub); }
@@ -1443,6 +1452,40 @@
   .np-flag p { font-family: var(--np-body); font-style: italic; font-size: calc(11.5px * var(--s)); line-height: 1.25; color: var(--np-grey); text-align: right; max-width: 48%; text-wrap: balance; }
   .np-flag.small h2 { font-size: calc(25px * var(--s)); }
 
+  /* The markets table on the Markets page: agate in two columns. */
+  .np-mkt { flex: none; margin-bottom: calc(9px * var(--s)); padding-bottom: calc(7px * var(--s)); border-bottom: 1px solid var(--np-ink); }
+  .np-mkt .np-label { margin-bottom: calc(4px * var(--s)); }
+  .np-mkt-when { font-weight: 600; letter-spacing: 0.1em; color: var(--np-grey); font-size: 0.85em; margin-left: 4px; }
+  .np-mkt-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(14px * var(--s)); }
+  .np-mkt-row {
+    display: grid; grid-template-columns: 1fr auto auto; column-gap: calc(6px * var(--s)); align-items: baseline;
+    padding: calc(2px * var(--s)) 0; border-top: 1px solid color-mix(in srgb, var(--np-ink) 22%, transparent);
+    font-family: var(--np-sans); font-size: calc(9.5px * var(--s)); font-feature-settings: "lnum", "tnum"; white-space: nowrap;
+  }
+  .np-mkt-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+  .np-mkt-name i { font-style: normal; font-weight: 600; color: var(--np-grey); font-size: 0.88em; letter-spacing: 0.04em; }
+  .np-mkt-px { font-weight: 600; text-align: right; }
+  .np-mkt-ch { font-weight: 700; text-align: right; min-width: 4.4em; }
+  .np-mkt-ch.down { font-style: italic; }
+
+  /* On the Move: gainers and losers side by side, then the talkers. */
+  .np-mv { display: flex; flex-direction: column; gap: calc(12px * var(--s)); }
+  .np-mv-cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(14px * var(--s)); }
+  .np-mv-col + .np-mv-col { border-left: 1px solid color-mix(in srgb, var(--np-ink) 30%, transparent); padding-left: calc(14px * var(--s)); }
+  .np-mv-col .np-label, .np-mv-trend > .np-label { margin-bottom: calc(4px * var(--s)); }
+  .np-mv-row { padding: calc(4px * var(--s)) 0; border-top: 1px solid color-mix(in srgb, var(--np-ink) 22%, transparent); font-family: var(--np-sans); font-feature-settings: "lnum", "tnum"; }
+  .np-mv-co { font-size: calc(10.5px * var(--s)); line-height: 1.2; }
+  .np-mv-co b, .np-mv-talk-head b { font-weight: 700; }
+  .np-mv-co i, .np-mv-talk-head i { font-style: normal; font-weight: 600; font-size: 0.85em; letter-spacing: 0.05em; color: var(--np-grey); }
+  .np-mv-nums { display: flex; justify-content: space-between; font-size: calc(10px * var(--s)); margin-top: 1px; }
+  .np-mv-trend { border-top: 2px solid var(--np-ink); padding-top: calc(7px * var(--s)); }
+  .np-mv-talk { padding: calc(6px * var(--s)) 0; border-top: 1px solid color-mix(in srgb, var(--np-ink) 22%, transparent); }
+  .np-mv-talk:first-of-type { border-top: none; padding-top: 0; }
+  .np-mv-talk-head { font-family: var(--np-sans); font-size: calc(11px * var(--s)); font-feature-settings: "lnum", "tnum"; }
+  .np-mv-talk-head .np-mkt-ch { margin-left: 4px; font-size: 0.92em; }
+  .np-mv-talk p { font-family: var(--np-body); font-size: calc(12.5px * var(--s)); line-height: 1.32; margin-top: 2px; text-wrap: pretty; }
+  .np-mv-src { font-family: var(--np-body); font-style: italic; font-size: calc(9.5px * var(--s)); color: var(--np-grey); }
+
   /* Footer: the edition box and the page count. */
   .np-foot {
     display: flex; justify-content: space-between; align-items: center; flex: none;
@@ -1887,7 +1930,7 @@
   .paper-entry { display: none; }
   body.matte .paper-entry {
     display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; width: calc(100% - 40px);
-    margin: 14px 20px 6px; padding: 10px 14px 11px; text-align: left; cursor: pointer;   /* 14px of paper either side: the rule above, the markets (8px of their own) below */
+    margin: 14px 20px 0; padding: 10px 14px 11px; text-align: left; cursor: pointer;   /* 14px of paper above (the closing rule of the masthead), the 16px of the lead below less the 3px shadow */
     background: var(--card); color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 70%, transparent);
     box-shadow: 3px 3px 0 color-mix(in srgb, var(--text) 18%, transparent);
     font: inherit;
@@ -4169,7 +4212,7 @@ function applyMarketTiles(tiles) {
     priceEl.textContent = price >= 10000
       ? price.toLocaleString("en-US", {maximumFractionDigits:0})
       : price.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
-    changeEl.textContent = `${up?"+":"−"}${Math.abs(pct).toFixed(2)}%`;
+    changeEl.textContent = `${up?"▲":"▼"}\u2009${Math.abs(pct).toFixed(2)}%`;
     changeEl.className = `market-tile-change ${up?"market-up":"market-down"}`;
     if (tile) tile.classList.remove("loading");
   });
@@ -4554,7 +4597,6 @@ function renderFeed(catMap) {
       <span class="masthead-date">${escHtml(dateStr)}</span>
       <div class="weather-widget" id="weatherWidget"><span class="weather-icon" id="weatherIcon"></span><span class="weather-temp" id="weatherTemp"></span></div>
     </div>
-  </header>
   <div class="market-row" id="marketRow">
     <div class="market-tile loading" id="mkt-dji">
       <div class="market-tile-name" id="mkt-dji-name">DIA</div>
@@ -4571,7 +4613,8 @@ function renderFeed(catMap) {
       <div class="market-tile-price" id="mkt-nq-price">—</div>
       <div class="market-tile-change" id="mkt-nq-change">—</div>
     </div>
-  </div>`;
+  </div>
+  </header>`;
 
   // The lead: the day's strongest event, in its best-read version.
   const [leadCluster, ...rest] = top;
@@ -5474,6 +5517,7 @@ const PREBUILT_MAX_AGE_MS = 36 * 60 * 60 * 1000;
 
 let PREBUILT_PAPERS = null;
 let PREBUILT_MARKETS = null;
+let PREBUILT_DESK = null;     // the paper's markets desk (build-feed.mjs marketsDesk)
 
 async function loadPrebuiltFeed() {
   try {
@@ -5621,6 +5665,7 @@ async function loadFeed() {
   if (prebuilt) {
     PREBUILT_PAPERS = prebuilt.papers || {};
     PREBUILT_MARKETS = prebuilt.markets || null;
+    PREBUILT_DESK = prebuilt.desk || null;
     if (prebuilt.deep?.length) PREBUILT_DEEP = prebuilt.deep;
     CAT_HALFLIFE = prebuilt.halfLife || {};
     SEAL_CHECK = prebuilt.sealCheck || null;
@@ -5930,9 +5975,9 @@ function renderReader(article) {
     : article.media
     ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">${{ audio: "🎧 A radio story — this is the text published with it", gallery: "▦ A gallery — its pictures and captions", quiz: "? A puzzle — its questions and clues" }[article.media] || "▶ A video story — this is the text published with it"} · <a href="${escHtml(article.url)}" target="_blank" rel="noopener">${{ audio: "Listen", gallery: "See the photos", quiz: "Play it" }[article.media] || "Watch"}</a></div>`
     : article.via
-    ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Licensed copy via ${escHtml(article.via)}</div>`
+    ? ""
     : article.fromBrowser && !article.partial
-    ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> From your browser</div>`
+    ? ""
     : article.archived && !article.partial
     ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Archived copy · Internet Archive, ${escHtml(new Date(article.archived + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", year: "numeric" }))}</div>`
     : article.partial
@@ -5946,9 +5991,11 @@ function renderReader(article) {
     : article.viaRss && article.rssNote
     ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">📡 ${escHtml(article.rssNote)}</div>`
     : article.viaRss
-    ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Via RSS feed</div>`
-    : `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Extracted</div>`;
+    ? ""
+    : "";
 
+  // Plain "it worked" confirmations (licensed copy, RSS, extracted…) aren't
+  // shown: they cost vertical space and tell the reader nothing to act on.
   html += `<div class="reader-body">
     ${pill}
     <h1 class="reader-headline" style="font-size:${Math.round(state.fontSize * 1.5)}px">${escHtml(article.headline || "")}</h1>
@@ -9663,7 +9710,7 @@ async function copyHeadlineLink() {
 //     fixed columns until the last word that fits, then the story jumps to
 //     an inside page, as a printed story does.
 const PAPER = (() => {
-  const VERSION = 1;
+  const VERSION = 3;   // 2: Markets, its own section; 3: its markets desk
   const TURN_MIN = 7 * 60 + 30;          // the edition turns at 7:30 a.m.
   const FONT_CSS = "https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Libre+Franklin:wght@500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,700;1,800;1,900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,600&display=swap";
 
@@ -9672,7 +9719,8 @@ const PAPER = (() => {
   const SECTIONS = [
     { key: "world",    name: "The World",    cats: ["World"],               letter: "A", tag: "Dispatches from abroad, and what they mean at home." },
     { key: "nation",   name: "The Nation",   cats: ["Politics"],            letter: "A", tag: "Washington, the courts and the country beyond them." },
-    { key: "business", name: "Business",     cats: ["Business", "Finance"], letter: "B", tag: "Markets, money and the companies that move them." },
+    { key: "business", name: "Business",     cats: ["Business"],            letter: "B", tag: "The companies, the deals and the people who run them." },
+    { key: "markets",  name: "Markets",      cats: ["Finance"],             letter: "B", tag: "Stocks, bonds, rates and the money that moves them." },
     { key: "tech",     name: "Technology",   cats: ["Technology", "AI"],    letter: "B", tag: "What is being built, and who it is built for." },
     { key: "science",  name: "Science",      cats: ["Science", "Space"],    letter: "C", tag: "From the lab bench to the launch pad." },
     { key: "sports",   name: "Sports",       cats: ["Sports"],              letter: "C", tag: "The scores, the stakes and the stories behind them." },
@@ -10020,6 +10068,11 @@ const PAPER = (() => {
       v: VERSION, date, no, vol, printedAt: new Date().toISOString(), feedAt: FEED_AT || "",
       lead: withStory(leadC.rep),
       top: top.map(c => storyRef(c.rep)),
+      // The closing quotes at press time, for the Markets page's table.
+      markets: (PREBUILT_MARKETS?.length ? PREBUILT_MARKETS : DB.get(MARKET_CACHE_KEY)?.tiles || [])
+        .filter(m => Number.isFinite(m.price) && Number.isFinite(m.pct))
+        .map(({ id, label, name, price, pct }) => ({ id, label, name: name || MARKET_NAMES[id] || label, price, pct })),
+      desk: PREBUILT_DESK && (PREBUILT_DESK.indexes?.length || PREBUILT_DESK.gainers?.length || PREBUILT_DESK.trending?.length) ? PREBUILT_DESK : null,
       sections: sections.map(s => ({
         key: s.key, name: s.name, tag: s.tag, letter: s.letter,
         lead: s.leadC ? withStory(s.leadC.rep) : null,
@@ -10403,9 +10456,32 @@ const PAPER = (() => {
     return page;
   }
 
+  // What each quote stands for, where the feed (built before names were
+  // published) gives only the ticker.
+  const MARKET_NAMES = { dji: "Dow", sp: "S&P 500", nq: "Nasdaq" };
+  // The markets table at the head of the Markets page: each quote, what
+  // it stands for, and the day's move, as the agate on a business page.
+  function marketTable(rows) {
+    const el = document.createElement("div");
+    el.className = "np-mkt";
+    const price = (v, unit) => unit === "%" ? `${v.toFixed(2)}%` : (unit === "$" ? "$" : "") + (v >= 10000 ? v.toLocaleString("en-US", { maximumFractionDigits: 0 })
+      : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    el.innerHTML = `<div class="np-label">The Markets <span class="np-mkt-when">at press time</span></div>
+      <div class="np-mkt-grid">${rows.map(m => `
+        <div class="np-mkt-row"><span class="np-mkt-name">${esc(m.name)}${m.label && m.label.toLowerCase() !== m.name.toLowerCase() ? ` <i>${esc(m.label)}</i>` : ""}</span>
+        <span class="np-mkt-px">${price(m.price, m.unit)}</span>
+        <span class="np-mkt-ch ${m.pct >= 0 ? "up" : "down"}">${m.pct >= 0 ? "▲" : "▼"}${Math.abs(m.pct).toFixed(2)}%</span></div>`).join("")}</div>`;
+    return el;
+  }
+
   // ── A section front ──
   function setSection(sec, width) {
     const page = makePage("section", sec.letter, { flag: sec.name, tag: sec.tag });
+    if (sec.key === "markets") {
+      const rows = ED.desk?.indexes?.length ? ED.desk.indexes.map(i => ({ name: i.name, price: i.value, pct: i.pct, unit: i.unit }))
+        : (ED.markets || []);
+      if (rows.length) page.main.before(marketTable(rows));
+    }
     const L = sec.lead;
     let briefsUsed = [];
     let box = null;
@@ -10431,6 +10507,31 @@ const PAPER = (() => {
     if (L?.full) pour(box, q);
     const rest = sec.briefs.filter(b => !briefsUsed.includes(b.link));
     return { page, q, rest };
+  }
+
+  // "On the Move": the markets desk's movers and talkers, on the page after
+  // the Markets front: the day's five biggest gainers and losers side by
+  // side, then the tickers traders are talking about and why.
+  function setMovers(letter) {
+    const D = ED.desk;
+    if (!D || !(D.gainers?.length || D.losers?.length || D.trending?.length)) return null;
+    const page = makePage("movers", letter, { flag: "On the Move", small: true, tag: "The biggest swings, and what traders are talking about." });
+    const pct = (v) => v == null ? "" : `<span class="np-mkt-ch ${v >= 0 ? "up" : "down"}">${v >= 0 ? "▲" : "▼"}${Math.abs(v).toFixed(1)}%</span>`;
+    const usd = (v) => "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const col = (title, list) => list?.length ? `<div class="np-mv-col"><div class="np-label">${title}</div>${list.map(q => `
+      <div class="np-mv-row"><div class="np-mv-co"><b>${esc(q.name)}</b> <i>${esc(q.sym)}</i></div><div class="np-mv-nums"><span class="np-mkt-px">${usd(q.price)}</span>${pct(q.pct)}</div></div>`).join("")}</div>` : "";
+    page.main.innerHTML = `<div class="np-mv">
+      <div class="np-mv-cols">${col("Biggest gainers", D.gainers)}${col("Biggest losers", D.losers)}</div>
+      ${D.trending?.length ? `<div class="np-mv-trend"><div class="np-label">Trending <span class="np-mkt-when">what traders are talking about</span></div>${D.trending.map(t => `
+        <div class="np-mv-talk"><div class="np-mv-talk-head"><b>${esc(t.name)}</b> <i>${esc(t.sym)}</i> ${pct(t.pct)}</div><p>${esc(t.why)}</p></div>`).join("")}</div>` : ""}
+      <div class="np-mv-src">Movers: companies worth $2 billion or more. Trending: Stocktwits. Prices at press time.</div>
+    </div>`;
+    // Whatever doesn't fit on the one page is left out, last talker first.
+    const box = page.main.querySelector(".np-mv");
+    const over = () => page.main.scrollHeight > page.main.clientHeight + 1;
+    while (over() && box.querySelector(".np-mv-talk")) [...box.querySelectorAll(".np-mv-talk")].pop().remove();
+    if (!box.querySelector(".np-mv-talk")) box.querySelector(".np-mv-trend")?.remove();
+    return page;
   }
 
   // "More in The World": the section's other stories, headline and deck.
@@ -10875,11 +10976,18 @@ const PAPER = (() => {
   // half a second on a phone, all of it forced layout). A newer setting,
   // from a resize or a change of type size, retires an older one mid-way.
   let setGen = 0;
+  let setCount = 0;        // pages in the last finished setting (0 while one is under way)
+  function setKey() {
+    const host = pagesEl();
+    return `${ED.date}|${host.clientWidth}x${host.clientHeight}|${(Math.max(0.9, Math.min(1.16, (Math.min(host.clientWidth, 720) / 390))) * (DB.get("paperScale", 1) || 1)).toFixed(3)}`;
+  }
   const breathe = () => globalThis.scheduler?.yield ? scheduler.yield() : new Promise(r => setTimeout(r, 0));
   async function setEdition() {
     const gen = ++setGen;
     const stale = () => gen !== setGen;
     const host = pagesEl();
+    TURN.reset();
+    setCount = 0;
     host.innerHTML = "";
     host.classList.add("setting");
     pages = []; labels = []; toc = [];
@@ -10941,6 +11049,10 @@ const PAPER = (() => {
       finishJumpLine(page, jump);
       if (!sec.lead || rest.length >= 2) {
         await breathe(); if (stale()) return false;
+        if (sec.key === "markets") {
+          const mv = setMovers(sec.letter);
+          if (mv) toc.push({ name: "On the Move", sub: [ED.desk.gainers?.[0] && `${ED.desk.gainers[0].name} leads the gainers`, ED.desk.trending?.[0] && `${ED.desk.trending[0].name} is trending`].filter(Boolean).join("; "), page: mv.index });
+        }
         const more = setMore(sec, sec.lead ? rest : sec.briefs);
         rest.forEach(b => where.set(b.id, more.index));
       }
@@ -10987,7 +11099,10 @@ const PAPER = (() => {
     if (inside) inside.innerHTML = insideList(toc.slice(2));
     pages.forEach(p => p.classList.remove("measuring"));
     host.classList.remove("setting");
-    setFor = `${ED.date}|${host.clientWidth}x${host.clientHeight}|${s}`;
+    // The same key open() makes, so opening the paper again doesn't set
+    // every page over again (it never matched: "1" against "1.000").
+    setFor = setKey();
+    setCount = pages.length;
     return true;
   }
 
@@ -11008,7 +11123,7 @@ const PAPER = (() => {
     pages[cur]?.classList.remove("on");
     cur = i;
     pages[cur].classList.add("on");
-    DB.set("paperPage", { date: ED.date, i: cur });
+    DB.set("paperPage", { date: ED.date, i: cur, n: pages.length });
     const r = root();
     r.style.setProperty("--np-p", `${((cur + 1) / pages.length * 100).toFixed(1)}%`);
     const pn = document.getElementById("npBarPage");
@@ -11083,9 +11198,7 @@ const PAPER = (() => {
       return;
     }
     document.getElementById("npPressNo").textContent = `No. ${ED.no}`;
-    const host = pagesEl();
-    const key = `${ED.date}|${host.clientWidth}x${host.clientHeight}|${(Math.max(0.9, Math.min(1.16, (Math.min(host.clientWidth, 720) / 390))) * (DB.get("paperScale", 1) || 1)).toFixed(3)}`;
-    if (setFor !== key) {
+    if (setFor !== setKey()) {
       pressing(true, "Setting the pages", 0.98);
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
       if (!await setEdition()) return;
@@ -11094,7 +11207,11 @@ const PAPER = (() => {
     const saved = DB.get("paperPage", null);
     cur = 0;
     pages.forEach(p => p.classList.remove("on"));
-    go(auto || returnTo ? (returnTo ? cur0 : 0) : (saved?.date === ED.date ? saved.i : 0), { quiet: true });
+    // The page kept, moved by as much as the paper has grown or shrunk if it
+    // was set again at another size; the back page only if it was the back.
+    const back = pages.length - 1;
+    const kept = (i, n) => !n || n === pages.length ? Math.min(i, back) : i >= n - 1 ? back : Math.min(back - 1, Math.round(i * pages.length / n));
+    go(auto ? 0 : returnTo ? kept(cur0, cur0n) : saved?.date === ED.date ? kept(saved.i, saved.n) : 0, { quiet: true });
     returnTo = false;
     DB.set("paperOpened", ED.date);
     if (!DB.get("paperHinted", false)) {
@@ -11105,13 +11222,14 @@ const PAPER = (() => {
       setTimeout(() => { h.hidden = true; }, 5000);
     }
   }
-  let cur0 = 0;
+  let cur0 = 0, cur0n = 0;
 
   function close() {
     const r = root();
     if (!r || r.hidden) return;
+    if (TURN.busy()) TURN.done();
     r.hidden = true;
-    r.classList.remove("mini-on");
+    r.classList.remove("mini-on", "bar-on", "contents-on");
     phone.classList.remove("paper-open");
     if (mendPending) { setFor = ""; mendPending = false; }
   }
@@ -11119,8 +11237,9 @@ const PAPER = (() => {
   // A story from the paper opens in the reader; leaving the reader comes
   // back to the same page.
   function readStory(url) {
-    cur0 = cur;
+    cur0 = cur; cur0n = pages.length;
     returnTo = true;
+    if (TURN.busy()) TURN.done();
     root().hidden = true;
     phone.classList.remove("paper-open");
     urlInput.value = url;
@@ -11396,6 +11515,10 @@ const PAPER = (() => {
       pages.forEach((pg, i) => pg.classList.toggle("np-near", i !== cur && Math.abs(i - cur) === 1));
       for (const [pg, r] of rigs) if (!want.includes(pg) && (!st || st.rig !== r)) { r.box.remove(); rigs.delete(pg); }
       const step = () => {
+        // Never while the pages are being set: a copy cut then is of a
+        // half-set page, and is kept, so every later turn of it showed the
+        // wrong page (comics and all) going over.
+        if (pagesEl().classList.contains("setting") || root().hidden) return;
         if (st) { idle = setTimeout(step, 250); return; }
         const r = want.map(rigFor).find(x => !rigDone(x));
         if (!r) return;
@@ -11403,6 +11526,18 @@ const PAPER = (() => {
         idle = setTimeout(() => requestAnimationFrame(step), 0);
       };
       idle = setTimeout(step, 300);
+    }
+    // Put down a turn without landing it: the paper is being closed or set
+    // again, so the page it was turning to may no longer be that page.
+    function reset() {
+      clearTimeout(idle);
+      cancelAnimationFrame(raf); raf = 0;
+      if (st) { st.leaf.classList.remove("np-leaf"); st.under?.classList.remove("np-under"); }
+      st = null;
+      if (layer) layer.classList.remove("on");
+      // Every copy goes: the pages they were cut from are being set again.
+      for (const r of rigs.values()) r.box.remove();
+      rigs.clear();
     }
 
     // ── Light ──
@@ -11777,7 +11912,9 @@ const PAPER = (() => {
       st = null;
       // Where it was going: set down at once, it goes where it was falling.
       const ahead = s.phi + s.phiV * 0.3 + (s.hand ? s.hand : 0);
-      const lies = s.mode === "fly" ? (ahead > PI / 2 ? PI : 0) : null;
+      // A turn asked for (a tap, a key, the contents) is a turn made, even
+      // cut short by the next one: two quick taps are two pages.
+      const lies = s.mode !== "fly" ? null : s.auto ? (s.dir > 0 ? PI : 0) : ahead > PI / 2 ? PI : 0;
       const turned = !s.resist && lies != null && lies === (s.dir > 0 ? PI : 0);
       if (turned) go(s.dir > 0 ? s.underIdx : s.leafIdx, { quiet: true });
       s.leaf.classList.remove("np-leaf");
@@ -11876,15 +12013,18 @@ const PAPER = (() => {
       const H = pagesEl().clientHeight;
       const s = dir > 0 ? start(cur, to, 1, H * 0.64) : start(to, cur, -1, H * 0.64);
       if (!s) { go(to); return; }
+      s.auto = true;
       haptic("tick");
       // Turned by hand: lifted past upright, then left to fall.
       if (dir > 0) fly(0, -0.06 * H, 1);
       else fly(0, -0.06 * H, -1);
     }
     return {
-      grab, move, release, flip, prepare,
+      grab, move, release, flip, prepare, reset,
       busy: () => !!st,
-      flying: () => !!st && st.mode === "fly",
+      // In the air: not once it has come down, settling on its cushion of
+      // air; a finger then finds a page lying there, not one to catch.
+      flying: () => !!st && st.mode === "fly" && !st.landed,
       dragging: () => !!st && st.mode === "drag",
       done: () => finish(true),
       forget: (page) => { const r = rigs.get(page); if (r) { r.box.remove(); rigs.delete(page); } },
@@ -11931,6 +12071,7 @@ const PAPER = (() => {
       x0 = t.clientX; y0 = t.clientY; t0 = e.timeStamp; swiped = false; axis = null; dragY = 0;
       inReel = !!e.target.closest?.(".np-reel");
       inScroll = e.target.closest?.(".np-funnies") || null;
+      if (TURN.busy() && !TURN.flying() && !TURN.dragging()) TURN.done();   // come down: set it down for good
       if (TURN.flying() && !r.classList.contains("zoom-on")) {
         // A page in the air is caught where it is.
         TURN.grab(0, t.clientX, t.clientY, t.clientX, t.clientY);
@@ -12026,6 +12167,7 @@ const PAPER = (() => {
       if (e.pointerType !== "mouse" || e.button !== 0 || busy() || r.classList.contains("zoom-on")) return;
       if (e.target.closest(".np-bar, .np-reel, .np-funnies, #npMini, #npSheet")) return;
       mouse = { x0: e.clientX, y0: e.clientY, on: false };
+      if (TURN.busy() && !TURN.flying() && !TURN.dragging()) TURN.done();
       if (TURN.flying()) { TURN.grab(0, e.clientX, e.clientY, e.clientX, e.clientY); mouse.on = true; swiped = true; }
     });
     window.addEventListener("pointermove", e => {
@@ -12058,9 +12200,24 @@ const PAPER = (() => {
       const seen = (reel.scrollLeft + reel.clientWidth) / reel.scrollWidth;
       reel.parentElement.querySelector(".np-reel-bar")?.style.setProperty("--seen", `${Math.min(100, seen * 100).toFixed(1)}%`);
     }, { capture: true, passive: true });
+    // A tap that changes what is under the finger (the bar or the contents
+    // put up, another page jumped to, a story opened): a second tap close
+    // behind it is the same tap again, not a tap on what appeared, which is
+    // how a double tap at the top closed the paper (the bar's Close came up
+    // under the second tap) or opened a story on the page jumped to. Right
+    // behind a page turn, it is another turn.
+    let lastAct = { t: -1e9, kind: "" };
+    const acted = (kind, at) => { lastAct = { t: at, kind }; };
     r.addEventListener("click", e => {
       if (swiped) { swiped = false; return; }
       const t = e.target;
+      if (!r.classList.contains("zoom-on") && e.timeStamp - lastAct.t < 450) {
+        if (lastAct.kind !== "turn" || r.classList.contains("pressing")) return;
+        if (!t.closest(".np-bar, .np-reel") && !r.classList.contains("contents-on") && !r.classList.contains("mini-on")) {
+          const rc = r.getBoundingClientRect();
+          turn(e.clientX - rc.left < rc.width * 0.33 ? -1 : 1, e.timeStamp); acted("turn", e.timeStamp); return;
+        }
+      }
       if (r.classList.contains("zoom-on")) {
         // A double tap brings the picture in (or back); a single one, held
         // at its own size, puts it down.
@@ -12089,13 +12246,13 @@ const PAPER = (() => {
         if (g) turnTo(Number(g.dataset.goto));
         return;
       }
-      if (act === "mini") { haptic("light"); showMini(); return; }
+      if (act === "mini") { haptic("light"); showMini(); acted("menu", e.timeStamp); return; }
       if (act === "chess") {
         const el = t.closest(".np-chess");
         if (el && t.closest(".np-board")) { haptic("tick"); TURN.forget(el.closest(".np-page")); chessShow(el, (Number(el.dataset.step) + 1) % (ED.chess.steps.length + 1)); return; }
       }
       if (act === "close") { close(); return; }
-      if (act === "contents") { r.classList.contains("contents-on") ? r.classList.remove("contents-on") : showContents(); return; }
+      if (act === "contents") { r.classList.contains("contents-on") ? r.classList.remove("contents-on") : showContents(); acted("menu", e.timeStamp); return; }
       if (act === "size") { cycleSize(); return; }
       if (t.closest(".np-bar")) return;
       if (t.closest(".np-reel")) return;
@@ -12108,22 +12265,23 @@ const PAPER = (() => {
         const dir = x < rect.width * 0.33 ? -1 : 1;
         const paging = !r.classList.contains("bar-on") && y >= rect.height * 0.11 &&
           (x < Math.min(64, rect.width * 0.17) || (e.timeStamp - lastTurn.t < 1000 && lastTurn.dir === dir));
-        if (paging && !r.classList.contains("pressing")) { turn(dir, e.timeStamp); return; }
+        if (paging && !r.classList.contains("pressing")) { turn(dir, e.timeStamp); acted("turn", e.timeStamp); return; }
       }
       const goto = t.closest("[data-goto]");
-      if (goto && goto.dataset.goto !== "") { r.classList.remove("contents-on", "bar-on"); turnTo(Number(goto.dataset.goto)); return; }
+      if (goto && goto.dataset.goto !== "") { r.classList.remove("contents-on", "bar-on"); turnTo(Number(goto.dataset.goto)); acted("jump", e.timeStamp); return; }
       if (r.classList.contains("contents-on")) return;
       const read = t.closest("[data-read]");
       if (read) { readStory(read.dataset.read); return; }
       const z = t.closest("[data-zoom]");
-      if (z) { haptic("light"); zoom(z); return; }
+      if (z) { haptic("light"); zoom(z); acted("zoom", e.timeStamp); return; }
       if (r.classList.contains("pressing")) return;
       // Kindle's zones: the top for the menu, the left edge back, the rest forward.
       const rect = r.getBoundingClientRect();
       const x = e.clientX - rect.left, y = e.clientY - rect.top;
-      if (r.classList.contains("bar-on")) { r.classList.remove("bar-on"); return; }
-      if (y < rect.height * 0.11) { r.classList.add("bar-on"); return; }
+      if (r.classList.contains("bar-on")) { r.classList.remove("bar-on"); acted("menu", e.timeStamp); return; }
+      if (y < rect.height * 0.11) { r.classList.add("bar-on"); acted("menu", e.timeStamp); return; }
       turn(x < rect.width * 0.33 ? -1 : 1, e.timeStamp);
+      acted("turn", e.timeStamp);
     });
     document.addEventListener("keydown", e => {
       if (r.hidden || r.classList.contains("pressing")) return;
@@ -12143,7 +12301,10 @@ const PAPER = (() => {
       if (r.hidden || !ED) return;
       clearTimeout(rt);
       rt = setTimeout(async () => {
-        const frac = pages.length ? cur / pages.length : 0;
+        // Where the reader was, in the last paper finished: a setting still
+        // under way has only some of its pages, which sent this to the end.
+        if (!setCount) return;
+        const frac = cur / setCount;
         pressing(true, "Setting the pages", 0.98);
     const done = await setEdition();
     if (!done) return;
@@ -12160,7 +12321,8 @@ const PAPER = (() => {
     const now = DB.get("paperScale", 1);
     const next = sizes[(sizes.indexOf(now) + 1) % sizes.length] || 1;
     DB.set("paperScale", next);
-    const frac = cur / Math.max(1, pages.length);
+    if (!setCount) return;
+    const frac = cur / setCount;
     pressing(true, "Setting the pages", 0.98);
     const done = await setEdition();
     if (!done) return;
