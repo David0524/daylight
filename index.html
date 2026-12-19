@@ -10337,7 +10337,15 @@ const PAPER = (() => {
   }
 
   // Sets the whole edition for this screen.
-  function setEdition() {
+  // Setting is done a section at a time, handing the main thread back
+  // between them, so the phone never freezes for the whole edition (some
+  // half a second on a phone, all of it forced layout). A newer setting,
+  // from a resize or a change of type size, retires an older one mid-way.
+  let setGen = 0;
+  const breathe = () => globalThis.scheduler?.yield ? scheduler.yield() : new Promise(r => setTimeout(r, 0));
+  async function setEdition() {
+    const gen = ++setGen;
+    const stale = () => gen !== setGen;
     const host = pagesEl();
     host.innerHTML = "";
     host.classList.add("setting");
@@ -10355,8 +10363,10 @@ const PAPER = (() => {
     const front = setFrontPage(width);
     where.set(ED.lead.id, front.page.index);
     toc.push({ name: "Front Page", sub: ED.lead.title, page: 0 });
+    await breathe(); if (stale()) return false;
     const brief = setBriefing();
     toc.push({ name: "The Briefing", sub: "The day's biggest stories, in a minute", page: brief.index });
+    await breathe(); if (stale()) return false;
     const leadJump = front.q.length ? setJumps(ED.lead, front.q, "A", front.page, "Front Page") : null;
     finishJumpLine(front.page, leadJump);
     // The front page's story continues inside, but those pages are still the front's.
@@ -10364,17 +10374,21 @@ const PAPER = (() => {
     if (leadJump) for (let i = leadJump.index; i < pages.length; i++) owner[i] = 0;
 
     for (const sec of ED.sections) {
+      await breathe(); if (stale()) return false;
       const { page, q, rest } = setSection(sec, width);
       toc.push({ name: sec.name, sub: sec.lead?.title || sec.briefs[0]?.title || "", page: page.index });
       if (sec.lead) where.set(sec.lead.id, page.index);
       sec.briefs.forEach(b => where.set(b.id, page.index));
+      await breathe(); if (stale()) return false;
       const jump = q.length ? setJumps(sec.lead, q, sec.letter, page, sec.name) : null;
       finishJumpLine(page, jump);
       if (!sec.lead || rest.length >= 2) {
+        await breathe(); if (stale()) return false;
         const more = setMore(sec, sec.lead ? rest : sec.briefs);
         rest.forEach(b => where.set(b.id, more.index));
       }
     }
+    await breathe(); if (stale()) return false;
     const alm = setAlmanac();
     toc.push({ name: "The Almanac", sub: [ED.almanac.word && `Word of the day: ${ED.almanac.word.word}`, ED.almanac.exercise?.kind === "experiment" ? "a thought experiment" : "today's prompt"].filter(Boolean).join(", "), page: alm });
     const com = setComics(width);
@@ -10411,6 +10425,7 @@ const PAPER = (() => {
     pages.forEach(p => p.classList.remove("measuring"));
     host.classList.remove("setting");
     setFor = `${ED.date}|${host.clientWidth}x${host.clientHeight}|${s}`;
+    return true;
   }
 
   function finishJumpLine(page, to) {
@@ -10507,7 +10522,7 @@ const PAPER = (() => {
     if (setFor !== key) {
       pressing(true, "Setting the pages", 0.98);
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
-      setEdition();
+      if (!await setEdition()) return;
     }
     pressing(false);
     const saved = DB.get("paperPage", null);
@@ -10856,9 +10871,12 @@ const PAPER = (() => {
     window.addEventListener("resize", () => {
       if (r.hidden || !ED) return;
       clearTimeout(rt);
-      rt = setTimeout(() => {
+      rt = setTimeout(async () => {
         const frac = pages.length ? cur / pages.length : 0;
-        setEdition();
+        pressing(true, "Setting the pages", 0.98);
+    const done = await setEdition();
+    if (!done) return;
+    pressing(false);
         cur = 0;
         go(Math.round(frac * pages.length), { quiet: true });
       }, 300);
@@ -10866,13 +10884,16 @@ const PAPER = (() => {
   }
 
   // Three sizes of type, as a paper's large-print edition.
-  function cycleSize() {
+  async function cycleSize() {
     const sizes = [1, 1.1, 0.92];
     const now = DB.get("paperScale", 1);
     const next = sizes[(sizes.indexOf(now) + 1) % sizes.length] || 1;
     DB.set("paperScale", next);
     const frac = cur / Math.max(1, pages.length);
-    setEdition();
+    pressing(true, "Setting the pages", 0.98);
+    const done = await setEdition();
+    if (!done) return;
+    pressing(false);
     cur = 0;
     go(Math.round(frac * pages.length), { quiet: true });
   }
@@ -10904,6 +10925,9 @@ const PAPER = (() => {
     if (DB.get("paperOpened", "") === editionDate()) return;
     if (new URLSearchParams(location.search).get("read")) return;
     if (state.view !== "idle" || activeTab !== "feed") return;
+    // Someone already reading down the feed isn't stopped by the paper
+    // landing on top of it: it waits on its card instead.
+    if (scrollArea.scrollTop > 40) return;
     open({ auto: true });
   }
 
