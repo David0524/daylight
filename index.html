@@ -6286,9 +6286,9 @@ function renderReader(article) {
     : article.media
     ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">${{ audio: "🎧 A radio story — this is the text published with it", gallery: "▦ A gallery — its pictures and captions", quiz: "? A puzzle — its questions and clues" }[article.media] || "▶ A video story — this is the text published with it"} · <a href="${escHtml(article.url)}" target="_blank" rel="noopener">${{ audio: "Listen", gallery: "See the photos", quiz: "Play it" }[article.media] || "Watch"}</a></div>`
     : article.via
-    ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Licensed copy via ${escHtml(article.via)}</div>`
+    ? ""
     : article.fromBrowser && !article.partial
-    ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> From your browser</div>`
+    ? ""
     : article.archived && !article.partial
     ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Archived copy · Internet Archive, ${escHtml(new Date(article.archived + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", year: "numeric" }))}</div>`
     : article.partial
@@ -6302,9 +6302,11 @@ function renderReader(article) {
     : article.viaRss && article.rssNote
     ? `<div class="reader-meta-pill" style="background:var(--input-bg);color:var(--sub)">📡 ${escHtml(article.rssNote)}</div>`
     : article.viaRss
-    ? `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Via RSS feed</div>`
-    : `<div class="reader-meta-pill"><span style="color:var(--green)">✓</span> Extracted</div>`;
+    ? ""
+    : "";
 
+  // Plain "it worked" confirmations (licensed copy, RSS, extracted…) aren't
+  // shown: they cost vertical space and tell the reader nothing to act on.
   html += `<div class="reader-body">
     ${pill}
     <h1 class="reader-headline" style="font-size:${Math.round(state.fontSize * 1.5)}px">${escHtml(article.headline || "")}</h1>
