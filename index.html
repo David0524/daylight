@@ -1658,23 +1658,22 @@
   .np-pn { cursor: pointer; padding: 6px 0 6px 14px; margin: -6px 0; }
   .np-minitoc {
     position: absolute; z-index: 5; right: var(--np-m); bottom: calc(var(--safe-bottom) + 34px);
-    width: min(300px, calc(100vw - 2 * var(--np-m))); max-height: min(62vh, 520px); overflow-y: auto; overscroll-behavior: contain;
-    touch-action: pan-y; padding: 8px 12px 6px; display: none;
+    width: min(210px, calc(100vw - 2 * var(--np-m))); max-height: min(62vh, 520px); overflow-y: auto; overscroll-behavior: contain;
+    touch-action: pan-y; padding: 6px 10px 2px; display: none;
     background: var(--bg); border: 1px solid var(--np-ink); box-shadow: 3px 3px 0 color-mix(in srgb, var(--np-ink) 18%, transparent);
   }
   .np.mini-on .np-minitoc { display: block; animation: npMini 0.16s ease-out; }
   @keyframes npMini { from { opacity: 0; transform: translateY(6px); } }
-  .np-minitoc h4 { font-family: var(--np-sans); font-weight: 800; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--np-grey); padding-bottom: 5px; border-bottom: 1.5px solid var(--np-ink); }
-  .np-mt { padding: 7px 0 8px; border-bottom: 0.5px solid var(--np-hair); }
-  .np-mt:last-child { border-bottom: 0; }
-  .np-mt b { display: block; font-family: var(--np-head); font-weight: 700; font-size: 15px; line-height: 1.15; cursor: pointer; }
-  .np-mt.here b { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.25px; }
-  .np-mt div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-  .np-mt div span {
-    min-width: 34px; padding: 5px 4px; text-align: center; cursor: pointer;
-    font-family: var(--np-sans); font-weight: 700; font-size: 10.5px; letter-spacing: 0.06em; border: 1px solid var(--np-hair);
+  .np-minitoc h4 { font-family: var(--np-sans); font-weight: 800; font-size: 8.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--np-grey); padding-bottom: 4px; border-bottom: 1.25px solid var(--np-ink); }
+  .np-mt {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 10px; cursor: pointer;
+    padding: 5px 0; border-bottom: 0.5px solid var(--np-hair);
   }
-  .np-mt div span.on { background: var(--np-ink); color: var(--bg); border-color: var(--np-ink); }
+  .np-mt:last-child { border-bottom: 0; }
+  .np-mt b { font-family: var(--np-head); font-weight: 700; font-size: 14px; line-height: 1.2; }
+  .np-mt span { font-family: var(--np-sans); font-weight: 700; font-size: 9.5px; letter-spacing: 0.08em; color: var(--np-grey); }
+  .np-mt.here b { text-decoration: underline; text-underline-offset: 2.5px; text-decoration-thickness: 1.25px; }
+  .np-mt.here span { color: var(--np-ink); }
   .np-sheet h3 { font-family: var(--np-head); font-style: italic; font-weight: 900; font-size: 30px; border-bottom: 2px solid var(--np-ink); padding-bottom: 6px; margin-bottom: 4px; }
   .np-toc { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 11px 0; border-bottom: 0.5px solid var(--np-hair); cursor: pointer; }
   .np-toc b { font-family: var(--np-head); font-weight: 700; font-size: 19px; }
@@ -10635,12 +10634,10 @@ const PAPER = (() => {
 
   function showMini() {
     const box = document.getElementById("npMini");
-    box.innerHTML = `<h4>In this edition · Page ${labels[cur]}</h4>` + toc.map((t, k) => {
+    box.innerHTML = `<h4>Sections · Page ${labels[cur]}</h4>` + toc.map((t, k) => {
       const next = toc[k + 1]?.page ?? pages.length;
       const here = owner[cur] != null ? owner[cur] === k : cur >= t.page && cur < next;
-      const chips = [];
-      for (let i = t.page; i < next; i++) chips.push(`<span data-goto="${i}"${i === cur ? ' class="on"' : ""}>${labels[i]}</span>`);
-      return `<section class="np-mt${here ? " here" : ""}"><b data-goto="${t.page}">${esc(t.name)}</b>${chips.length > 1 ? `<div>${chips.join("")}</div>` : ""}</section>`;
+      return `<div class="np-mt${here ? " here" : ""}" data-goto="${t.page}"><b>${esc(t.name)}</b><span>${labels[t.page]}</span></div>`;
     }).join("");
     root().classList.remove("bar-on");
     root().classList.add("mini-on");
