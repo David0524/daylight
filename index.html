@@ -342,7 +342,11 @@
   .glare-ink img, .glare-ink picture, .glare-ink video, .glare-ink svg, .glare-ink figure, .glare-ink iframe, .glare-ink hr { visibility: hidden !important; }
   /* Under a bright sky, the whole page: paper to its whitest, ink to black,
      every stroke a little heavier. */
-  body.matte.glare-sun { --bg: oklch(98.5% 0.008 84); --text: #000; }
+  /* The whitest pixel the screen has. A search over every page and ink shade
+     under a sky's veil ranked pure white on black first; the faint warm tint
+     cost about a tenth of the glare the words could take, and under that much
+     reflected light the tint cannot be seen anyway. */
+  body.matte.glare-sun { --bg: #fff; --text: #000; }
   body.matte.glare-sun .phone { -webkit-text-stroke: 0.95px currentColor; }
   /* Photos: the sky's reflection is added to every pixel, and it drowns the
      shadows first (the eye reads ratios, and a dark pixel's ratio is the one a
