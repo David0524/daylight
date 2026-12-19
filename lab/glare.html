@@ -36,6 +36,16 @@
   .legend { display: flex; gap: 10px; padding: 0 14px 12px; font-size: 12px; color: var(--mute); flex-wrap: wrap; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   .hdr { padding: 0 14px 14px; }
+  .rows { display: grid; gap: 8px; }
+  .row { display: grid; grid-template-columns: 1.4em 1fr 5.5em; align-items: center; gap: 8px; font-size: 13px; }
+  .row em { font-style: normal; color: var(--mute); font-size: 12px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; height: 64px; border-radius: 8px; overflow: hidden; }
+  .split > i { background: #fff; display: grid; place-items: center; }
+  .split .hd { position: relative; background: #fff; display: grid; place-items: center; overflow: hidden; }
+  .split .hd video, .split .hd img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; dynamic-range-limit: no-limit; }
+  .split.words > i, .split.words .hd { background: #efe6d6; }
+  .split.words span { font: 13px/1.25 Georgia, serif; color: #3a332b; padding: 0 8px; position: relative; }
+  .split .mult { mix-blend-mode: multiply; }
   .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .swatch { border-radius: 8px; height: 110px; display: grid; place-items: end start; padding: 8px; font-size: 12px; color: #333; overflow: hidden; position: relative; }
   .swatch video, .swatch img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -106,15 +116,22 @@
       <div class="controls"><button class="btn" id="sweepBtn">Run the sweep</button></div>
       <div id="sweep">Every tilt, lamp and eye position in a room, against the app's camera guess.</div>
     </div>
-    <div class="panel"><h2>Can this phone go brighter than white?</h2>
+    <div class="panel" id="hdrPanel"><h2>Can this phone go brighter than white?</h2>
       <div class="hdr">
-        <div class="swatches">
-          <div class="swatch" style="background:#fff"><span>1 · Page white</span></div>
-          <div class="swatch" style="background:#fff"><video src="../textures/hdr-white.mp4" muted playsinline autoplay loop></video><span>2 · HDR white</span></div>
-          <div class="swatch words" style="background:#efe6d6"><span>3 · Words on the Day paper, as drawn today.</span></div>
-          <div class="swatch words" style="background:#efe6d6"><span>4 · Words on the Day paper, brightened past white.</span><video class="mult" src="../textures/hdr-white.mp4" muted playsinline autoplay loop></video></div>
+        <p class="cap" style="padding:0 0 10px">Set the brightness to about half (HDR has the most room there, least at full), then press Start. Each row is split: the left half is the page's own white, the right half one way of asking for brighter.</p>
+        <button class="btn" id="hdrStart" style="margin-bottom:12px">Start the test</button>
+        <div class="rows">
+          <div class="row"><b>A</b><div class="split"><i></i><div class="hd"><video data-src="../textures/hdr-white.mp4" muted playsinline loop></video></div></div><em>—</em></div>
+          <div class="row"><b>B</b><div class="split"><i></i><div class="hd"><video data-src="../textures/hdr-white-hlg.mp4" muted playsinline loop></video></div></div><em>—</em></div>
+          <div class="row"><b>C</b><div class="split"><i></i><div class="hd"><img data-src="../textures/hdr-white.avif" alt=""></div></div><em>—</em></div>
+          <div class="row"><b>D</b><div class="split"><i></i><div class="hd"><img data-src="../textures/hdr-white.png" alt=""></div></div><em>—</em></div>
         </div>
-        <div class="cap" style="padding:8px 0 0">Look at these on your phone. If 2 is brighter than 1, the screen can show light past the page's white. If 4's paper is brighter than 3's and its words stay dark, the app can brighten the page under a reflection without touching the words.</div>
+        <p class="cap" style="padding:12px 0 8px">And over words: the right half of each is the Day paper multiplied by that same white.</p>
+        <div class="rows">
+          <div class="row"><b>B</b><div class="split words"><i><span>The order changing the name came amid</span></i><div class="hd"><span>The order changing the name came amid</span><video class="mult" data-src="../textures/hdr-white-hlg.mp4" muted playsinline loop></video></div></div><em></em></div>
+          <div class="row"><b>C</b><div class="split words"><i><span>The order changing the name came amid</span></i><div class="hd"><span>The order changing the name came amid</span><img class="mult" data-src="../textures/hdr-white.avif" alt=""></div></div><em></em></div>
+        </div>
+        <p class="cap" style="padding:10px 0 0">Tell me which letters (A to D) have a brighter right half, and whether the words test shows brighter paper with dark words.</p>
       </div>
     </div>
   </div>
@@ -543,6 +560,22 @@ function reflectAt(F, Eg, L) {
   return F.local(Eg.clone().addScaledVector(t, s));
 }
 
+
+// ── The HDR test: started by a tap, as a phone wants before it plays video.
+document.getElementById("hdrStart").onclick = () => {
+  for (const row of document.querySelectorAll("#hdrPanel .row")) {
+    const m = row.querySelector("video, img"), out = row.querySelector("em");
+    const say = (t) => { if (out) out.textContent = t; };
+    if (m.tagName === "VIDEO") {
+      m.src = m.dataset.src;
+      m.onerror = () => say("can't play");
+      m.play().then(() => say("playing"), () => say("can't play"));
+    } else {
+      m.onload = () => say("shown"); m.onerror = () => say("can't show");
+      m.src = m.dataset.src;
+    }
+  }
+};
 resize(); update(); loop();
 // The eye's view only changes with the scene.
 setInterval(() => eyeR.render(scene, eyeCam), 500);

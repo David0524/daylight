@@ -344,7 +344,10 @@
      black. On a screen without HDR the white is plain white and the
      multiply changes nothing. */
   .glare-boost { display: none; }
-  body.matte.glare-on .glare-boost {
+  /* Off until the HDR test in lab/glare.html shows a phone lifts this
+     white past the page's white: where it can't, the white is tone-mapped
+     down to a grey, and multiplying by grey would darken the paper. */
+  body.matte.glare-on.hdr-ok .glare-boost {
     display: block; position: absolute; left: 0; top: 0; z-index: 2147482998; pointer-events: none;
     width: var(--lens-d, 300px); height: var(--lens-d, 300px); border-radius: 50%; overflow: hidden;
     mix-blend-mode: multiply;
