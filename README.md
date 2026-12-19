@@ -208,7 +208,8 @@ reports which read in full; the **Paste survey** workflow runs it on Actions.
 
 ## The morning paper
 
-In the Day theme (the paper one) the app also prints a newspaper, *The
+In the Day theme (the paper one, and the app's default; the theme button steps
+through Day, Light, Dim and Dark in that order) the app also prints a newspaper, *The
 Daylight*, once a day. It's set to the phone's own page, the way an e-reader
 sets a periodical: you turn pages, you don't scroll.
 
@@ -241,9 +242,6 @@ same page. In the paper:
 
 - Gestures stand in where a phone can be more like a paper than a static
   page can:
-  - **Swipe up** follows a story from where it starts to its "Continued on
-    Page …" pages, one by one, and from its end back to where it began. A
-    label shows where the swipe leads.
   - **Pull down** puts the paper down: it slides away over Today.
   - **Press and hold** a story (its text, headline or brief) to clip it
     into Saved, with a dashed cut line around it; hold again to take it out.
@@ -266,8 +264,9 @@ paragraph. A paragraph that won't fit is split at the last word that does
 The front page shrinks its photo, then drops a secondary story, until the lead
 has room to open. A change of screen size or type size re-sets the edition. The Day theme's
 matte finish (the still etched sheet and the dot screen on photographs) lies
-over the paper as over the rest of the app; comics are exempt from the dot
-screen, as line art is printed solid.
+over the paper as over the rest of the app, comics included: they print
+grey through the same dot screen as the photographs, and only the zoom view
+shows them clean.
 
 **Where its parts come from.**
 
