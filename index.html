@@ -11659,7 +11659,11 @@ const PAPER = (() => {
         const paper = paperLayers(page);
         const [open, close] = await frame(page, W, H, paper.map(l => l.raw));
         const body = new XMLSerializer().serializeToString(copy);
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * k}" height="${H * k}" viewBox="0 0 ${W} ${H}"><foreignObject x="0" y="0" width="${W}" height="${H}">`
+        // At the page's own size, so the page is laid out at the width it
+        // has (its breakpoints), and drawn at k times that by drawImage,
+        // which draws an SVG afresh at the size asked: a viewBox does the
+        // same in Chrome, but Safari leaves the HTML in it at 1×.
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject x="0" y="0" width="${W}" height="${H}">`
           + `<div xmlns="http://www.w3.org/1999/xhtml" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px"><style>${css.replace(/<\/style/gi, "<\\/style")}${paper.length ? ".np .np-turn-copy,.np .np-turn-copy::before{background-image:none!important}" : ""}</style>${open}${body}${close}</div></foreignObject></svg>`;
         const img = new Image();
         // (As data, not a blob: an SVG with HTML in it, from a blob, is one
@@ -11676,6 +11680,10 @@ const PAPER = (() => {
           x.clearRect(0, 0, c.width, c.height);
           x.drawImage(img, 0, 0, c.width, c.height);
         }
+        // The picture must reach its far corner: a browser that drew the
+        // page smaller than asked (Safari, scaling an SVG's viewBox) has
+        // given a picture with a hole in it, and a turn of it would show.
+        if (!x.getImageData(c.width - 2, c.height - 2, 1, 1).data[3]) throw new Error("page picture came out short");
         // The grain, where the page was drawn on plain paper: every pixel
         // taken in the proportion the grain takes the paper there. Paper
         // comes out as the grained sheet, ink stays ink, and a picture
@@ -11741,7 +11749,9 @@ const PAPER = (() => {
         return spec - 0.66 * pow(dark, 1.1);
       }
       void main() {
-        vec3 c = texture2D(uTex, vUv).rgb;
+        // Where the picture has nothing, plain paper: never a hole.
+        vec4 tx = texture2D(uTex, vUv);
+        vec3 c = mix(uPaper, tx.rgb, tx.a);
         if (vT > 1.5707963) c = mix(c, uPaper, 0.87);
         float v = vT > 0.0 ? shade(vT) - shade(0.0) : 0.0;
         if (vB >= 0.0) v -= 0.13 * clamp(1.0 - vB / uSpan, 0.0, 1.0);
