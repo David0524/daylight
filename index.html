@@ -367,6 +367,33 @@
   body.matte .glass::before { display: none; }
 
   html, body { height: 100%; background-color: var(--shell); }
+
+  /* ── The door ── */
+  #gate { display: none; }
+  html.locked #gate {
+    display: grid; place-items: center; position: fixed; inset: 0; z-index: 2147483000;
+    background: #ece6da; color: #26221e; padding: 24px;
+    padding-bottom: max(24px, env(safe-area-inset-bottom)); padding-top: max(24px, env(safe-area-inset-top));
+  }
+  html.locked body > :not(#gate):not(script) { visibility: hidden; }
+  .gate-card { width: min(300px, 100%); display: flex; flex-direction: column; align-items: stretch; text-align: center; margin-bottom: 12vh; }
+  .gate-name { font-family: 'UnifrakturMaguntia', 'Old English Text MT', serif; font-size: 46px; line-height: 1.1; }
+  .gate-rule { border-top: 2.5px solid currentColor; border-bottom: 1px solid currentColor; height: 5px; margin: 8px 0 22px; }
+  .gate-label { font: 700 10px/1 system-ui, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 8px; }
+  #gatePass {
+    font: 17px/1.2 Georgia, serif; text-align: center; padding: 11px 12px; border-radius: 0;
+    border: 1px solid currentColor; background: transparent; color: inherit; -webkit-appearance: none; appearance: none;
+  }
+  #gatePass:focus { outline: 2px solid currentColor; outline-offset: 1px; }
+  #gateGo {
+    margin-top: 10px; padding: 12px; border: 0; border-radius: 0; background: #26221e; color: #ece6da;
+    font: 700 11px/1 system-ui, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer;
+  }
+  #gateGo:disabled { opacity: 0.55; }
+  .gate-msg { margin-top: 14px; min-height: 2.6em; font: italic 13px/1.3 Georgia, serif; opacity: 0.75; }
+  .gate-msg.bad { opacity: 1; font-style: normal; }
+  .gate-card.shake { animation: gate-shake 0.36s; }
+  @keyframes gate-shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
   ::selection { background: var(--highlight); color: inherit; }
 
   /* A pen-drawn rule: one stroke, thicker in places, with round ends. Used as
@@ -1819,6 +1846,34 @@
 </style>
 </head>
 <body>
+
+<!-- The door: the first time the app is opened on a device it asks for
+     the password, once. The password is the book key: it opens the Daily
+     Stoic, and the sealed stories too if it is also their key. Kept on the
+     device from then on (localStorage, mirrored to IndexedDB, and the
+     browser asked to keep both), so it is never asked for again there. -->
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateName">
+  <form class="gate-card" id="gateForm" autocomplete="on">
+    <div class="gate-name" id="gateName">The Daylight</div>
+    <div class="gate-rule"></div>
+    <label class="gate-label" for="gatePass">Password</label>
+    <input type="text" name="username" value="daylight" autocomplete="username" hidden>
+    <input id="gatePass" name="password" type="password" autocomplete="current-password"
+           spellcheck="false" autocapitalize="off" enterkeyhint="go" required>
+    <button type="submit" id="gateGo">Open</button>
+    <div class="gate-msg" id="gateMsg" aria-live="polite">Asked once on this device, then never again.</div>
+  </form>
+</div>
+<script>
+  try { if (!JSON.parse(localStorage.getItem("bookKey") || '""')) document.documentElement.classList.add("locked"); }
+  catch { document.documentElement.classList.add("locked"); }
+  // The door's nameplate in the paper's own blackletter: just these letters.
+  if (document.documentElement.classList.contains("locked")) {
+    const l = document.createElement("link"); l.rel = "stylesheet";
+    l.href = "https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&text=The%20Daylight&display=block";
+    document.head.appendChild(l);
+  }
+</script>
 
 <div class="phone at-top" id="phone" data-view="idle" data-tab="feed">
   <!-- Scroll edge effects: content fades and softens under the floating bars,
@@ -9151,13 +9206,13 @@ async function saveSealKey() {
   const el = document.getElementById("sealStatus");
   const set = (kind, msg) => { if (el) { el.className = "worker-status " + kind; el.textContent = msg; } };
   const raw = (input?.value || "").trim();
-  if (!raw) { DB.set("sealKey", ""); set("busy", "Cleared."); return; }
+  if (!raw) { DB.set("sealKey", ""); KEEP.set("sealKey", ""); set("busy", "Cleared."); return; }
   set("busy", "Checking…");
   if (SEAL_CHECK && (await openSealed(SEAL_CHECK, await sealKeyFor(raw))) !== "ok") {
     set("bad", "That passphrase doesn't match the build's SEAL_KEY.");
     return;
   }
-  DB.set("sealKey", raw);
+  DB.set("sealKey", raw); KEEP.set("sealKey", raw);
   if (input) input.value = "";
   set("ok", SEAL_CHECK ? "Saved. Sealed stories will open." : "Saved (not checked: the feed carries no sealed stories yet).");
 }
@@ -9180,30 +9235,77 @@ async function saveBookKey() {
   const el = document.getElementById("bookStatus");
   const set = (kind, msg) => { if (el) { el.className = "worker-status " + kind; el.textContent = msg; } };
   const raw = (input?.value || "").trim();
-  if (!raw) { DB.set("bookKey", ""); BOOK = null; set("busy", "Cleared."); return; }
+  if (!raw) { DB.set("bookKey", ""); KEEP.set("bookKey", ""); BOOK = null; set("busy", "Cleared."); return; }
   set("busy", "Checking…");
   let days = null;
   try { days = await openBook(raw); } catch (e) { set("bad", `Couldn't fetch the book: ${e.message || e}`); return; }
   if (!days) { set("bad", "That key doesn't open the book."); return; }
-  DB.set("bookKey", raw);
+  DB.set("bookKey", raw); KEEP.set("bookKey", raw);
   if (input) input.value = "";
   set("ok", `Saved. ${days.length} days; today's is in the paper.`);
   window.dispatchEvent(new Event("daylight:book"));
 }
 
-// A link can carry the book key, for the owner's own devices: open
-// …/daylight/#book=<key> once and the key is checked and kept, and taken
-// straight out of the address bar. The part after # never leaves the
-// browser, so the key isn't sent to the site.
+// The door (see #gate): the password is checked against the book, and
+// against the sealed stories too, and whatever it opens is kept. Kept for
+// good: the browser is asked not to clear this site's storage, and the
+// password is mirrored to IndexedDB, so if one store is lost the other
+// puts it back without asking.
+const KEEP = {
+  db: () => new Promise((ok, no) => {
+    const r = indexedDB.open("daylight-keep", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  }),
+  async get(k) {
+    try { const db = await KEEP.db(); return await new Promise(ok => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => ok(q.result ?? null); q.onerror = () => ok(null); }); }
+    catch { return null; }
+  },
+  async set(k, v) {
+    try { const db = await KEEP.db(); db.transaction("kv", "readwrite").objectStore("kv").put(v, k); } catch {}
+  },
+};
+function unlockDoor() {
+  document.documentElement.classList.remove("locked");
+  navigator.storage?.persist?.().catch(() => {});
+  window.dispatchEvent(new Event("daylight:book"));
+}
 (async () => {
-  const m = location.hash.match(/[#&]book=([A-Za-z0-9-]{8,})/);
-  if (!m) return;
-  history.replaceState(null, "", location.pathname + location.search);
-  try {
-    if (!(await openBook(m[1]))) return;
-    DB.set("bookKey", m[1]);
-    window.dispatchEvent(new Event("daylight:book"));
-  } catch {}
+  const saved = DB.get("bookKey", "");
+  if (saved) { KEEP.set("bookKey", saved); const sk = DB.get("sealKey", ""); if (sk) KEEP.set("sealKey", sk); navigator.storage?.persist?.().catch(() => {}); return; }
+  // Lost from localStorage but kept in IndexedDB: put it back, no question.
+  const kept = await KEEP.get("bookKey");
+  if (kept) {
+    DB.set("bookKey", kept);
+    const sk = await KEEP.get("sealKey"); if (sk && !DB.get("sealKey", "")) DB.set("sealKey", sk);
+    unlockDoor(); return;
+  }
+  const form = document.getElementById("gateForm"), input = document.getElementById("gatePass");
+  const go = document.getElementById("gateGo"), msg = document.getElementById("gateMsg");
+  setTimeout(() => input.focus(), 50);
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const pass = input.value.trim();
+    if (!pass) return;
+    go.disabled = true; msg.className = "gate-msg"; msg.textContent = "Checking…";
+    let days = null;
+    try { days = await openBook(pass); }
+    catch { go.disabled = false; msg.className = "gate-msg bad"; msg.textContent = "Couldn't reach the paper. Check the connection and try again."; return; }
+    if (!days) {
+      go.disabled = false; msg.className = "gate-msg bad"; msg.textContent = "That's not it.";
+      form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
+      input.select(); return;
+    }
+    DB.set("bookKey", pass); KEEP.set("bookKey", pass);
+    // The same password opens the sealed stories if it is their key too.
+    try {
+      if (!DB.get("sealKey", "") && SEAL_CHECK && (await openSealed(SEAL_CHECK, await sealKeyFor(pass))) === "ok") {
+        DB.set("sealKey", pass); KEEP.set("sealKey", pass);
+      }
+    } catch {}
+    input.value = ""; input.blur();
+    unlockDoor();
+  });
 })();
 
 async function saveJinaKey() {
@@ -11262,6 +11364,7 @@ const PAPER = (() => {
   // (Not when a shared story was opened, or a story is already on screen.)
   function maybeAutoOpen() {
     if (state.theme !== "day" || document.hidden) return;
+    if (document.documentElement.classList.contains("locked")) return;
     if (DB.get("paperOpened", "") === editionDate()) return;
     if (new URLSearchParams(location.search).get("read")) return;
     if (state.view !== "idle" || activeTab !== "feed") return;
@@ -11275,10 +11378,12 @@ const PAPER = (() => {
     wire();
     // A book key saved during the day puts the Daily Stoic in today's paper.
     window.addEventListener("daylight:book", async () => {
-      if (!ED) return;
-      ED.almanac.daily = await dailyStoic(ED.date);
-      DB.set("paperEdition", ED);
-      setFor = "";
+      if (ED) {
+        ED.almanac.daily = await dailyStoic(ED.date);
+        DB.set("paperEdition", ED);
+        setFor = "";
+      }
+      maybeAutoOpen();
     });
     // A new edition can start while the app stays open overnight.
     setInterval(() => {

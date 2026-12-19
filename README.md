@@ -240,7 +240,15 @@ before the Almanac.
   and Stephen Hanselman): its title, the ancient line it opens with, and the
   book's reading of it, on a page of its own (a long day runs on to a second).
   It's printed from the owner's copy, published sealed (below), and appears
-  only once the book key is saved under Saved › Reading sources.
+  only once the book key is saved.
+
+**The door.** The first time the app is opened on a device it asks for a
+password, once: the book key. It's checked against the sealed book (and the
+sealed stories, which it also opens if it's their key), and kept on the device
+for good: in localStorage, mirrored to IndexedDB so either puts the other back,
+with the browser asked to persist the site's storage. The password field is a
+real one, so the phone's password manager can fill it on the next device. The
+key can still be changed or cleared under Saved › Reading sources.
 - **D, the Almanac.** The Merriam-Webster word of the day, a writing prompt (a
   thought experiment on Wednesdays and Sundays), the Morning Meditation (Marcus
   Aurelius or Epictetus; left out when the Daily Stoic runs), On This Day
