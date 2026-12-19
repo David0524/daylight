@@ -334,10 +334,17 @@
     transition: opacity 0.5s ease;
     will-change: transform, opacity;
   }
-  /* The words step aside: a round, empty float the lines wrap around. */
-  .glare-stone { display: block; pointer-events: none; shape-margin: 6px; }
-  #viewReader .reader-p { transition: opacity 0.22s ease; }
-  #viewReader .reader-p.glare-shift { opacity: 0.25; transition-duration: 0.14s; }
+  /* Ink that rises to the light: the story's words again, exactly over
+     themselves, full black and thickened, shown only round a reflection. */
+  .glare-ink { display: none; position: absolute; z-index: 1; pointer-events: none; user-select: none; -webkit-user-select: none; }
+  .glare-ink, .glare-ink * { color: #000 !important; background: transparent !important; border-color: transparent !important; box-shadow: none !important; text-shadow: none !important;
+    -webkit-text-stroke: 0.85px #000 !important; text-decoration-color: #000 !important; }
+  .glare-ink img, .glare-ink picture, .glare-ink video, .glare-ink svg, .glare-ink figure, .glare-ink iframe, .glare-ink hr { visibility: hidden !important; }
+  /* Under a bright sky, the whole page: paper to its whitest, ink to black,
+     every stroke a little heavier. */
+  body.matte.glare-sun { --bg: oklch(98.5% 0.008 84); --text: #000; }
+  body.matte.glare-sun .phone { -webkit-text-stroke: 0.95px currentColor; }
+  body.matte.glare-sun img { filter: none; }
   .glare-note {
     position: absolute; left: 50%; bottom: calc(var(--safe-bottom, 0px) + 96px); z-index: 2147483001;
     transform: translateX(-50%); max-width: 80%; padding: 9px 14px; border-radius: 14px;
@@ -2908,17 +2915,20 @@ const eink = (() => {
 eink.wake(false);
 
 // ── Glare guard ──────────────────────────────────────────────────────────────
-// A lamp's reflection is light added on top of the glass; nothing drawn
-// under it can take it away, and inside a bare bulb's image no words can
-// be read at all (lab/glare.html measures it: 1.2 to 1). So the page stops
-// fighting the light and does two things a page of paper would:
-//   · The words step aside. Once the reader settles, the article's text
-//     flows around each reflection, as a stream round a stone, and nothing
-//     is set where it could not be read. It closes up when the light goes.
+// A lamp's reflection, or a bright sky's, is light added on top of the glass.
+// It lowers the contrast of everything under it, but people read at full
+// speed down to far lower contrast than screens are designed for, so long
+// as the letters' strokes are bold enough to clear the eye's threshold
+// (Legge, Rubin & Luebker, "Psychophysics of reading", 1987). So the page
+// beats the glare with its ink:
+//   · Ink that rises to the light. Where a reflection lies, the words, in
+//     place and unmoved, are set in full black with their strokes thickened,
+//     as wet ink looks bolder in a strong light. Under a bright sky the
+//     whole page does it. Nothing reflows; the words just grow stronger.
 //   · Paper, not glass. Around each reflection the page is lit as paper is
-//     under a lamp: a soft warm pool, the paper brighter, the ink darker.
-//     A sharp highlight that agrees with the light on the surface around it
-//     reads as light on the surface, not as a mirror in the glass.
+//     under a lamp: a soft warm pool, the paper brighter. A sharp highlight
+//     that agrees with the light on the surface around it reads as light on
+//     the surface, not as a mirror in the glass.
 //
 // Where: the front camera looks out of the screen and sees the lamps that
 // can reflect in it, and the reader's eyes. Each lamp's direction comes from
@@ -3001,7 +3011,8 @@ const glare = (() => {
     document.body.classList.remove("glare-on");
     seen.forEach((p) => { p.a = 0; });
     pools.forEach((el) => { el.style.opacity = "0"; });
-    clearStones(true);
+    if (ink) { ink.style.display = "none"; inkShown = false; }
+    document.body.classList.remove("glare-sun"); sunScore = 0;
   }
 
   // The front camera's field: about 80 degrees across its diagonal. CSS
@@ -3012,8 +3023,13 @@ const glare = (() => {
   // Where each reflection is, eased: one per lamp (two at most) per eye.
   const seen = pools.map(() => ({ x: 0, y: 0, r: 40, a: 0, live: false }));
   let tick = 0;
+  // Scrolling moves the words, not the lamps: the guard does not look while
+  // the page is moving, so its work never costs a frame of the scroll.
+  let lastScroll = 0;
+  scrollArea.addEventListener("scroll", () => { lastScroll = performance.now(); }, { passive: true });
   function look() {
     if (!video || video.readyState < 2 || !video.videoWidth) return;
+    if (performance.now() - lastScroll < 200) return;
     const vw = video.videoWidth, vh = video.videoHeight;
     const sw = phone.clientWidth, sh = phone.clientHeight;
     // Upright only: turned on its side, the camera's frame and the page's
@@ -3023,7 +3039,7 @@ const glare = (() => {
     const yC = sh / 2 / PX - 0.8;    // the camera, cm above the glass's middle
 
     // The eyes, every other look.
-    if (detector && (tick++ & 1) === 0) {
+    if (detector && (tick++ % 3) === 0) {
       try {
         const r = detector.detectForVideo(video, performance.now());
         const d = r.detections && r.detections[0];
@@ -3099,7 +3115,10 @@ const glare = (() => {
       } else { p.a += (0 - p.a) * 0.4; if (p.a < 0.03) { p.a = 0; p.live = false; } }
     });
     paint(sw, sh);
-    settle();
+    let clipped = 0;
+    for (let i = 0; i < W * H; i++) if (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2] >= 735) clipped++;
+    sunlit(clipped / (W * H));
+    placeInk(seen.filter(p => p.live && p.a > 0.15));
   }
 
   // Paper, not glass: a pool of lamplight around each reflection.
@@ -3112,100 +3131,57 @@ const glare = (() => {
     });
   }
 
-  // ── The words step aside. A stone is a float with a round shape, set in
-  // the paragraph at the line where a reflection begins; the line's words
-  // wrap round it. Set once the reader has settled (not while scrolling,
-  // when the stone would race off with the text) and the reflections have
-  // held still a moment; taken out when the light goes.
-  let stones = [], placed = [], lastScroll = 0, still = [], stillSince = 0;
-  scrollArea.addEventListener("scroll", () => { lastScroll = performance.now(); }, { passive: true });
-  function clearStones(now) {
-    if (!stones.length) return;
-    const paras = new Set(stones.map(s => s.parentNode).filter(Boolean));
-    const undo = () => { stones.forEach(s => { const p = s.parentNode; if (p) { s.remove(); p.normalize(); } }); stones = []; placed = []; };
-    if (now) { undo(); return; }
-    fade([...paras], undo);
-  }
-  function fade(paras, change) {
-    paras.forEach(p => p.classList.add("glare-shift"));
-    requestAnimationFrame(() => setTimeout(() => {
-      change();
-      requestAnimationFrame(() => paras.forEach(p => p.classList.remove("glare-shift")));
-    }, 140));
-  }
-  function settle() {
-    const reading = state.view === "reader" && viewReader && viewReader.style.display !== "none";
-    const live = seen.filter(p => p.live && p.a > 0.25);
-    if (!reading || !live.length) { if (stones.length && (!reading || !seen.some(p => p.live))) clearStones(!reading); return; }
-    const now = performance.now();
-    // Held still: each reflection within 18 px of where it was.
-    const moved = live.length !== still.length || live.some((p, i) => Math.hypot(p.x - still[i].x, p.y - still[i].y) > 18);
-    if (moved) { still = live.map(p => ({ x: p.x, y: p.y, r: p.r })); stillSince = now; return; }
-    if (now - stillSince < 500 || now - lastScroll < 450) return;
-    // Already set for these reflections, at this scroll?
-    const top = scrollArea.scrollTop;
-    const same = placed.length === still.length && placed.every((p, i) => Math.hypot(p.x - still[i].x, p.y + p.top - top - still[i].y) < 24);
-    if (same) return;
-    const target = still.map(p => ({ ...p }));
-    const affected = new Set(stones.map(s => s.parentNode).filter(Boolean));
-    fade([...affected, ...paragraphsAt(target)], () => {
-      stones.forEach(s => { const p = s.parentNode; if (p) { s.remove(); p.normalize(); } });
-      stones = [];
-      // From the bottom up, so a stone set lower down is not moved by one
-      // set above it.
-      target.sort((a, b) => b.y - a.y).forEach(setStone);
-      placed = target.map(p => ({ ...p, top: scrollArea.scrollTop }));
-    });
-  }
-  function paragraphsAt(target) {
-    const box = phone.getBoundingClientRect(), out = [];
-    for (const p of target) {
-      const el = document.elementFromPoint(box.left + p.x, box.top + p.y);
-      const para = el && el.closest && el.closest("#viewReader .reader-p");
-      if (para) out.push(para);
+  // ── Ink that rises to the light. A copy of the story's words lies exactly
+  // over them, in full black with thickened strokes, and shows only in soft
+  // circles round each reflection (a mask), so the words there grow bolder
+  // where they stand. Under a bright sky, the whole page's ink rises
+  // instead (body.glare-sun).
+  let ink = null, inkDirty = true, inkShown = false;
+  const inkObs = new MutationObserver(() => { inkDirty = true; });
+  inkObs.observe(viewReader, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["style", "class"] });
+  function buildInk() {
+    if (!ink) {
+      ink = document.createElement("div");
+      ink.className = "glare-ink"; ink.setAttribute("aria-hidden", "true");
+      viewReader.parentNode.insertBefore(ink, viewReader.nextSibling);
     }
-    return out;
+    ink.replaceChildren(...[...viewReader.childNodes].map(n => n.cloneNode(true)));
+    ink.querySelectorAll("[id]").forEach(n => n.removeAttribute("id"));
+    inkDirty = false;
   }
-  function setStone(p) {
-    const box = phone.getBoundingClientRect();
-    const cx = box.left + p.x, cy = box.top + p.y;
-    // The column: the paragraph under the reflection, or the one just above.
-    let para = null;
-    for (const dy of [0, -p.r, p.r * 0.6]) {
-      const el = document.elementFromPoint(cx, cy + dy);
-      para = el && el.closest && el.closest("#viewReader .reader-p");
-      if (para) break;
-    }
-    if (!para) return;
-    const col = para.getBoundingClientRect();
-    const top = Math.max(cy - p.r, col.top);
-    // The line where the stone begins, and the word that starts it.
-    const range = document.caretRangeFromPoint ? document.caretRangeFromPoint(col.left + 2, top + 2) : null;
-    if (!range || !para.contains(range.startContainer) || range.startContainer.nodeType !== 3) return;
-    const node = range.startContainer, text = node.data;
-    let at = range.startOffset;
-    while (at > 0 && !/\s/.test(text[at - 1])) at--;
-    const rest = node.splitText(at);
-    const stone = document.createElement("span");
-    stone.className = "glare-stone";
-    stone.setAttribute("aria-hidden", "true");
-    rest.parentNode.insertBefore(stone, rest);
-    // The stone's own line box, now it is set, is where the words begin.
-    const lineTop = Math.min(top, rest.parentNode ? (() => { const r = document.createRange(); r.setStart(rest, 0); r.setEnd(rest, Math.min(1, rest.length)); return r.getBoundingClientRect().top || top; })() : top);
-    const left = cx - col.left < col.width / 2, r = p.r;
-    const w = Math.max(r, Math.min(col.width * 0.62, left ? cx - col.left + r : col.right - cx + r));
-    const h = Math.max(r, cy + r - lineTop);
-    const ox = left ? cx - col.left : w - (col.right - cx), oy = cy - lineTop;
-    Object.assign(stone.style, {
-      float: left ? "left" : "right", width: `${w}px`, height: `${h}px`,
-      shapeOutside: `circle(${r}px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`,
-      webkitShapeOutside: `circle(${r}px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`,
-    });
-    stones.push(stone);
+  function placeInk(live) {
+    const reading = state.view === "reader" && viewReader.style.display !== "none";
+    if (!reading || !live.length) { if (inkShown) { ink.style.display = "none"; inkShown = false; } return; }
+    if (inkDirty || !ink) buildInk();
+    Object.assign(ink.style, { display: "block", top: `${viewReader.offsetTop}px`, left: `${viewReader.offsetLeft}px`, width: `${viewReader.offsetWidth}px` });
+    inkShown = true;
+    maskInk();
   }
-  // A story re-rendered takes its stones with it.
-  new MutationObserver(() => { stones = stones.filter(s => s.isConnected); if (!stones.length) placed = []; })
-    .observe(viewReader, { childList: true });
+  function maskInk() {
+    if (!inkShown) return;
+    const box = phone.getBoundingClientRect(), at = ink.getBoundingClientRect();
+    const live = seen.filter(p => p.live && p.a > 0.15);
+    const m = live.map(p => {
+      const R = p.r * 1.9, x = box.left + p.x - at.left, y = box.top + p.y - at.top;
+      return `radial-gradient(circle ${R.toFixed(0)}px at ${x.toFixed(0)}px ${y.toFixed(0)}px, rgba(0,0,0,${Math.min(1, p.a + 0.2).toFixed(2)}) 0, rgba(0,0,0,${Math.min(1, p.a + 0.2).toFixed(2)}) 45%, transparent 100%)`;
+    }).join(", ") || "linear-gradient(transparent, transparent)";
+    ink.style.webkitMaskImage = ink.style.maskImage = m;
+  }
+  let maskQueued = false;
+  scrollArea.addEventListener("scroll", () => {
+    if (!inkShown || maskQueued) return;
+    maskQueued = true;
+    requestAnimationFrame(() => { maskQueued = false; maskInk(); });
+  }, { passive: true });
+  // A bright sky: much of the camera's picture clipped white. Held for a
+  // moment either way, so a passing light does not flicker the page.
+  let sunScore = 0;
+  function sunlit(share) {
+    sunScore += ((share > 0.12 ? 1 : 0) - sunScore) * 0.15;
+    const was = document.body.classList.contains("glare-sun");
+    if (!was && sunScore > 0.7) document.body.classList.add("glare-sun");
+    else if (was && sunScore < 0.3) document.body.classList.remove("glare-sun");
+  }
 
   function sync() { wanted() ? start() : stop(); }
   document.addEventListener("visibilitychange", sync);
@@ -3237,7 +3213,7 @@ const glare = (() => {
   document.addEventListener("click", (e) => {
     if (held && e.target.closest && e.target.closest("#darkToggle")) { held = false; e.stopPropagation(); e.preventDefault(); }
   }, true);
-  return { sync, get debug() { return { eyes, seen, stones: stones.length, detector: !!detector }; } };
+  return { sync, get debug() { return { eyes, seen, inkShown, sun: document.body.classList.contains("glare-sun"), detector: !!detector }; } };
 })();
 darkToggle.addEventListener("click", () => glare.sync());
 
