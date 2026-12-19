@@ -1362,21 +1362,22 @@
   /* The turning sheet (see TURN): its copies, cut into bands. */
   /* Always laid out, seen only while a page is turning: the copies for the
      next turn wait here ready, so taking hold of a page costs nothing. */
-  /* Unseen, not hidden: between turns every piece is cut down to nothing
-     (see stow) rather than hidden, so its copy is drawn ahead, not at the
-     moment a finger takes the page, and costs no memory as a picture. */
   .np-turn { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; contain: strict; }
   .np-turn-rig { position: absolute; left: 0; top: 0; width: 0; height: 0; }
   .np-turn:not(.on) .np-turn-cast { display: none; }
   .np-turn-frame { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
   .np-turn-w { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
-  .np-turn-w.band { will-change: transform; }
-  /* Each copy is drawn once, into a layer of its own, and from then on only
-     moved: nothing in a turn is painted or laid out again frame by frame. */
+  /* Between turns nothing here is a layer or is drawn: the copies wait
+     laid out and unseen, holding no pictures (an iPhone drops a page that
+     holds too many). In a turn, the two big pieces are layers of their
+     own, only moved; a band is drawn into a layer its own small size. */
+  .np-turn:not(.on) .np-turn-w { visibility: hidden; }
+  .np-turn.on .np-turn-w.band { will-change: transform; }
+  .np-turn.on .np-turn-copy.big { will-change: transform; }
   .np .np-turn-copy {
     display: flex; position: absolute; inset: auto; left: 0; top: 0; margin: 0; max-width: none;
-    transform-origin: 0 0; pointer-events: none; visibility: visible;
-    will-change: transform; contain: strict;
+    transform-origin: 0 0; pointer-events: none;
+    contain: strict;
     /* A sheet, not a pane of glass: the paper itself under its print. */
     background-color: var(--bg);
     background-image: var(--fibers), var(--grain), var(--mottle);
@@ -1384,7 +1385,7 @@
   }
   .np-turn-copy.back { box-shadow: 0 0 26px 3px rgba(18, 14, 8, 0.26), 0 0 4px rgba(18, 14, 8, 0.2); }
   .np-turn-paper {
-    position: absolute; inset: 0; z-index: 50; pointer-events: none; opacity: 0; will-change: opacity;
+    position: absolute; inset: 0; z-index: 50; pointer-events: none; opacity: 0;
     background: var(--paper-fibres, none) 0 0 / var(--paper-fibres-size, auto),
                 var(--paper-grain, none) 0 0 / var(--paper-grain-size, auto), var(--bg);
   }
@@ -11471,11 +11472,6 @@ const PAPER = (() => {
       w.className = `np-turn-w ${wrapCls}`;
       const copy = copyOf(page, copyCls);
       copy.style.width = `${size.w}px`; copy.style.height = `${size.h}px`;
-      // The frame round it is one size for good, big enough for any cut of
-      // the page at any slant, and cut down by its clip: a frame that
-      // changed size would have to be laid out and drawn again.
-      const big = `${Math.ceil(Math.hypot(size.w, size.h)) + 240}px`;
-      w.style.width = w.style.height = big;
       w.appendChild(copy);
       // Its other side, for when it shows: plain newsprint, the print on
       // this side faintly through it. A layer of its own, shown and hidden
@@ -11504,7 +11500,6 @@ const PAPER = (() => {
     // Between turns: every piece put back flat and cut down to nothing.
     function stow(pc) {
       set(pc.w, "transform", "none"); set(pc.w, "clipPath", "none");
-      set(pc.w, "clip", "rect(0px,0px,0px,0px)"); set(pc.w, "display", "block");
     }
     function rigStep(r) {
       const add = (pc) => { stow(pc); r.box.appendChild(pc.w); return pc; };
@@ -11667,7 +11662,7 @@ const PAPER = (() => {
         const f = r.front;
         set(f.w, "display", c > pmin ? "block" : "none");
         // Past the fold by a hair, under the roll, so no seam opens there.
-        set(f.w, "clip", `rect(0px,${px(wd + 2)},${px(hq)},0px)`); set(f.w, "zIndex", "1");
+        set(f.w, "width", px(wd + 2)); set(f.w, "height", px(hq)); set(f.w, "zIndex", "1");
         set(f.w, "transform", place([x0, qmin, 0], [1, 0, 0], [0, 1, 0]));
         set(f.copy, "transform", `translate(${px(-x0)},${px(-qmin)}) ${rot}`);
       }
@@ -11708,6 +11703,7 @@ const PAPER = (() => {
         }
         const wd = Math.max(1, pe - pb);
         set(b.w, "display", "block");
+        set(b.w, "width", px(wd)); set(b.w, "height", px(hq));
         set(b.shade, "width", px(wd)); set(b.shade, "height", px(hq));
         set(b.w, "zIndex", String(10 + Math.round((1 - Math.cos(tm)) * 100)));
         set(b.w, "transform", place(O, ax, bx));
@@ -11717,13 +11713,7 @@ const PAPER = (() => {
         // sheet's edge crosses, needs its outline traced.
         const square = poly.length === 4 && Math.abs(poly[0][0] - poly[3][0]) < 0.5 && Math.abs(poly[1][0] - poly[2][0]) < 0.5
           && poly[0][1] === qmin && poly[2][1] === qmax;
-        if (square) {
-          set(b.w, "clipPath", "none");
-          set(b.w, "clip", `rect(0px,${px(wd)},${px(hq)},0px)`);
-        } else {
-          set(b.w, "clip", "auto");
-          set(b.w, "clipPath", `polygon(${poly.map(([x, y]) => `${px(x - pb)} ${px(y - qmin)}`).join(",")})`);
-        }
+        set(b.w, "clipPath", square ? "none" : `polygon(${poly.map(([x, y]) => `${px(x - pb)} ${px(y - qmin)}`).join(",")})`);
         set(b.copy, "transform", `translate(${px(-pb)},${px(-qmin)}) ${rot}`);
         const back = tm > PI / 2;
         set(b.paper, "opacity", back ? "0.87" : "0");
@@ -11749,11 +11739,9 @@ const PAPER = (() => {
         if (wd <= 2 || pb >= pmax) set(f.w, "display", "none");
         else {
           set(f.w, "display", "block");
+          set(f.w, "width", px(wd)); set(f.w, "height", px(hq));
           set(f.shade, "width", px(wd)); set(f.shade, "height", px(hq)); set(f.w, "zIndex", "300");
           set(f.w, "transform", place([2 * c + PI * Ra + PI * Rb * qmin - pb, qmin, 2 * (Ra + Rb * qmin)], [-1, 0, -slope], [PI * Rb, 1, 2 * Rb]));
-          // Cut only where it leaves the roll: past its free edge the copy
-          // is clear of itself, but for its shadow.
-          set(f.w, "clip", "rect(-200px,100000px,100000px,0px)");
           set(f.copy, "transform", `translate(${px(-pb)},${px(-qmin)}) ${rot}`);
           // Darker deep in the curl, where little light gets in.
           const span = Math.max(1, Math.min(Rq(qc) * 2.4 + 6, Math.min(E0, E1) - pb));
@@ -11893,8 +11881,7 @@ const PAPER = (() => {
       const pcs = [r.front, ...r.bands, r.back];
       if (lw !== r.size.w || lh !== r.size.h) {
         r.size = { w: lw, h: lh };
-        const big = `${Math.ceil(Math.hypot(lw, lh)) + 240}px`;
-        for (const pc of pcs) { pc.copy.style.width = `${lw}px`; pc.copy.style.height = `${lh}px`; pc.w.style.width = pc.w.style.height = big; }
+        for (const pc of pcs) { pc.copy.style.width = `${lw}px`; pc.copy.style.height = `${lh}px`; }
       }
       const scrolled = [...leaf.querySelectorAll(".np-funnies, .np-reel")];
       if (scrolled.length) for (const pc of pcs) pc.copy.querySelectorAll(".np-funnies, .np-reel").forEach((el, i) => {
