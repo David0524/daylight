@@ -319,6 +319,49 @@
       var(--paper-grain, none) 0 0 / var(--paper-grain-size, auto),
       var(--paper-floc, none) 0 0 / var(--paper-floc-size, auto);
   }
+  /* Glare guard (see "Glare guard" in the script). Where a lamp's
+     reflection lies on the glass, the page under it is pushed apart:
+     paper to full white, ink to full black. A reflection adds its light
+     to both; what reads is the difference between them, and here that is
+     made as wide as the screen can make it. The disc is soft-edged and a
+     little larger than the reflection, because where the eye is can only
+     be guessed. */
+  .glare-lens { display: none; }
+  body.matte.glare-on .glare-lens {
+    display: block; position: absolute; left: 0; top: 0; z-index: 2147482999; pointer-events: none;
+    width: var(--lens-d, 300px); height: var(--lens-d, 300px); border-radius: 50%;
+    -webkit-backdrop-filter: contrast(1.32) brightness(1.05) saturate(0.85);
+    backdrop-filter: contrast(1.32) brightness(1.05) saturate(0.85);
+    -webkit-mask-image: radial-gradient(closest-side, #000 45%, rgba(0,0,0,0.55) 72%, transparent 100%);
+    mask-image: radial-gradient(closest-side, #000 45%, rgba(0,0,0,0.55) 72%, transparent 100%);
+    opacity: 0; transform: translate3d(-999px, -999px, 0);
+    transition: opacity 0.35s ease;
+    will-change: transform, opacity;
+  }
+  /* And, where the screen can show light past its own white (HDR), the
+     paper there is lifted past it: a white brighter than white, laid over
+     the page by multiplying, so paper brightens and ink, near black, stays
+     black. On a screen without HDR the white is plain white and the
+     multiply changes nothing. */
+  .glare-boost { display: none; }
+  body.matte.glare-on .glare-boost {
+    display: block; position: absolute; left: 0; top: 0; z-index: 2147482998; pointer-events: none;
+    width: var(--lens-d, 300px); height: var(--lens-d, 300px); border-radius: 50%; overflow: hidden;
+    mix-blend-mode: multiply;
+    -webkit-mask-image: radial-gradient(closest-side, #000 40%, rgba(0,0,0,0.5) 70%, transparent 100%);
+    mask-image: radial-gradient(closest-side, #000 40%, rgba(0,0,0,0.5) 70%, transparent 100%);
+    opacity: 0; transform: translate3d(-999px, -999px, 0); transition: opacity 0.35s ease;
+  }
+  .glare-boost video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .glare-note {
+    position: absolute; left: 50%; bottom: calc(var(--safe-bottom, 0px) + 96px); z-index: 2147483001;
+    transform: translateX(-50%); max-width: 80%; padding: 9px 14px; border-radius: 14px;
+    background: var(--text); color: var(--bg); font: 500 13px/1.35 -apple-system, system-ui, sans-serif;
+    text-align: center; pointer-events: none; transition: opacity 0.4s ease;
+  }
+  .glare-note.gone { opacity: 0; }
+  #darkToggle { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
   /* The tilt's light and sparkle are there only while the phone reports
      its tilt: held still they would add nothing the etch has not got. */
   .eink-light, .eink-glint { display: none; }
@@ -1996,6 +2039,9 @@
     <div class="np-hint" id="npHint" hidden>Tap the right side to turn the page, the left to go back, the top for sections.<br>Swipe up to follow a story · pull down to put the paper down · hold a story to clip it</div>
   </div>
 
+  <div class="glare-lens" aria-hidden="true"></div><div class="glare-lens" aria-hidden="true"></div>
+  <div class="glare-boost" aria-hidden="true"><video muted playsinline loop preload="none" src="textures/hdr-white.mp4"></video></div><div class="glare-boost" aria-hidden="true"><video muted playsinline loop preload="none" src="textures/hdr-white.mp4"></video></div>
+  <div class="glare-note" id="glareNote" role="status" hidden></div>
   <div class="matte-surface" id="matteSurface" aria-hidden="true"><div class="eink-light" id="einkLight"></div><div class="eink-glint"></div></div>
 </div>
 
@@ -2830,6 +2876,165 @@ const eink = (() => {
   };
 })();
 eink.wake(false);
+
+// ── Glare guard ──────────────────────────────────────────────────────────────
+// A lamp's reflection is light added on top of the glass; nothing drawn
+// underneath can take it away. What can be done is to find where it lies
+// and make the page there as legible as a screen can make it.
+//
+// The front camera looks out of the screen, so it sees the very lamps that
+// can reflect in it. A lamp seen at a given angle from the screen's normal
+// reflects, to an eye in front of the screen, at a point displaced from
+// the eye's foot by eye height times the tangent of that angle (mirror
+// law). The camera gives the angle; the eye is taken to be about 30 cm
+// over the middle of the screen, which is how a phone is held. Under that
+// point a soft lens (.glare-lens) pushes paper to white and ink to black.
+//
+// Opt-in: hold the theme button on the Day paper. The camera's pictures
+// are 48 pixels across, read a few times a second for their brightest
+// spots, and never kept, drawn on screen or sent anywhere. The camera runs
+// only while the Day paper is showing and the app is in front.
+const glare = (() => {
+  const lenses = [...document.querySelectorAll(".glare-lens")];
+  const boosts = [...document.querySelectorAll(".glare-boost")];
+  const note = document.getElementById("glareNote");
+  if (!lenses.length || !navigator.mediaDevices?.getUserMedia) return { sync() {} };
+  let on = DB.get("glare", "") === "on", stream = null, video = null, timer = 0, starting = false;
+  const cv = document.createElement("canvas"), ctx = cv.getContext("2d", { willReadFrequently: true });
+  // Where each lens is, eased, so it glides as the reflection does.
+  const lens = lenses.map(() => ({ x: 0, y: 0, a: 0, seen: false }));
+  let noteT = 0;
+  function say(text) {
+    note.textContent = text; note.hidden = false; note.classList.remove("gone");
+    clearTimeout(noteT);
+    noteT = setTimeout(() => { note.classList.add("gone"); noteT = setTimeout(() => { note.hidden = true; }, 450); }, 2600);
+  }
+  const wanted = () => on && document.body.classList.contains("matte") && !document.hidden;
+  async function start() {
+    if (stream || starting || !wanted()) return;
+    starting = true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 30 } } });
+      if (!wanted()) { stop(); return; }
+      video = Object.assign(document.createElement("video"), { muted: true, playsInline: true, autoplay: true });
+      video.setAttribute("playsinline", "");
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+      document.body.classList.add("glare-on");
+      boosts.forEach(b => b.firstElementChild.play().catch(() => {}));
+      timer = setInterval(look, 110);
+    } catch (err) {
+      stream = null;
+      if (err && err.name === "NotAllowedError") { on = false; DB.set("glare", "off"); say("Glare guard needs the camera. It's off."); }
+    } finally { starting = false; }
+  }
+  function stop() {
+    clearInterval(timer); timer = 0;
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    if (video) { video.srcObject = null; video = null; }
+    document.body.classList.remove("glare-on");
+    boosts.forEach(b => b.firstElementChild.pause());
+    lens.forEach((l, i) => { l.a = 0; l.seen = false; lenses[i].style.opacity = "0"; if (boosts[i]) boosts[i].style.opacity = "0"; });
+  }
+  // The front camera's field: about 80 degrees across its diagonal, as
+  // phones' front cameras are. Its half-angles' tangents across and down.
+  const TAN_DIAG = Math.tan(40 * Math.PI / 180);
+  // CSS pixels to the centimetre on a phone (about 155 to the inch), and
+  // how far the eye is taken to be from the glass.
+  const PX_CM = 61, EYE_CM = 30;
+  function look() {
+    if (!video || video.readyState < 2 || !video.videoWidth) return;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const k = 48 / Math.max(vw, vh), W = Math.max(8, Math.round(vw * k)), H = Math.max(8, Math.round(vh * k));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    ctx.drawImage(video, 0, 0, W, H);
+    const d = ctx.getImageData(0, 0, W, H).data, Y = new Float32Array(W * H);
+    let sum = 0;
+    for (let i = 0; i < W * H; i++) { const y = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2]; Y[i] = y; sum += y; }
+    const mean = sum / (W * H);
+    // The frame as the screen is held: the camera's picture comes upright
+    // for the way the phone is turned, but a sideways picture on an
+    // upright screen is turned back.
+    const sw = phone.clientWidth, sh = phone.clientHeight;
+    const sideways = (vw > vh) !== (sw > sh);
+    const diag = Math.hypot(W, H);
+    const tx = TAN_DIAG * W / diag, ty = TAN_DIAG * H / diag;
+    const reach = EYE_CM * PX_CM;
+    const found = [];
+    for (let n = 0; n < lenses.length; n++) {
+      let best = -1, max = 0;
+      for (let i = 0; i < Y.length; i++) if (Y[i] > max) { max = Y[i]; best = i; }
+      // A lamp clips the camera, which is exposed for the face in front of
+      // it, and stands well clear of the rest of the picture.
+      if (best < 0 || max < 238 || max - mean < 55) break;
+      const bx = best % W, by = (best / W) | 0;
+      let cx = 0, cy = 0, wsum = 0, area = 0;
+      for (let y = Math.max(0, by - 6); y <= Math.min(H - 1, by + 6); y++)
+        for (let x = Math.max(0, bx - 6); x <= Math.min(W - 1, bx + 6); x++) {
+          const v = Y[y * W + x];
+          if (v >= max - 18) { const w = v - (max - 18) + 1; cx += x * w; cy += y * w; wsum += w; area++; }
+          if (v > mean) Y[y * W + x] = 0;  // so the next lamp is another
+        }
+      cx /= wsum; cy /= wsum;
+      // Picture to angles: u across, v down, each -1 to 1.
+      let u = ((cx + 0.5) / W) * 2 - 1, v = ((cy + 0.5) / H) * 2 - 1, tu = tx, tv = ty;
+      if (sideways) { [u, v] = [-v, u]; [tu, tv] = [tv, tu]; }
+      // The camera faces the reader: its picture's right is the screen's
+      // left. A lamp at the picture's top lies behind the reader's head,
+      // and reflects near the screen's top.
+      const px = sw / 2 - reach * u * tu, py = sh / 2 + reach * v * tv;
+      const strength = Math.min(1, (max - 238) / 14 * 0.5 + 0.5) * Math.min(1, (max - mean - 55) / 60 + 0.4) * Math.min(1, 0.55 + area / 10);
+      found.push({ px, py, strength, area });
+    }
+    const D = Math.round(Math.min(sw, sh) * 0.72);
+    phone.style.setProperty("--lens-d", `${D}px`);
+    lens.forEach((l, i) => {
+      const f = found[i];
+      const onScreen = f && f.px > -D * 0.3 && f.px < sw + D * 0.3 && f.py > -D * 0.3 && f.py < sh + D * 0.3;
+      if (onScreen) {
+        if (!l.seen) { l.x = f.px; l.y = f.py; }
+        l.x += (f.px - l.x) * 0.45; l.y += (f.py - l.y) * 0.45; l.seen = true;
+        l.a += (f.strength - l.a) * 0.5;
+      } else l.a += (0 - l.a) * 0.4;
+      if (l.a < 0.02) { l.a = 0; l.seen = false; }
+      const el = lenses[i];
+      el.style.transform = `translate3d(${(l.x - D / 2).toFixed(1)}px, ${(l.y - D / 2).toFixed(1)}px, 0)`;
+      el.style.opacity = l.a.toFixed(3);
+      const bo = boosts[i];
+      if (bo) { bo.style.transform = el.style.transform; bo.style.opacity = el.style.opacity; }
+    });
+  }
+  function sync() { wanted() ? start() : stop(); }
+  document.addEventListener("visibilitychange", sync);
+  // Turned on before: the camera is asked for again at the first tap, as
+  // the browser wants a tap before it lets a page use it.
+  if (on) document.addEventListener("pointerup", function once() { document.removeEventListener("pointerup", once); sync(); });
+  // Hold the theme button on the Day paper to turn it on or off. The tap
+  // that ends a hold does not also change the theme.
+  let holdT = 0, held = false;
+  darkToggle.addEventListener("pointerdown", () => {
+    held = false; clearTimeout(holdT);
+    if (!document.body.classList.contains("matte")) return;
+    holdT = setTimeout(() => { held = true; navigator.vibrate?.(14); }, 550);
+  });
+  const cancel = () => clearTimeout(holdT);
+  darkToggle.addEventListener("pointerleave", cancel);
+  darkToggle.addEventListener("pointercancel", cancel);
+  darkToggle.addEventListener("pointerup", () => {
+    clearTimeout(holdT);
+    if (!held) return;
+    on = !on; DB.set("glare", on ? "on" : "off");
+    say(on ? "Glare guard on. The front camera watches for lamps; nothing it sees is kept." : "Glare guard off.");
+    sync();
+  });
+  darkToggle.addEventListener("contextmenu", (e) => e.preventDefault());
+  document.addEventListener("click", (e) => {
+    if (held && e.target.closest && e.target.closest("#darkToggle")) { held = false; e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  return { sync };
+})();
+darkToggle.addEventListener("click", () => glare.sync());
 
 // Ruled paper in the reader: off unless chosen under Aa. Lines behind
 // long-form text add visual noise and cost contrast, so they are an option

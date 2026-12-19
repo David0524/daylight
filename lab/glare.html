@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glare lab · Daylight</title>
+<style>
+  :root { color-scheme: dark; --ink: #e9e4da; --mute: #9a948a; --line: #2c2a27; --bg: #121110; --ok: #6fbf73; --warn: #e0b04a; --bad: #e0604a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, system-ui, sans-serif; }
+  header { padding: 18px 20px 8px; }
+  h1 { font: 600 20px/1.2 Georgia, serif; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--mute); max-width: 62ch; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; padding: 12px 20px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: #1a1917; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .panel h2 { font: 600 12px/1 -apple-system, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin: 0; padding: 12px 14px 8px; }
+  .views { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  canvas { display: block; width: 100%; }
+  #room { aspect-ratio: 4 / 3; touch-action: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #eye { aspect-ratio: 9 / 16; background: #000; }
+  #spot { image-rendering: pixelated; aspect-ratio: 3 / 4; background: #000; }
+  .cap { padding: 8px 14px 12px; color: var(--mute); font-size: 12.5px; }
+  .controls { padding: 4px 14px 14px; display: grid; gap: 10px; }
+  label { display: grid; grid-template-columns: 9.5em 1fr 4.2em; align-items: center; gap: 8px; font-size: 13px; }
+  label output { text-align: right; color: var(--mute); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button, .btn { appearance: none; border: 1px solid var(--line); background: #24221f; color: var(--ink); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .seg button[aria-pressed=true] { background: var(--ink); color: #121110; }
+  .readout { padding: 0 14px 14px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .readout b { font-weight: 600; text-align: right; }
+  .good { color: var(--ok); } .meh { color: var(--warn); } .bad { color: var(--bad); }
+  #sweep { padding: 0 14px 14px; font-size: 13px; white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; color: var(--ink); }
+  .legend { display: flex; gap: 10px; padding: 0 14px 12px; font-size: 12px; color: var(--mute); flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .hdr { padding: 0 14px 14px; }
+  .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .swatch { border-radius: 8px; height: 110px; display: grid; place-items: end start; padding: 8px; font-size: 12px; color: #333; overflow: hidden; position: relative; }
+  .swatch video, .swatch img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .swatch span { position: relative; }
+  .swatch.words { place-items: center; padding: 12px; }
+  .swatch.words span { font: 17px/1.3 Georgia, serif; color: #3a332b; }
+  .swatch video.mult { mix-blend-mode: multiply; pointer-events: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<header>
+  <h1>Glare lab</h1>
+  <p>A model of a phone, its glass, a lamp and your eye, in centimetres and nits.
+  It shows where a lamp's reflection lands, what it does to the words, and how
+  well the app's front-camera guess finds it. Drag the room to look around.</p>
+</header>
+
+<div class="grid">
+  <div class="views">
+    <div class="panel"><h2>The room</h2><canvas id="room"></canvas>
+      <div class="cap">Yellow: the light's real path, lamp to glass to eye. Blue ring: where the app's camera guess puts it. Green cone: what the front camera sees.</div></div>
+    <div class="pair">
+      <div class="panel"><h2>What your eye sees</h2><canvas id="eye"></canvas>
+        <div class="legend" id="legend" hidden>
+          <span><i style="background:#3f9f4f"></i>7:1 and up</span><span><i style="background:#c9c23c"></i>4.5–7</span><span><i style="background:#e08a3a"></i>3–4.5</span><span><i style="background:#c43a2a"></i>under 3</span></div>
+      </div>
+      <div class="panel"><h2>What the guard sees</h2><canvas id="spot" width="36" height="48"></canvas>
+        <div class="cap">The camera as the app reads it: 36 by 48 cells of brightness, no colour, no picture kept. Red: the lamp it found.</div></div>
+    </div>
+  </div>
+
+  <div class="views">
+    <div class="panel"><h2>Set the scene</h2>
+      <div class="controls">
+        <label>Phone tilt <input type="range" id="pitch" min="5" max="85" value="38"><output></output></label>
+        <label>Phone turn <input type="range" id="yaw" min="-40" max="40" value="0"><output></output></label>
+        <label>Lamp across <input type="range" id="lx" min="-200" max="200" value="0"><output></output></label>
+        <label>Lamp ahead <input type="range" id="lz" min="-250" max="150" value="-60"><output></output></label>
+        <label>Lamp height <input type="range" id="ly" min="150" max="260" value="245"><output></output></label>
+        <label>Lamp size <input type="range" id="lampR" min="2" max="30" value="3"><output></output></label>
+        <label>Lamp <input type="range" id="lampL" min="2" max="200" value="60"><output></output></label>
+        <label>Eye distance <input type="range" id="dist" min="20" max="50" value="32"><output></output></label>
+        <label>Eye off-centre <input type="range" id="ex" min="-5" max="5" step="0.5" value="0"><output></output></label>
+        <label>Eye up the screen <input type="range" id="ey" min="-6" max="6" step="0.5" value="1"><output></output></label>
+        <label>Screen white <input type="range" id="nits" min="100" max="1600" step="50" value="600"><output></output></label>
+        <label>Glass reflects <input type="range" id="f0" min="0.5" max="6" step="0.1" value="4.5"><output></output></label>
+        <label>Glass haze <input type="range" id="haze" min="0" max="100" value="0"><output></output></label>
+        <div>
+          <div style="font-size:13px;margin-bottom:6px">The app's answer</div>
+          <div class="seg" id="strategy">
+            <button data-s="none" aria-pressed="false">Nothing</button>
+            <button data-s="lens" aria-pressed="true">Contrast lens</button>
+            <button data-s="hdr" aria-pressed="false">Lens + HDR white</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:13px;margin-bottom:6px">Show</div>
+          <div class="seg" id="mode">
+            <button data-m="0" aria-pressed="true">As seen</button>
+            <button data-m="1" aria-pressed="false">Legibility</button>
+          </div>
+        </div>
+      </div>
+      <div class="readout" id="readout"></div>
+    </div>
+    <div class="panel"><h2>Sweep: a thousand ways to hold a phone</h2>
+      <div class="controls"><button class="btn" id="sweepBtn">Run the sweep</button></div>
+      <div id="sweep">Every tilt, lamp and eye position in a room, against the app's camera guess.</div>
+    </div>
+    <div class="panel"><h2>Can this phone go brighter than white?</h2>
+      <div class="hdr">
+        <div class="swatches">
+          <div class="swatch" style="background:#fff"><span>1 · Page white</span></div>
+          <div class="swatch" style="background:#fff"><video src="../textures/hdr-white.mp4" muted playsinline autoplay loop></video><span>2 · HDR white</span></div>
+          <div class="swatch words" style="background:#efe6d6"><span>3 · Words on the Day paper, as drawn today.</span></div>
+          <div class="swatch words" style="background:#efe6d6"><span>4 · Words on the Day paper, brightened past white.</span><video class="mult" src="../textures/hdr-white.mp4" muted playsinline autoplay loop></video></div>
+        </div>
+        <div class="cap" style="padding:8px 0 0">Look at these on your phone. If 2 is brighter than 1, the screen can show light past the page's white. If 4's paper is brighter than 3's and its words stay dark, the app can brighten the page under a reflection without touching the words.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "./vendor/OrbitControls.js";
+
+// ── Units: centimetres, nits (cd/m²). The room is 5 m by 5 m, 2.6 m high;
+// the reader's eye is at (0, 120, 0), looking towards -z.
+const SCREEN_W = 6.6, SCREEN_H = 14.3;   // a 6.3-inch phone's glass, in cm
+const CSS_W = 402, CSS_H = 874;          // its page, in CSS pixels
+const PX_CM = CSS_W / SCREEN_W;          // about 61
+const EYE0 = new THREE.Vector3(0, 120, 0);
+// The app's camera model (keep in step with "Glare guard" in index.html).
+const TAN_DIAG = Math.tan(40 * Math.PI / 180), APP_EYE_CM = 30;
+
+const $ = (id) => document.getElementById(id);
+const P = {};
+const fmt = {
+  pitch: v => `${v}°`, yaw: v => `${v}°`, lx: v => `${v} cm`, lz: v => `${v} cm`, ly: v => `${v} cm`,
+  lampR: v => `${v * 2} cm`, lampL: v => `${v}k nits`, dist: v => `${v} cm`, ex: v => `${v} cm`, ey: v => `${v} cm`,
+  nits: v => `${v}`, f0: v => `${v}%`, haze: v => `${v}%`,
+};
+for (const id of Object.keys(fmt)) {
+  const el = $(id), out = el.parentElement.querySelector("output");
+  const read = () => { P[id] = parseFloat(el.value); out.textContent = fmt[id](el.value); };
+  el.addEventListener("input", () => { read(); update(); });
+  read();
+}
+let strategy = "lens", mode = 0;
+for (const b of $("strategy").children) b.onclick = () => { strategy = b.dataset.s; for (const c of $("strategy").children) c.setAttribute("aria-pressed", c === b); update(); };
+for (const b of $("mode").children) b.onclick = () => { mode = +b.dataset.m; for (const c of $("mode").children) c.setAttribute("aria-pressed", c === b); $("legend").hidden = mode !== 1; update(); };
+
+// ── The page: the Day paper with a column of text, as luminance 0 (ink) to
+// 1 (paper). Drawn at 4 px to the CSS pixel's quarter, enough to resolve
+// the words at reading distance.
+const pageCanvas = document.createElement("canvas");
+pageCanvas.width = CSS_W * 2; pageCanvas.height = CSS_H * 2;
+{
+  const g = pageCanvas.getContext("2d");
+  g.scale(2, 2);
+  g.fillStyle = "#fff"; g.fillRect(0, 0, CSS_W, CSS_H);
+  g.fillStyle = "#000";
+  g.font = "italic 600 40px Georgia, serif"; g.fillText("Daylight", 120, 96);
+  g.fillRect(20, 112, CSS_W - 40, 1.5);
+  g.font = "600 25px Georgia, serif";
+  ["Howard Lutnick wants", "Nvidia to install the", "equivalent of GPS in"].forEach((t, i) => g.fillText(t, 20, 160 + i * 32));
+  g.font = "17px Georgia, serif";
+  const words = "The order changing the name came amid a flare up in tensions over trade and the reader can follow every line of this column as it runs down the page in the plain light of a room with a lamp overhead and a window to one side and the words keep going as the story does".split(" ");
+  let y = 280;
+  while (y < CSS_H - 30) {
+    let x = 20;
+    while (true) {
+      const w = words[(Math.random() * words.length) | 0], m = g.measureText(w + " ").width;
+      if (x + m > CSS_W - 20) break;
+      g.fillText(w, x, y); x += m;
+    }
+    y += 27;
+  }
+}
+const pageTex = new THREE.CanvasTexture(pageCanvas);
+pageTex.colorSpace = THREE.NoColorSpace; pageTex.anisotropy = 8;
+
+// ── The glass: what is emitted, what is reflected, and the veil a bright
+// reflection throws over the eye. One shader for the room view and the
+// eye's view alike.
+const screenMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uPage: { value: pageTex }, uEye: { value: new THREE.Vector3() }, uN: { value: new THREE.Vector3() },
+    uLamp: { value: new THREE.Vector3() }, uLampR: { value: 3 }, uLampL: { value: 60000 },
+    uCeilL: { value: 60 }, uWallL: { value: 25 }, uF0: { value: 0.045 }, uNits: { value: 600 },
+    uHaze: { value: 0 }, uHazeL: { value: 0 }, uImg: { value: new THREE.Vector3() }, uImgOn: { value: 0 },
+    uVeilE: { value: 0 }, uLens: { value: new THREE.Vector3() }, uLensOn: { value: 0 }, uLensR: { value: 2.5 },
+    uBoost: { value: 1 }, uMode: { value: 0 }, uExpose: { value: 1 },
+  },
+  vertexShader: `
+    varying vec2 vUv; varying vec3 vW;
+    void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `
+    uniform sampler2D uPage; uniform vec3 uEye, uN, uLamp, uImg, uLens;
+    uniform float uLampR, uLampL, uCeilL, uWallL, uF0, uNits, uHaze, uHazeL, uImgOn, uVeilE, uLensOn, uLensR, uBoost, uMode, uExpose;
+    varying vec2 vUv; varying vec3 vW;
+    vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+    void main() {
+      float t = texture2D(uPage, vUv).r;
+      // The page as the app draws it: paper at 86% of white, ink at 4%.
+      float paper = .86 * uNits, ink = .04 * uNits;
+      // The app's lens: paper to full white (or past it, with HDR), ink to
+      // black, fading out over the lens's radius.
+      float r = distance(vW, uLens);
+      float w = uLensOn * (1. - smoothstep(uLensR * .45, uLensR, r));
+      paper = mix(paper, uNits * uBoost, w);
+      ink = mix(ink, 0., w);
+      float emit = mix(ink, paper, t);
+      // The glass reflects as glass does: about 4% face on, more at a
+      // slant (Schlick's Fresnel).
+      vec3 v = normalize(vW - uEye);
+      float c = max(dot(-v, uN), 0.);
+      float F = uF0 + (1. - uF0) * pow(1. - c, 5.);
+      vec3 rd = reflect(v, uN), oc = vW - uLamp;
+      float b = dot(oc, rd), h = b * b - (dot(oc, oc) - uLampR * uLampR);
+      float hit = step(0., h) * step(0., -b - sqrt(max(h, 0.)));
+      float env = mix(rd.y > 0. ? uCeilL : uWallL, uLampL, hit);
+      // A hazed (matte) glass spreads the lamp's sharp image into a glow.
+      float refl = F * mix(env, mix(rd.y > 0. ? uCeilL : uWallL, uHazeL, 1.) , uHaze);
+      // The veil: light from a bright reflection scattered in the eye
+      // (Stiles-Holladay), falling off as the square of the angle from it.
+      float veil = 0.;
+      if (uImgOn > .5) {
+        float deg = degrees(acos(clamp(dot(v, normalize(uImg - uEye)), -1., 1.)));
+        veil = 10. * uVeilE / pow(max(deg, .4), 2.);
+      }
+      float seen = emit + refl + veil;
+      if (uMode < .5) {
+        // As the eye sees it, exposed for the page.
+        vec3 tint = mix(vec3(.25, .22, .18), vec3(1., .96, .88), t);
+        vec3 col = (tint * emit + vec3(refl + veil)) / (uNits * uExpose);
+        gl_FragColor = vec4(srgb(clamp(col, 0., 1.)), 1.);
+      } else {
+        // Legibility: paper against ink, both under the same added light.
+        float cr = (paper + refl + veil) / (ink + refl + veil);
+        vec3 col = cr >= 7. ? vec3(.25, .62, .31) : cr >= 4.5 ? vec3(.79, .76, .24) : cr >= 3. ? vec3(.88, .54, .23) : vec3(.77, .23, .16);
+        col *= mix(.55, 1., t);
+        gl_FragColor = vec4(srgb(col * col), 1.);
+      }
+    }`,
+});
+
+// ── The room
+const scene = new THREE.Scene();
+const room = new THREE.Mesh(new THREE.BoxGeometry(500, 260, 500), new THREE.MeshBasicMaterial({ color: 0x4a463f, side: THREE.BackSide }));
+room.position.set(0, 130, -50); scene.add(room);
+const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshBasicMaterial({ color: 0x6d6860 }));
+ceiling.rotation.x = Math.PI / 2; ceiling.position.set(0, 259.5, -50); scene.add(ceiling);
+const floorGrid = new THREE.GridHelper(500, 20, 0x2d2b28, 0x2d2b28); floorGrid.position.set(0, 0.5, -50); scene.add(floorGrid);
+const lamp = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+scene.add(lamp);
+const cord = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x777777 }));
+scene.add(cord);
+// The reader: a head, dim, as a face is to a camera exposed for a lamp.
+const head = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial({ color: 0x5a4a40 }));
+scene.add(head);
+const eyeDot = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+scene.add(eyeDot);
+// The phone: a body and its glass.
+const phone = new THREE.Group(); scene.add(phone);
+const body = new THREE.Mesh(new THREE.BoxGeometry(SCREEN_W + 0.6, SCREEN_H + 0.8, 0.8), new THREE.MeshBasicMaterial({ color: 0x222222 }));
+body.position.z = -0.41; phone.add(body);
+const glass = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN_W, SCREEN_H), screenMat); phone.add(glass);
+// Paths and markers.
+const mkLine = (color) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color })); scene.add(l); return l; };
+const truePath = mkLine(0xffd34d);
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.1, 40), new THREE.MeshBasicMaterial({ color: 0x4da3ff, side: THREE.DoubleSide, depthTest: false }));
+ring.renderOrder = 9; scene.add(ring);
+const cone = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4, 1, true), new THREE.MeshBasicMaterial({ color: 0x5fd17a, wireframe: true, transparent: true, opacity: 0.35 }));
+scene.add(cone);
+
+const roomR = new THREE.WebGLRenderer({ canvas: $("room"), antialias: true });
+const eyeR = new THREE.WebGLRenderer({ canvas: $("eye"), antialias: true });
+const roomCam = new THREE.PerspectiveCamera(45, 4 / 3, 1, 3000);
+roomCam.position.set(150, 190, 140);
+const orbit = new OrbitControls(roomCam, $("room"));
+orbit.target.set(0, 140, -30); orbit.enableDamping = true;
+const eyeCam = new THREE.PerspectiveCamera(32, 9 / 16, 1, 3000);
+// The front camera's view, rendered small and read back as the app reads
+// its camera.
+const SPOT_W = 36, SPOT_H = 48;
+const spotRT = new THREE.WebGLRenderTarget(SPOT_W, SPOT_H);
+const spotCam = new THREE.PerspectiveCamera(2 * Math.atan(TAN_DIAG * SPOT_H / Math.hypot(SPOT_W, SPOT_H)) * 180 / Math.PI, SPOT_W / SPOT_H, 1, 3000);
+const spotPx = new Uint8Array(SPOT_W * SPOT_H * 4);
+const spotG = $("spot").getContext("2d");
+
+function resize() {
+  for (const [r, c, cam] of [[roomR, $("room"), roomCam], [eyeR, $("eye"), eyeCam]]) {
+    const w = c.clientWidth, h = c.clientHeight;
+    r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(w, h, false);
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+  }
+}
+addEventListener("resize", () => { resize(); update(); });
+
+// ── The geometry of one moment: where things are, where the reflection
+// truly lies, and where the app would guess it lies.
+function frame(p) {
+  const pitch = p.pitch * Math.PI / 180, yaw = p.yaw * Math.PI / 180;
+  // Screen normal n (towards the reader), up u (the phone's top), right r.
+  let n = new THREE.Vector3(0, Math.cos(pitch), Math.sin(pitch));
+  let u = new THREE.Vector3(0, Math.sin(pitch), -Math.cos(pitch));
+  const yawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  n.applyQuaternion(yawQ); u.applyQuaternion(yawQ);
+  const r = new THREE.Vector3().crossVectors(u, n).normalize();
+  const eye = EYE0.clone();
+  // The phone sits where the eye looks at it from dist, the eye ex across
+  // and ey up the screen from its middle.
+  const O = eye.clone().addScaledVector(n, -p.dist).addScaledVector(r, -p.ex).addScaledVector(u, -p.ey);
+  const L = new THREE.Vector3(p.lx, p.ly, p.lz);
+  // The true reflection: the lamp mirrored through the glass's plane, seen
+  // from the eye.
+  const Lm = L.clone().addScaledVector(n, -2 * L.clone().sub(O).dot(n));
+  const toLm = Lm.clone().sub(eye), denom = toLm.dot(n);
+  let hit = null;
+  if (L.clone().sub(O).dot(n) > 0 && denom < 0) {
+    const s = eye.clone().sub(O).dot(n) / -denom;
+    hit = eye.clone().addScaledVector(toLm, s);
+  }
+  const local = (X) => { const d = X.clone().sub(O); return { x: d.dot(r), y: -d.dot(u) }; };  // cm from centre, y down
+  const onGlass = (q) => q && Math.abs(q.x) <= SCREEN_W / 2 + 0.3 && Math.abs(q.y) <= SCREEN_H / 2 + 0.4;
+  const trueLocal = hit && local(hit);
+  // The front camera: 0.8 cm below the glass's top edge.
+  const C = O.clone().addScaledVector(u, SCREEN_H / 2 - 0.8);
+  return { n, u, r, eye, O, L, Lm, hit, trueLocal, onTrue: onGlass(trueLocal), C, local, onGlass };
+}
+
+// The app's guess, worked out the way the app works it out, from the
+// lamp's direction as the front camera sees it.
+function guessFromDirection(F, dir) {
+  const dz = dir.dot(F.n);
+  if (dz <= 0) return null;
+  const dx = dir.dot(F.r) / dz, dy = -dir.dot(F.u) / dz;
+  // Within the camera's field?
+  const diag = Math.hypot(3, 4), tu = TAN_DIAG * 3 / diag, tv = TAN_DIAG * 4 / diag;
+  if (Math.abs(dx) > tu || Math.abs(dy) > tv) return null;
+  return { x: APP_EYE_CM * dx, y: APP_EYE_CM * dy };
+}
+
+// Read the rendered camera view exactly as index.html's look() reads the
+// camera: brightest clipped spot, its centroid, mapped to the screen.
+function guessFromSpot(F) {
+  lamp.visible = true; phone.visible = false;
+  spotCam.position.copy(F.C); spotCam.up.copy(F.u); spotCam.lookAt(F.C.clone().add(F.n));
+  roomR.setRenderTarget(spotRT); roomR.render(scene, spotCam); roomR.setRenderTarget(null);
+  roomR.readRenderTargetPixels(spotRT, 0, 0, SPOT_W, SPOT_H, spotPx);
+  phone.visible = true;
+  const W = SPOT_W, H = SPOT_H, Y = new Float32Array(W * H);
+  let sum = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = ((H - 1 - y) * W + x) * 4;   // GL rows run bottom up
+    const v = 0.2126 * spotPx[i] + 0.7152 * spotPx[i + 1] + 0.0722 * spotPx[i + 2];
+    Y[y * W + x] = v; sum += v;
+  }
+  const img = spotG.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) { img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = Y[i]; img.data[i * 4 + 3] = 255; }
+  const mean = sum / (W * H);
+  let best = -1, max = 0;
+  for (let i = 0; i < Y.length; i++) if (Y[i] > max) { max = Y[i]; best = i; }
+  let g = null;
+  if (best >= 0 && max >= 238 && max - mean >= 55) {
+    const bx = best % W, by = (best / W) | 0;
+    let cx = 0, cy = 0, ws = 0;
+    for (let y = Math.max(0, by - 6); y <= Math.min(H - 1, by + 6); y++)
+      for (let x = Math.max(0, bx - 6); x <= Math.min(W - 1, bx + 6); x++) {
+        const v = Y[y * W + x];
+        if (v >= max - 18) { const w = v - (max - 18) + 1; cx += x * w; cy += y * w; ws += w; }
+      }
+    cx /= ws; cy /= ws;
+    for (let k = 0; k < 4; k++) { const j = (Math.round(cy) * W + Math.round(cx)) * 4; }
+    const px = Math.round(cx), py = Math.round(cy);
+    img.data[(py * W + px) * 4] = 255; img.data[(py * W + px) * 4 + 1] = 40; img.data[(py * W + px) * 4 + 2] = 40;
+    const u = ((cx + 0.5) / W) * 2 - 1, v = ((cy + 0.5) / H) * 2 - 1;
+    const diag = Math.hypot(W, H), tu = TAN_DIAG * W / diag, tv = TAN_DIAG * H / diag;
+    // The camera faces the reader: its picture's right is the screen's left.
+    g = { x: -APP_EYE_CM * u * tu, y: APP_EYE_CM * v * tv };
+  }
+  spotG.putImageData(img, 0, 0);
+  return g;
+}
+
+function update() {
+  const F = frame(P);
+  // Place things.
+  phone.position.copy(F.O);
+  phone.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(F.r, F.u, F.n));
+  lamp.position.copy(F.L);
+  cord.geometry.setFromPoints([F.L, new THREE.Vector3(F.L.x, 260, F.L.z)]);
+  head.position.copy(F.eye).add(new THREE.Vector3(0, 2, 8));
+  eyeDot.position.copy(F.eye);
+  truePath.visible = !!F.hit;
+  if (F.hit) truePath.geometry.setFromPoints([F.L, F.hit, F.eye]);
+  cone.position.copy(F.C).addScaledVector(F.n, 15);
+  cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), F.n);
+  cone.scale.set(30 * TAN_DIAG, 30, 30 * TAN_DIAG);
+
+  const g = guessFromSpot(F);
+  const toWorld = (q) => F.O.clone().addScaledVector(F.r, q.x).addScaledVector(F.u, -q.y);
+  ring.visible = !!g;
+  if (g) { ring.position.copy(toWorld(g)).addScaledVector(F.n, 0.05); ring.quaternion.copy(phone.quaternion); }
+
+  // The glass's light.
+  const U = screenMat.uniforms;
+  U.uEye.value.copy(F.eye); U.uN.value.copy(F.n); U.uLamp.value.copy(F.L);
+  U.uLampL.value = P.lampL * 1000; U.uLampR.value = P.lampR; lamp.scale.setScalar(P.lampR / 3); U.uF0.value = P.f0 / 100; U.uNits.value = P.nits;
+  // Haze spreads the lamp's light over a wide lobe: its average over the
+  // lobe, roughly the lamp's share of a 25-degree cone.
+  U.uHaze.value = P.haze / 100;
+  const D = F.hit ? F.eye.distanceTo(F.Lm) : F.eye.distanceTo(F.L);
+  const lobe = 2 * Math.PI * (1 - Math.cos(25 * Math.PI / 180)), lampSolid = Math.PI * P.lampR ** 2 / (D * D);
+  U.uHazeL.value = P.lampL * 1000 * Math.min(1, lampSolid / lobe) * (F.onTrue ? 1 : 0.2);
+  // The veil's illuminance at the eye: the reflected lamp's luminance times
+  // the solid angle its image fills. With haze, the sharp image is gone.
+  U.uImgOn.value = F.onTrue && P.haze < 50 ? 1 : 0;
+  U.uImg.value.copy(F.Lm);
+  const Fr = P.f0 / 100;
+  U.uVeilE.value = Fr * P.lampL * 1000 * lampSolid * (1 - P.haze / 100);
+  // The app's answer, at its guess.
+  U.uLensOn.value = strategy !== "none" && g ? 1 : 0;
+  if (g) U.uLens.value.copy(toWorld(g));
+  // The lens as the app sizes it: 72% of the screen's width across.
+  U.uLensR.value = SCREEN_W * 0.72 / 2;
+  U.uBoost.value = strategy === "hdr" ? 2.5 : 1;
+  U.uMode.value = mode; U.uExpose.value = strategy === "hdr" ? 2.5 : 1;
+
+  // Read out.
+  const err = g && F.trueLocal ? Math.hypot(g.x - F.trueLocal.x, g.y - F.trueLocal.y) : null;
+  const reflL = Fr * P.lampL * 1000;
+  const imgD = F.hit ? 2 * P.lampR * F.eye.distanceTo(F.hit) / D * PX_CM : 0;
+  const core = (boost, lens) => ((lens ? boost : 0.86) * P.nits + reflL) / ((lens ? 0 : 0.04) * P.nits + reflL);
+  const crCore = core(1, false);
+  // Contrast half a centimetre and two centimetres from the reflection.
+  const cAt = (cm, lens) => {
+    const deg = Math.atan(cm / P.dist) * 180 / Math.PI;
+    const veil = 10 * U.uVeilE.value / Math.max(deg, 0.4) ** 2 + Fr * 60;
+    const paper = lens ? P.nits * U.uBoost.value : 0.86 * P.nits, ink = lens ? 0 : 0.04 * P.nits;
+    return (paper + veil) / (ink + veil);
+  };
+  const cls = (c) => c >= 7 ? "good" : c >= 4.5 ? "meh" : "bad";
+  const rows = [
+    ["Reflection on the glass", F.onTrue ? `yes, ${(F.trueLocal.x * PX_CM + CSS_W / 2).toFixed(0)}, ${(F.trueLocal.y * PX_CM + CSS_H / 2).toFixed(0)} px` : "no"],
+    ["Lamp's image on the glass", F.onTrue ? `${reflL.toFixed(0)} nits, ${imgD.toFixed(0)} px across` : "—"],
+    ["Words inside it, as drawn", F.onTrue ? `<span class="${cls(crCore)}">${crCore.toFixed(2)}:1</span>` : "—"],
+    ["…with the lens", F.onTrue ? `<span class="${cls(core(1, true))}">${core(1, true).toFixed(2)}:1</span>` : "—"],
+    ["…with the lens and HDR white", F.onTrue ? `<span class="${cls(core(2.5, true))}">${core(2.5, true).toFixed(2)}:1</span>` : "—"],
+    ["1 cm away, as drawn", F.onTrue ? `<span class="${cls(cAt(1, false))}">${cAt(1, false).toFixed(1)}:1</span>` : "—"],
+    ["1 cm away, with the lens", F.onTrue ? `<span class="${cls(cAt(1, true))}">${cAt(1, true).toFixed(1)}:1</span>` : "—"],
+    ["The camera's guess", g ? (err != null ? `${(err * PX_CM).toFixed(0)} px off` : "a lamp, reflecting off the glass") : "no lamp in view"],
+  ];
+  $("readout").innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("");
+
+  // The eye's view.
+  eyeCam.position.copy(F.eye); eyeCam.up.copy(F.u); eyeCam.lookAt(F.O);
+  render();
+}
+function render() {
+  roomR.render(scene, roomCam);
+  eyeR.render(scene, eyeCam);
+}
+function loop() { orbit.update(); roomR.render(scene, roomCam); requestAnimationFrame(loop); }
+
+// ── The sweep: many ways of holding a phone under a lamp, and how far the
+// app's guess lands from the truth.
+$("sweepBtn").onclick = () => {
+  let rnd = 12345;
+  const rand = () => (rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  // Four ways to guess, from what a phone can know:
+  //   app     the lamp's direction from the camera; eye assumed 30 cm over
+  //           the middle; lamp assumed far away
+  //   up      as app, and the lamp's distance from which way is up (the
+  //           tilt sensor) and a lamp about 1.25 m above the phone
+  //   eye     as app, and the eye's place known (eye tracking)
+  //   both    up and eye together
+  const E = { app: [], up: [], eye: [], both: [], track: [], apart: [] };
+  let tried = 0, onGlass = 0, seen = 0;
+  const assumedEye = (F) => F.O.clone().addScaledVector(F.n, APP_EYE_CM);
+  const lampFromUp = (F, d) => {
+    const rise = d.y;   // world up
+    return rise > 0.05 ? F.C.clone().addScaledVector(d, 125 / rise) : F.C.clone().addScaledVector(d, 1e5);
+  };
+  for (let k = 0; k < 60000 && E.app.length < 3000; k++) {
+    const p = { ...P,
+      pitch: 10 + rand() * 70, yaw: (rand() - 0.5) * 50,
+      lx: (rand() - 0.5) * 400, lz: -250 + rand() * 350, ly: 210 + rand() * 50,
+      dist: 24 + rand() * 18, ex: (rand() - 0.5) * 5, ey: (rand() - 0.5) * 8 };
+    // The phone at the height of a hand, the lamp on a ceiling.
+    const F = frame(p); tried++;
+    if (!F.onTrue) continue;
+    onGlass++;
+    const d = F.L.clone().sub(F.C).normalize();
+    if (!guessFromDirection(F, d)) continue;
+    seen++;
+    const far = F.C.clone().addScaledVector(d, 1e5), near = lampFromUp(F, d);
+    const off = (Eg, Lg) => { const q = reflectAt(F, Eg, Lg); return q ? Math.hypot(q.x - F.trueLocal.x, q.y - F.trueLocal.y) * PX_CM : 999; };
+    E.app.push(off(assumedEye(F), far));
+    E.up.push(off(assumedEye(F), near));
+    E.eye.push(off(F.eye, far));
+    E.both.push(off(F.eye, near));
+    // Eye tracking as a phone camera manages it: each eye placed to about
+    // half a centimetre, its distance (from the iris's size) to about 8%.
+    const n1 = () => (rand() + rand() + rand() - 1.5) * 0.7;
+    const Ee = F.eye.clone().sub(F.O), dn = Ee.dot(F.n) * (1 + (rand() - 0.5) * 0.16);
+    const Et = F.O.clone().addScaledVector(F.n, dn).addScaledVector(F.r, Ee.dot(F.r) + n1()).addScaledVector(F.u, Ee.dot(F.u) + n1());
+    E.track.push(off(Et, near));
+    // Two eyes, 6.3 cm apart: how far apart each one's reflection lies.
+    const L1 = F.eye.clone().addScaledVector(F.r, -3.15), R1 = F.eye.clone().addScaledVector(F.r, 3.15);
+    const a1 = reflectAt(F, L1, F.L), b1 = reflectAt(F, R1, F.L);
+    if (a1 && b1) E.apart.push(Math.hypot(a1.x - b1.x, a1.y - b1.y) * PX_CM);
+  }
+  const errs = E.app;
+  const q = (a, f) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length * f)] || 0; };
+  const line = (name, a) => `${name.padEnd(30)} ${q(a, .5).toFixed(0).padStart(4)} ${q(a, .9).toFixed(0).padStart(5)} ${q(a, .97).toFixed(0).padStart(5)}`;
+  $("sweep").textContent =
+`${tried} ways of holding the phone; in ${onGlass} the lamp
+reflects on the glass, and the camera sees it in ${seen}
+(${(100 * seen / Math.max(1, onGlass)).toFixed(0)}%).
+
+How far each guess lands from the reflection,
+in CSS px (the screen is ${CSS_W} across):
+                               half   90%   97%
+${line("Lamp's direction only", E.app)}
+${line("…and which way is up", E.up)}
+${line("…and where the eye is", E.both)}
+${line("…tracked as a phone can", E.track)}
+${line("Eye alone, no tilt sensor", E.eye)}
+
+Your two eyes see the reflection apart by
+${line("  (CSS px)", E.apart)}`;
+  window.SWEEP = Object.fromEntries(Object.entries(E).map(([k, a]) => [k, [q(a, .5), q(a, .9), q(a, .97)].map(Math.round)]));
+};
+
+// The reflection of lamp L seen from eye Eg, in cm from the glass's middle.
+function reflectAt(F, Eg, L) {
+  const Lm = L.clone().addScaledVector(F.n, -2 * L.clone().sub(F.O).dot(F.n));
+  const t = Lm.clone().sub(Eg), den = t.dot(F.n);
+  if (den >= 0) return null;
+  const s = Eg.clone().sub(F.O).dot(F.n) / -den;
+  return F.local(Eg.clone().addScaledVector(t, s));
+}
+
+resize(); update(); loop();
+// The eye's view only changes with the scene.
+setInterval(() => eyeR.render(scene, eyeCam), 500);
+window.LAB = { P, update, frame };
+</script>
+</body>
+</html>
