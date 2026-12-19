@@ -29,6 +29,7 @@ import { sealKey, seal, unseal } from "./seal.mjs";
 import { refreshIndex, licensedRule, headlineOverlap, slugify } from "./licensed.mjs";
 import { refreshListings, partnerFeed } from "./partners.mjs";
 import { buildPaper } from "./paper.mjs";
+import { buildMirror } from "./mirror.mjs";
 import { isJunk, TOPICS, onTopic, eventGroups, pickDiverse, editorialScore, halfLifeHours } from "./editorial.mjs";
 
 const OUT_DIR = process.argv[2] || "dist";
@@ -927,6 +928,11 @@ async function main() {
   writeFileSync(join(OUT_DIR, "articles.json"), JSON.stringify(articles));
   writeFileSync(join(OUT_DIR, "licensed-index.json"), JSON.stringify(index));
   writeFileSync(join(OUT_DIR, "partner-index.json"), JSON.stringify(partnerIndex));
+  // Copies of the pictures whose servers won't let a page read them, for
+  // the page turn (scripts/mirror.mjs). A failure costs only the copies.
+  log("  Pictures");
+  try { await buildMirror(OUT_DIR, { log: (...a) => log("   ", ...a) }); }
+  catch (e) { log(`    mirror: ${e.message}`); }
 
   const kb = (p) => Math.round(readFileSync(join(OUT_DIR, p)).length / 1024);
   log(`\n  feed.json     ${kb("feed.json")} KB  (${feed.counts.items} items, ${feed.counts.categories} categories, ${feed.counts.papers} papers)`);

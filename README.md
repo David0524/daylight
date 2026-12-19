@@ -298,14 +298,19 @@ same page. In the paper:
   billows; let it go and it springs over or falls back, and a page in the
   air can be caught again. Turning back, the last page comes over with its
   roll under your finger. Taps, keys and the contents skip the show and go
-  straight to the page. How it's done: the sheet is cut, once, into 24
-  narrow upright strips, each a copy of the page seen through a slot, and
-  every frame each is laid on the chord of its own stretch of the sheet
-  (flat, round the roll, or lying back over), placed in 3-D and seen in
-  perspective, lit from the upper left. Nothing is drawn again during a
-  turn and the strips are never restacked, so a turn costs the phone only
-  moving pictures. The fold runs up and down the page, as on a newspaper
-  held at its fold. Reduced motion turns it off.
+  straight to the page. How it's done, as a game would: while you read, the
+  browser draws the page into a picture (the page, its styles and fonts put
+  in an SVG, so the type is set exactly as it is on the page, hyphens, drop
+  caps and all; the paper's grain is laid in after, from the tiles the page
+  already holds), and that picture goes up to the graphics chip once. A
+  turn bends a fine WebGL mesh of the page in the vertex shader — flat this
+  side of the fold, round a roll (a cone when it's taken by a corner, as in
+  the published page-curl models), lying back over past it — seen in
+  perspective, and lights it per pixel in the fragment shader, lit from the
+  upper left. Nothing on the page is drawn again during a turn. Pictures
+  whose servers won't let a page read them come from copies the build keeps
+  on the data branch (`scripts/mirror.mjs`). Without WebGL, or with reduced
+  motion, a swipe simply changes the page.
 
   **Newsprint physics.** Let go of, the page is a real broadsheet page in
   SI units: 45 g/m² newsprint, 75 µm thick, about 3 GPa stiff, 30 cm wide.
@@ -322,9 +327,8 @@ same page. In the paper:
   the landing.
 
   **It keeps up with the phone.** Each turn times its own frames. A phone
-  that draws two turns in a row slower than about 40 frames a second is
-  stepped down to a roll cut half as finely (12 strips), and then to a plain change of
-  page, for a week. Add `#turnstats` to the address to see how each turn
+  that draws three turns in a row slower than about 35 frames a second is
+  stepped down to a plain change of page, for a week. Add `#turnstats` to the address to see how each turn
   drew.
 
   References: Liesaputra & Witten's survey of page-turning models

@@ -1359,39 +1359,17 @@
   }
   .np-page.on, .np-page.measuring, .np-page.np-under { display: flex; }
   .np-page.np-leaf, .np-page.np-near:not(.np-under) { display: flex; visibility: hidden; }
-  /* The turning sheet (see TURN): its copies, cut into bands. */
-  /* Always laid out, seen only while a page is turning: the copies for the
-     next turn wait here ready, so taking hold of a page costs nothing. */
+  /* The turning sheet (see TURN): drawn with WebGL, on a canvas over the pages. */
   .np-turn { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; contain: strict; }
-  .np-turn-rig { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-  .np-turn:not(.on) .np-turn-cast { display: none; }
-  .np-turn-frame { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
-  .np-turn-w { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
-  /* Between turns nothing here is a layer or is drawn: the copies wait
-     laid out and unseen, holding no pictures (an iPhone drops a page that
-     holds too many). In a turn each strip is a layer its own narrow size,
-     drawn once and then only moved, and its light a layer over it. */
-  .np-turn:not(.on) .np-turn-w { visibility: hidden; }
-  .np-turn.on .np-turn-w { will-change: transform; }
-  .np-turn.on .np-turn-shade { will-change: opacity; }
+  .np-turn-gl { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
+  .np-turn:not(.on) { visibility: hidden; }
+  /* The page as the turn's picture of it is taken (SNAP): a sheet, not a
+     pane of glass, the paper itself under its print. */
   .np .np-turn-copy {
-    display: flex; position: absolute; inset: auto; left: 0; top: 0; margin: 0; max-width: none;
-    transform-origin: 0 0; pointer-events: none;
-    contain: strict;
-    /* A sheet, not a pane of glass: the paper itself under its print. */
+    display: flex; position: absolute; inset: auto; left: 0; top: 0; margin: 0; max-width: none; pointer-events: none;
     background-color: var(--bg);
     background-image: var(--fibers), var(--grain), var(--mottle);
     background-size: 360px 360px, 128px 128px, 640px 640px;
-  }
-  .np-turn-paper {
-    position: absolute; inset: 0; pointer-events: none; opacity: 0;
-    background: var(--paper-fibres, none) 0 0 / var(--paper-fibres-size, auto),
-                var(--paper-grain, none) 0 0 / var(--paper-grain-size, auto), var(--bg);
-  }
-  .np-turn-shade { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
-  .np-turn-cast {
-    position: absolute; left: 0; top: 0; width: 100px; transform-origin: 0 0; pointer-events: none; will-change: transform, opacity;
-    background: linear-gradient(to right, rgba(18,14,8,1), rgba(18,14,8,0.62) 22%, rgba(18,14,8,0.24) 50%, rgba(18,14,8,0.07) 78%, rgba(18,14,8,0));
   }
   /* Each page its own sheet: the Day paper's fibres, tooth and clouding (the same tiles as
      .paper-sheet), laid behind the type across the whole screen and moved
@@ -11394,13 +11372,13 @@ const PAPER = (() => {
     // Each turn times its own frames, and a device that can't keep up is
     // stepped down (see judge); a step down is forgotten after a week, in
     // case it was the battery saver and not the phone.
-    const LEVELS = [24, 12, 0];
-    let level = (() => { const v = DB.get("turnLevel2", null); return v && Date.now() - v.t < 7 * 864e5 ? Math.min(2, Math.max(0, v.l | 0)) : 0; })();
+    const LEVELS = [1, 0];
+    let level = (() => { const v = DB.get("turnLevel3", null); return v && Date.now() - v.t < 7 * 864e5 ? Math.min(LEVELS.length - 1, Math.max(0, v.l | 0)) : 0; })();
     let strikes = 0, stats = null;
-    const plain = () => reduce.matches || LEVELS[level] === 0;
+    const plain = () => reduce.matches || LEVELS[level] === 0 || glDead;
     const PI = Math.PI;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-    let layer = null, frame = null, cast = null;
+    let layer = null, cv = null;
     let st = null, raf = 0, last = 0;
     const rigs = new Map();                        // page element -> its cut-up copies (only the pages beside this one)
 
@@ -11446,9 +11424,9 @@ const PAPER = (() => {
       if (!layer) {
         layer = document.createElement("div");
         layer.className = "np-turn";
-        layer.innerHTML = `<div class="np-turn-frame"><div class="np-turn-cast"></div></div>`;
-        frame = layer.firstElementChild;
-        cast = frame.firstElementChild;
+        cv = document.createElement("canvas");
+        cv.className = "np-turn-gl";
+        layer.appendChild(cv);
       }
       if (!layer.isConnected) pagesEl().appendChild(layer);
       return layer;
@@ -11465,70 +11443,453 @@ const PAPER = (() => {
       c.setAttribute("aria-hidden", "true");
       return c;
     }
-    function piece(page, size) {
-      const w = document.createElement("div");
-      w.className = "np-turn-w";
-      const copy = copyOf(page, "");
-      copy.style.width = `${size.w}px`; copy.style.height = `${size.h}px`;
-      w.appendChild(copy);
-      // Its other side, for when it shows: plain newsprint, the print on
-      // this side faintly through it. And the light on it: one sheet of
-      // shade or sheen, a layer of its own in a turn, so that only its
-      // opacity changes as the strip goes round and the print is never
-      // drawn again.
-      w.insertAdjacentHTML("beforeend", `<div class="np-turn-paper"></div><div class="np-turn-shade"></div>`);
-      return { w, copy, paper: w.children[1], shade: w.children[2] };
-    }
-    // A page's rig is cut a piece at a time, a frame apart, so that laying
-    // out each copy never holds up the page being read.
-    function rigFor(page) {
-      let r = rigs.get(page);
-      if (!r) {
-        ensureLayer();
-        const box = document.createElement("div");
-        box.className = "np-turn-rig";
-        frame.appendChild(box);
-        const on = pages[cur] || page;
-        r = { page, box, n: LEVELS[level] || 12, size: { w: on.offsetWidth, h: on.offsetHeight }, strips: [] };
-        rigs.set(page, r);
+    // ── The page as a picture ──
+    // A turn is drawn by the phone's graphics chip, as a game draws: the
+    // page goes up once as a picture (a texture) and the sheet is bent
+    // from it every frame, which costs the page itself nothing. The
+    // picture is the browser's own drawing of the page (the page, its
+    // styles and its fonts put in an SVG image), so its type is set to
+    // the letter as it is on the page. What the image may hold is only
+    // what is inside it, so every font, texture and picture goes in as
+    // data; a picture its server won't let a page read is taken from the
+    // copy the paper keeps of it (see mirror).
+    const SNAP = (() => {
+      const datas = new Map();
+      const toData = (blob) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+      function dataOf(url) {
+        if (!url || /^data:/.test(url)) return Promise.resolve(url || null);
+        if (!datas.has(url)) datas.set(url, fetch(url, { mode: "cors", credentials: "omit" })
+          .then(r => (r.ok ? r.blob() : Promise.reject(r.status))).then(toData).catch(() => null));
+        return datas.get(url);
       }
-      return r;
+      // A picture at no more than the size it is printed at: the page's
+      // picture is drawn from it, and a picture at full size is most of
+      // what there is to read in it.
+      const sizes = new Map();
+      function sized(url, w, h) {
+        const key = `${url}|${Math.round(w)}x${Math.round(h)}`;
+        if (!sizes.has(key)) sizes.set(key, (async () => {
+          const d = await dataOf(url);
+          if (!d) return null;
+          try {
+            const im = new Image(); im.src = d; await im.decode();
+            const f = Math.min(1, Math.max(w / im.naturalWidth, h / im.naturalHeight) * 1.15);
+            if (f > 0.8) return d;
+            const c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(im.naturalWidth * f)); c.height = Math.max(1, Math.round(im.naturalHeight * f));
+            const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+            x.drawImage(im, 0, 0, c.width, c.height);
+            return c.toDataURL("image/jpeg", 0.86);
+          } catch { return d; }
+        })());
+        return sizes.get(key);
+      }
+      const URL_RE = /url\(\s*(['"]?)([^'")]+)\1\s*\)/g;
+      // Only what the page has drawn with goes in: a texture of another
+      // theme, a face of a font no page sets, is never fetched, and is left
+      // out (a picture's worth of reading saved for every one).
+      let usedSet = null;
+      const used = (abs) => !usedSet || usedSet.has(abs) || /^blob:/.test(abs);
+      // The textures the page has now: those its custom properties hold
+      // (a theme's grain and fibres), and those set outright.
+      function inUse(css, page) {
+        const out = new Set(), cs = getComputedStyle(page);
+        const names = new Set([...css.matchAll(/(--[\w-]+)\s*:\s*url\(/g)].map(m => m[1]));
+        for (const n of names) for (const m of cs.getPropertyValue(n).matchAll(URL_RE)) { try { out.add(new URL(m[2].replace(/\\(.)/g, "$1"), location.href).href); } catch {} }
+        // Set outright, not through a property: always.
+        for (const m of css.replace(/--[\w-]+\s*:[^;}]*/g, "").matchAll(URL_RE)) { try { out.add(new URL(m[2].replace(/\\(.)/g, "$1"), location.href).href); } catch {} }
+        return out;
+      }
+      async function inline(css, base, all = false) {
+        const urls = [...new Set([...css.matchAll(URL_RE)].map(m => m[2]).filter(u => !/^(data:|#)/.test(u)))];
+        const map = {};
+        // (Safari writes a url in an inline style with its colons and
+        // slashes escaped.)
+        await Promise.all(urls.map(async u => { let abs = u.replace(/\\(.)/g, "$1"); try { abs = new URL(abs, base).href; } catch {} map[u] = all || used(abs) ? await dataOf(abs) : null; }));
+        return css.replace(URL_RE, (m, q, u) => (/^(data:|#)/.test(u) ? m : map[u] ? `url("${map[u]}")` : "none"));
+      }
+      let cssP = null, cssLook = "";
+      function styles() {
+        // Taken again when the theme or the type changes what is drawn with.
+        const lk = `${document.body.className}|${[...document.fonts].filter(f => f.status === "loaded").length}`;
+        if (cssLook !== lk) { cssP = null; cssLook = lk; }
+        return cssP ||= (async () => {
+          const loaded = [...document.fonts].filter(f => f.status === "loaded").map(f => ({ family: f.family.replace(/['"]/g, ""), style: f.style }));
+          const parts = [];
+          let all = "";
+          for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) all += r.cssText; } catch {} }
+          usedSet = inUse(all, pagesEl().querySelector(".np-page.on") || pagesEl());
+          for (const sh of document.styleSheets) {
+            let rules = null;
+            try { rules = sh.cssRules; } catch {}
+            let text = "";
+            if (rules) for (const r of rules) text += r.cssText + "\n";
+            else if (sh.href) { try { text = await (await fetch(sh.href)).text(); } catch {} }
+            // Of a web font's many alphabets, only the Latin one; and a
+            // font file named once for every weight it covers (a variable
+            // font) is put in once, for all of them.
+            const seen = new Map();
+            text = text.replace(/@font-face\s*\{[^}]*\}/g, (b) => {
+              if (/unicode-range/i.test(b) && !/U\+0000-00FF/i.test(b)) return "";
+              const fam = b.match(/font-family:\s*['"]?([^;'"}]+)/i)?.[1]?.trim(), sty = b.match(/font-style:\s*([^;}]+)/i)?.[1]?.trim() || "normal";
+              if (fam && !loaded.some(f => f.family === fam && f.style === sty)) return "";
+              const src = b.match(/src:[^;}]*/i)?.[0], st = b.match(/font-style:\s*([^;}]+)/i)?.[1]?.trim() || "normal";
+              const key = src && `${st}|${src}`, w = +(b.match(/font-weight:\s*(\d+)/i)?.[1] || 0);
+              if (!key || !w || /font-weight:\s*\d+\s+\d+/i.test(b)) return b;
+              const had = seen.get(key);
+              if (had) { had.lo = Math.min(had.lo, w); had.hi = Math.max(had.hi, w); return ""; }
+              const id = `\u0000FW${seen.size}\u0000`;
+              seen.set(key, { lo: w, hi: w, id });
+              return b.replace(/font-weight:\s*\d+/i, `font-weight: ${id}`);
+            });
+            for (const f of seen.values()) text = text.replace(f.id, f.lo === f.hi ? `${f.lo}` : `${f.lo} ${f.hi}`);
+            // Fonts all go in (only the faces in use are left, above); of
+            // the rest, what the page has now.
+            const faces = (text.match(/@font-face\s*\{[^}]*\}/g) || []).join("\n");
+            const rest = text.replace(/@font-face\s*\{[^}]*\}/g, "");
+            parts.push(inline(faces, sh.href || location.href, true));
+            parts.push(inline(rest, sh.href || location.href));
+          }
+          // In the picture the root is the SVG: the page's root styles go
+          // to the stand-in <html> instead.
+          return (await Promise.all(parts)).join("\n").replace(/:root\b/g, "html");
+        })().catch((e) => { cssP = null; throw e; });
+      }
+      const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+      // The page's surroundings, each a stand-in with the same names and
+      // inline styles (where the paper's colours and textures are set),
+      // all laid flat at the page's size so the page lands where it is.
+      async function frame(page, W, H, skip) {
+        const chain = [];
+        for (let el = page.parentElement; el; el = el.parentElement) chain.unshift(el);
+        let open = "", close = "";
+        for (const el of chain) {
+          const tag = /^(html|body)$/i.test(el.tagName) ? el.tagName.toLowerCase() : "div";
+          let attrs = "";
+          for (const a of el.attributes) {
+            if (a.name === "style" || /^on/i.test(a.name)) continue;
+            if (/^(class|id|lang|dir|data-[\w-]+)$/.test(a.name)) attrs += ` ${a.name}="${esc(a.value)}"`;
+          }
+          let own = el.getAttribute("style") || "";
+          for (const u of skip) own = own.split(u).join("none");
+          own = await inline(own.replace(/url\(\s*(['"]?)none\1\s*\)/g, "none"), location.href, true);
+          const flat = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;margin:0;padding:0;border:0;overflow:visible;transform:none;filter:none;background:none;opacity:1;visibility:visible;display:block;`;
+          open += `<${tag}${attrs} style="${esc(own + ";" + flat)}">`;
+          close = `</${tag}>` + close;
+        }
+        return [open, close];
+      }
+      // The tiles under a page's print (its ::before, in the Day finish),
+      // each with its size and place.
+      function paperLayers(page) {
+        const cs = getComputedStyle(page, "::before");
+        const imgs = [...cs.backgroundImage.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g)].map(m => m[2]);
+        if (!imgs.length || !imgs.every(u => /^blob:/.test(u))) return [];
+        const split = (v) => v.split(",").map(t => t.trim());
+        const pos = split(cs.backgroundPosition), size = split(cs.backgroundSize);
+        const left = parseFloat(cs.left) || 0, top = parseFloat(cs.top) || 0;
+        const raws = [...(document.body.getAttribute("style") || "").matchAll(URL_RE)].map(m => m[0]);
+        const out = imgs.map((u, i) => {
+          const [px, py] = (pos[i] || "0px 0px").split(/\s+/).map(parseFloat);
+          const [sw, sh] = (size[i] || "auto").split(/\s+/).map(parseFloat);
+          const raw = raws.find(r => r.replace(/\\(.)/g, "$1").includes(u)) || `url(${u})`;
+          return { url: u, raw, x: left + (px || 0), y: top + (py || 0), w: sw || 0, h: sh || sw || 0 };
+        });
+        out.bg = cs.backgroundColor;
+        return out;
+      }
+      const tiles = new Map();
+      function tile(url) {
+        if (!tiles.has(url)) { const im = new Image(); im.src = url; tiles.set(url, im.decode().then(() => im, () => null)); }
+        return tiles.get(url);
+      }
+      async function drawPaper(x, layers, W, H, k) {
+        x.fillStyle = layers.bg;
+        x.fillRect(0, 0, W * k, H * k);
+        // Listed top first; laid bottom first.
+        for (const l of [...layers].reverse()) {
+          const im = await tile(l.url);
+          if (!im) continue;
+          const pat = x.createPattern(im, "repeat");
+          const sw = l.w || im.naturalWidth, sh = l.h || im.naturalHeight;
+          pat.setTransform(new DOMMatrix().scale(k).translate(l.x, l.y).scale(sw / im.naturalWidth, sh / im.naturalHeight));
+          x.fillStyle = pat;
+          x.fillRect(0, 0, W * k, H * k);
+        }
+      }
+      // The picture of one page, w × h at scale k, onto a canvas.
+      async function take(page, k, mirror) {
+        const W = page.offsetWidth, H = page.offsetHeight;
+        if (!W || !H) return null;
+        const cs = getComputedStyle(page);
+        const copy = copyOf(page, "");
+        copy.classList.add("on");
+        copy.style.cssText += `;position:absolute;left:0;top:0;width:${W}px;height:${H}px;margin:0;visibility:visible;display:flex;padding:${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`;
+        const live = [page, ...page.querySelectorAll("*")], dup = [copy, ...copy.querySelectorAll("*")];
+        const jobs = [];
+        for (let i = 0; i < live.length && i < dup.length; i++) {
+          const a = live[i], b = dup[i];
+          // Scrolled (a comic strip, a reel): its contents moved as they are.
+          if (a.scrollTop || a.scrollLeft) for (const ch of b.children) ch.style.transform = `translate(${-a.scrollLeft}px,${-a.scrollTop}px)`;
+          if (a.tagName === "IMG") {
+            b.removeAttribute("srcset"); b.removeAttribute("sizes"); b.removeAttribute("loading");
+            b.style.width = `${a.offsetWidth}px`; b.style.height = `${a.offsetHeight}px`;
+            const src = a.currentSrc || a.src;
+            b.setAttribute("src", "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==");
+            if (src && a.offsetWidth) jobs.push((async () => {
+              const d = await sized(src, a.offsetWidth * k, a.offsetHeight * k) || (mirror && mirror(src) && await sized(mirror(src), a.offsetWidth * k, a.offsetHeight * k));
+              if (d) b.setAttribute("src", d);
+            })());
+          } else if (a.tagName === "CANVAS") {
+            let d = null;
+            try { d = a.toDataURL(); } catch {}
+            const im = document.createElement("img");
+            im.style.cssText = `display:block;width:${a.offsetWidth}px;height:${a.offsetHeight}px`;
+            if (d) im.src = d;
+            b.replaceWith(im);
+          } else if (a.tagName === "VIDEO" || a.tagName === "IFRAME") b.replaceWith(document.createElement("span"));
+        }
+        for (const el of copy.querySelectorAll("[style*='url(']")) jobs.push(inline(el.getAttribute("style"), location.href, true).then(v => el.setAttribute("style", v)));
+        const [css] = await Promise.all([styles(), ...jobs]);
+        // The paper's own grain and fibres (the Day finish's, drawn on the
+        // phone at its full sharpness: megabytes of noise) are not put in
+        // the picture but laid over it afterwards from the tiles the page
+        // already holds. They are faint enough that over the print or
+        // under it is all one.
+        const paper = paperLayers(page);
+        const [open, close] = await frame(page, W, H, paper.map(l => l.raw));
+        const body = new XMLSerializer().serializeToString(copy);
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * k}" height="${H * k}" viewBox="0 0 ${W} ${H}"><foreignObject x="0" y="0" width="${W}" height="${H}">`
+          + `<div xmlns="http://www.w3.org/1999/xhtml" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px"><style>${css.replace(/<\/style/gi, "<\\/style")}${paper.length ? ".np .np-turn-copy,.np .np-turn-copy::before{background-image:none!important}" : ""}</style>${open}${body}${close}</div></foreignObject></svg>`;
+        const img = new Image();
+        // (As data, not a blob: an SVG with HTML in it, from a blob, is one
+        // the browser won't let a page read back, and so can't be a texture.)
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+        await img.decode();
+        const c = document.createElement("canvas");
+        c.width = Math.round(W * k); c.height = Math.round(H * k);
+        const x = c.getContext("2d");
+        // Drawn again as what is inside it comes in: Safari decodes the
+        // pictures in an image only once it is first drawn.
+        for (const ms of [0, 150, 350]) {
+          if (ms) await new Promise(r => setTimeout(r, ms));
+          x.clearRect(0, 0, c.width, c.height);
+          x.drawImage(img, 0, 0, c.width, c.height);
+        }
+        // The grain, where the page was drawn on plain paper: every pixel
+        // taken in the proportion the grain takes the paper there. Paper
+        // comes out as the grained sheet, ink stays ink, and a picture
+        // (multiplied into the sheet on the page) has the grain in it as
+        // it has there.
+        if (paper.length) {
+          const pc = document.createElement("canvas");
+          pc.width = c.width; pc.height = c.height;
+          const px_ = pc.getContext("2d");
+          await drawPaper(px_, paper, W, H, k);
+          const P = px_.getImageData(0, 0, c.width, c.height).data, im = x.getImageData(0, 0, c.width, c.height), S = im.data;
+          px_.fillStyle = paper.bg; px_.fillRect(0, 0, 1, 1);
+          const b = px_.getImageData(0, 0, 1, 1).data, r0 = 1 / Math.max(1, b[0]), g0 = 1 / Math.max(1, b[1]), b0 = 1 / Math.max(1, b[2]);
+          for (let i = 0; i < S.length; i += 4) {
+            S[i] = S[i] * P[i] * r0; S[i + 1] = S[i + 1] * P[i + 1] * g0; S[i + 2] = S[i + 2] * P[i + 2] * b0;
+          }
+          x.putImageData(im, 0, 0);
+        }
+        return { canvas: c, W, H };
+      }
+      return { take, styles };
+    })();
+
+    // ── The sheet, on the graphics chip ──
+    // A fine mesh over the page, bent in the vertex shader exactly as the
+    // sheet lies (flat this side of the fold, round the roll, back over),
+    // and lit in the fragment shader at every pixel: no facets to see, no
+    // bands in the light, and nothing for the page itself to draw again.
+    const VS = `
+      attribute vec2 a;
+      uniform vec2 uOff, uSize, uN, uEye, uView;
+      uniform float uC, uRa, uRb, uSlope, uDZ;
+      varying vec2 vUv; varying float vT, vB;
+      void main() {
+        vec2 X = uOff + a * uSize;
+        float p = X.x * uN.x + X.y * uN.y, q = -X.x * uN.y + X.y * uN.x;
+        float R = max(0.05, uRa + uRb * q);
+        vec3 S = vec3(p, q, 0.0); float t = 0.0, b = -1.0;
+        if (p > uC) {
+          float s = p - uC;
+          if (s < 3.14159265 * R) { t = s / R; S = vec3(uC + R * sin(t), q, R * (1.0 - cos(t))); }
+          else { b = s - 3.14159265 * R; t = 3.14159265; S = vec3(uC - b, q, 2.0 * R - uSlope * b); }
+        }
+        vec2 xy = vec2(S.x * uN.x - S.y * uN.y, S.x * uN.y + S.y * uN.x);
+        float w = 1.0 - S.z / uDZ;
+        vec2 e = xy - uEye * S.z / uDZ;
+        gl_Position = vec4(e.x / uView.x * 2.0 - w, w - e.y / uView.y * 2.0, -S.z / 4000.0 * w, w);
+        vUv = a; vT = t; vB = b;
+      }`;
+    // The light: the page's surface at angle t round the curl (0 flat, π
+    // lying back over), lit from the upper left and a little in front;
+    // above 0 a sheen, below it shade. Its other side, past the top of
+    // the roll, is plain newsprint with the print faintly through it.
+    const FS = `
+      precision mediump float;
+      uniform sampler2D uTex; uniform vec3 uPaper; uniform float uSpan;
+      varying vec2 vUv; varying float vT, vB;
+      float shade(float t) {
+        float nx = -sin(t), nz = cos(t);
+        if (nz < 0.0) { nx = -nx; nz = -nz; }
+        float dark = clamp(1.0 - max(0.0, nx * -0.42 + nz * 0.91) / 0.91, 0.0, 1.0);
+        float spec = pow(max(0.0, (nx * -0.21 + nz * 0.98) / 1.002245), 22.0) * 0.24 * (1.0 - dark);
+        return spec - 0.66 * pow(dark, 1.1);
+      }
+      void main() {
+        vec3 c = texture2D(uTex, vUv).rgb;
+        if (vT > 1.5707963) c = mix(c, uPaper, 0.87);
+        float v = vT > 0.0 ? shade(vT) - shade(0.0) : 0.0;
+        if (vB >= 0.0) v -= 0.13 * clamp(1.0 - vB / uSpan, 0.0, 1.0);
+        c = v >= 0.0 ? mix(c, vec3(1.0, 0.988, 0.957), v) : mix(c, vec3(0.07, 0.055, 0.031), -v);
+        gl_FragColor = vec4(c, 1.0);
+      }`;
+    // The curl's shadow on the page beneath, beyond its outermost reach:
+    // dark where the roll all but touches the page, then a long soft
+    // penumbra.
+    const CVS = `attribute vec2 a; void main() { gl_Position = vec4(a * 2.0 - 1.0, 0.0, 1.0); }`;
+    const CFS = `
+      precision mediump float;
+      uniform vec2 uN; uniform float uC, uRa, uRb, uW, uA, uK, uH;
+      void main() {
+        vec2 X = vec2(gl_FragCoord.x, uH - gl_FragCoord.y) / uK;
+        float p = X.x * uN.x + X.y * uN.y, q = -X.x * uN.y + X.y * uN.x;
+        float u = (p - uC - 0.55 * max(0.05, uRa + uRb * q)) / uW;
+        if (u < 0.0 || u > 1.0) discard;
+        float f = u < 0.22 ? mix(1.0, 0.62, u / 0.22) : u < 0.5 ? mix(0.62, 0.24, (u - 0.22) / 0.28)
+          : u < 0.78 ? mix(0.24, 0.07, (u - 0.5) / 0.28) : mix(0.07, 0.0, (u - 0.78) / 0.22);
+        gl_FragColor = vec4(0.07, 0.055, 0.031, 1.0) * (uA * f);
+      }`;
+    let G = null, glDead = false;
+    function ensureGL() {
+      if (G) return G;
+      if (glDead) return null;
+      ensureLayer();
+      const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
+      if (!gl) { glDead = true; return null; }
+      const prog = (vs, fs) => {
+        const pr = gl.createProgram();
+        for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+          const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+          gl.attachShader(pr, sh);
+        }
+        gl.bindAttribLocation(pr, 0, "a");
+        gl.linkProgram(pr);
+        if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+        const u = {};
+        for (let i = 0, n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); i < n; i++) { const nm = gl.getActiveUniform(pr, i).name; u[nm] = gl.getUniformLocation(pr, nm); }
+        return { pr, u };
+      };
+      try {
+        const sheet = prog(VS, FS), shadow = prog(CVS, CFS);
+        // The mesh: fine across the page, where the roll bends it, and
+        // fine enough up it for a fold on a slant.
+        const NX = 96, NY = 128, verts = new Float32Array((NX + 1) * (NY + 1) * 2), idx = new Uint16Array(NX * NY * 6);
+        for (let j = 0, k = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { verts[k++] = i / NX; verts[k++] = j / NY; }
+        for (let j = 0, k = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+          const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1;
+          idx[k++] = a; idx[k++] = b; idx[k++] = c; idx[k++] = b; idx[k++] = d; idx[k++] = c;
+        }
+        const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+        const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+        G = { gl, sheet, shadow, vb, ib, qb, count: idx.length, max: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
+      } catch (e) { console.warn("page turn: no WebGL", e); glDead = true; return null; }
+      cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); G = null; for (const r of rigs.values()) r.tex = null; if (st) finish(true); }, { once: true });
+      cv.addEventListener("webglcontextrestored", () => { prepare(); }, { once: true });
+      return G;
     }
-    const rigDone = (r) => r.strips.length === r.n;
-    // Between turns: every strip put back flat, not a layer.
-    function stow(pc) { set(pc.w, "transform", "none"); }
-    function rigStep(r) {
-      const pc = piece(r.page, r.size);
-      stow(pc); r.box.appendChild(pc.w); r.strips.push(pc);
+    // The page's paper, for the back of the sheet.
+    function paperRGB() {
+      const x = document.createElement("canvas").getContext("2d");
+      x.fillStyle = getComputedStyle(pagesEl()).getPropertyValue("--bg").trim() || "#f3efe4";
+      x.fillRect(0, 0, 1, 1);
+      const d = x.getImageData(0, 0, 1, 1).data;
+      return [d[0] / 255, d[1] / 255, d[2] / 255];
     }
-    function rig(page) {
-      const r = rigFor(page);
-      while (!rigDone(r)) rigStep(r);
-      return r;
-    }
-    // Keep ready the two pages a finger may take next (this one, to turn
-    // on, and the last, to turn back), and let go of the rest.
+    // What a picture was taken under: the theme, the finish, the type
+    // size. Any of them changed, it is taken again.
+    const look = () => `${document.body.className}|${root().className}|${devicePixelRatio}`;
+
+    // ── The pages ready to turn ──
+    // A picture of each page a finger may take next (this one, to turn on,
+    // and the last, to turn back), taken while nothing is moving.
+    function drop(r) { if (r.tex && G) G.gl.deleteTexture(r.tex); r.tex = null; }
+    // The paper's own copies of pictures whose servers won't let a page
+    // read them (scripts/mirror.mjs): address -> file on the data branch.
+    let mirror = null, mirrorP = null;
+    const mirrorOf = (u) => {
+      let k = null;
+      try { k = `${new URL(u).host}|${imageKey(u)}`; } catch {}
+      return k && mirror && mirror[k] ? `${FEED_DATA_BASE}/${mirror[k]}` : null;
+    };
+    const loadMirror = () => mirrorP ||= fetch(`${FEED_DATA_BASE}/mirror.json`, { cache: "no-cache" })
+      .then(r => (r.ok ? r.json() : {})).then(m => { mirror = m || {}; }).catch(() => { mirror = {}; });
+    let watching = false, scrollT = 0;
     let idle = 0;
     function prepare() {
       clearTimeout(idle);
+      if (!watching) {
+        watching = true;
+        // Scrolled (a comic strip, a reel), a page's picture is taken again
+        // once it comes to rest.
+        pagesEl().addEventListener("scroll", (e) => {
+          const pg = e.target.closest?.(".np-page");
+          if (pg && rigs.has(pg)) { clearTimeout(scrollT); scrollT = setTimeout(() => forget(pg), 400); }
+        }, true);
+      }
       const want = [pages[cur], pages[cur - 1]].filter(Boolean);
       // The pages either side are kept laid out (and unseen), so the one a
       // turn uncovers is ready to show the moment it is taken.
       pages.forEach((pg, i) => pg.classList.toggle("np-near", i !== cur && Math.abs(i - cur) === 1));
-      for (const [pg, r] of rigs) if (!want.includes(pg) && (!st || st.rig !== r)) { r.box.remove(); rigs.delete(pg); }
-      const step = () => {
-        // Never while the pages are being set: a copy cut then is of a
-        // half-set page, and is kept, so every later turn of it showed the
-        // wrong page (comics and all) going over.
+      for (const [pg, r] of rigs) if (!want.includes(pg) && (!st || st.rig !== r)) { drop(r); rigs.delete(pg); }
+      if (plain()) return;
+      const step = async () => {
+        // Never while the pages are being set: a picture taken then is of
+        // a half-set page (comics and all).
         if (pagesEl().classList.contains("setting") || root().hidden) return;
         if (st) { idle = setTimeout(step, 250); return; }
-        const r = want.map(rigFor).find(x => !rigDone(x));
-        if (!r) return;
-        rigStep(r);
-        idle = setTimeout(() => requestAnimationFrame(step), 0);
+        const g = ensureGL();
+        if (!g) return;
+        await loadMirror();
+        const now = look();
+        const pg = want.find(p => { const r = rigs.get(p); return !r || r.look !== now || r.w !== p.offsetWidth || r.h !== p.offsetHeight; });
+        if (!pg) return;
+        const k = Math.min(devicePixelRatio || 1, 2, g.max / Math.max(1, pg.offsetHeight));
+        let shot = null;
+        try { shot = await SNAP.take(pg, k, mirrorOf); } catch (e) { console.warn("page turn: no picture", e); }
+        if (!shot || !G || st || pagesEl().classList.contains("setting")) { idle = setTimeout(step, 400); return; }
+        if (!pages.includes(pg)) return;
+        const gl = G.gl;
+        let r = rigs.get(pg);
+        if (!r) { r = { page: pg }; rigs.set(pg, r); }
+        drop(r);
+        r.tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, r.tex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, shot.canvas);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        r.look = now; r.w = shot.W; r.h = shot.H;
+        idle = setTimeout(step, 50);
       };
       idle = setTimeout(step, 300);
     }
+    // A page changed under its picture (scrolled, a board played): the
+    // picture is taken again.
+    function forget(page) {
+      const r = page && rigs.get(page);
+      if (r && (!st || st.rig !== r)) { drop(r); rigs.delete(page); }
+      if (page) prepare();
+    }
+    const ready = (pg) => { const r = rigs.get(pg); return !!(r && r.tex && r.look === look() && r.w === pg.offsetWidth && r.h === pg.offsetHeight); };
     // Put down a turn without landing it: the paper is being closed or set
     // again, so the page it was turning to may no longer be that page.
     function reset() {
@@ -11537,131 +11898,105 @@ const PAPER = (() => {
       if (st) { st.leaf.classList.remove("np-leaf"); st.under?.classList.remove("np-under"); }
       st = null;
       if (layer) layer.classList.remove("on");
-      // Every copy goes: the pages they were cut from are being set again.
-      for (const r of rigs.values()) r.box.remove();
+      for (const r of rigs.values()) drop(r);
       rigs.clear();
     }
 
-    // ── Light ──
-    // The page's surface at angle t round the curl (0 flat, π lying back
-    // over), lit from the upper left and a little in front: above 0 a
-    // sheen, below it shade. The side seen is the front up to the top of
-    // the curl and the back after it.
-    const LX = -0.42, LZ = 0.91, HX = -0.21, HZ = 0.98;           // light, and the half-way vector to the eye
-    const HN = Math.hypot(HX, HZ);
-    function shadeAt(t) {
-      let nx = -Math.sin(t), nz = Math.cos(t);
-      if (nz < 0) { nx = -nx; nz = -nz; }
-      const diff = Math.max(0, nx * LX + nz * LZ) / LZ;              // 1 where it faces the light as a flat page does
-      const dark = sat(1 - diff);
-      const spec = Math.pow(Math.max(0, (nx * HX + nz * HZ) / HN), 22) * 0.24 * (1 - dark);
-      return spec - 0.66 * Math.pow(dark, 1.1);
-    }
-
     // ── The sheet's shape ──
-    // The sheet is cut, once, into narrow upright strips, each a copy of
-    // the page seen through a slot. A turn only ever moves them: every
-    // strip is laid on the chord of its own stretch of the sheet, flat,
-    // round the roll, or lying back over, and nothing in it is drawn again
-    // until the next turn. So the fold runs up and down the page, as it
-    // does on a newspaper held at its fold; a corner taken still tightens
-    // the roll and lifts.
     function draw() {
-      const s = st, W = s.W, H = s.H, r = s.rig, n = r.n, sw = W / n;
-      const pG = s.G.x, pF = s.F.x;
-      const D = Math.hypot(s.G.x - s.F.x, s.G.y - s.F.y);
-      let R = s.R;
+      const s = st, W = s.W, H = s.H;
+      const Gx = s.G.x, Gy = s.G.y;
+      let dx = Gx - s.F.x, dy = Gy - s.F.y;
+      const D = Math.hypot(dx, dy);
+      let nx = 1, ny = 0;
+      if (D > 0.5) { nx = dx / D; ny = dy / D; }
+      // The sheet's lag: the corner away from the finger trails behind it.
+      const cd = Math.cos(s.lag), sd = Math.sin(s.lag);
+      [nx, ny] = [nx * cd - ny * sd, nx * sd + ny * cd];
+      // Paper is stiff against twisting: taken by a corner it peels away on
+      // a slant, taken by the middle of its edge it turns almost square.
+      let th = Math.atan2(ny, nx);
+      const cap = 0.3 + 0.75 * s.corner;
+      if (Math.abs(th) > cap) { th = Math.sign(th) * cap; nx = Math.cos(th); ny = Math.sin(th); }
+      const P = (x, y) => x * nx + y * ny, Q = (x, y) => -x * ny + y * nx;
+      const cs = [[0, 0], [W, 0], [0, H], [W, H]];
+      const ps = cs.map(([x, y]) => P(x, y)), qs = cs.map(([x, y]) => Q(x, y));
+      const pmax = Math.max(...ps) + 2, qmin = Math.min(...qs) - 2, qmax = Math.max(...qs) + 2;
+      const qc = (qmin + qmax) / 2;
+      const pG = P(Gx, Gy), qG = Q(Gx, Gy), pF = P(s.F.x, s.F.y);
+      // A cone, not quite a cylinder, when a corner is taken: the curl is
+      // tighter at the corner in the hand and opens toward the other.
+      const Rc = s.R;
+      let Rb = Rc * s.taper * (qG > qc ? -1 : 1) / H;
+      let Ra = Rc - Rb * qc;
+      const Rq = (q) => Ra + Rb * q;
+      let RG = Math.max(4, Rq(qG));
       // Where the fold is: the place that rolls the taken edge exactly to the finger.
       let c;
       const Dp = pG - pF;
       if (Dp <= 0.01) c = pG;
-      else if (Dp >= PI * R) c = (pF + pG - PI * R) / 2;
+      else if (Dp >= PI * RG) c = (pF + pG - PI * RG) / 2;
       else {
-        let lo = pG - PI * R, hi = pG;
-        for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; (m + R * Math.sin((pG - m) / R) - pF > 0) ? (hi = m) : (lo = m); }
+        let lo = pG - PI * RG, hi = pG;
+        for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; (m + RG * Math.sin((pG - m) / RG) - pF > 0) ? (hi = m) : (lo = m); }
         c = (lo + hi) / 2;
       }
       // The sheet hangs from the fold of the paper, so the curl can never
       // roll back past it: drawn across against the fold, the roll is
       // pressed tighter, and as the sheet comes to lie on the far side it
-      // is pressed flat.
-      if (c < 0) {
+      // is pressed flat. (Loose newsprint, not a bound book: pressed as
+      // tight as it will go, a corner by the fold lifts a little.)
+      const cmin = Math.max(P(0, 0), P(0, H));
+      if (c < cmin) {
         const floor = 0.3 * (1 - sat((s.over - 0.72) / 0.26));
-        const f = clamp((pF + pG) / (PI * R), Math.max(0.002, floor), 1);
-        R *= f;
-        c = Dp >= PI * R ? (pF + pG - PI * R) / 2 : Math.max(c, 0);
+        const f = clamp((pF + pG - 2 * cmin) / (PI * RG), Math.max(0.002, floor), 1);
+        Ra *= f; Rb *= f; RG *= f;
+        c = Dp >= PI * RG ? (pF + pG - PI * RG) / 2 : Math.max(c, cmin);
       }
-      R = Math.max(0.05, R);
-      s.c = c; s.th = 0;
-      const px = (v) => `${v.toFixed(2)}px`;
-      // Every strip is put in place in three dimensions and seen in
-      // perspective from above the middle of the page, so that what lifts
-      // comes up toward the eye: the roll swells as it rises, and the
-      // sheet, held up in the air, looms larger than the page it left.
-      const DZ = s.DZ, EX = W / 2, EY = H * 0.46;
-      const look = (v, w) => [v[0] - EX * v[2] / DZ, v[1] - EY * v[2] / DZ, v[2], w - v[2] / DZ];
-      const f5 = (v) => (Math.abs(v) < 1e-9 ? 0 : +v.toPrecision(7));
-      const place = (O, ax, bx) => {
-        let nv = [ax[1] * bx[2] - ax[2] * bx[1], ax[2] * bx[0] - ax[0] * bx[2], ax[0] * bx[1] - ax[1] * bx[0]];
-        const nl = Math.hypot(...nv) || 1; nv = nv.map(v => v / nl);
-        return `matrix3d(${[...look(ax, 0), ...look(bx, 0), ...look(nv, 0), ...look(O, 1)].map(f5).join(",")})`;
-      };
+      s.c = c; s.th = th;
+      const R0 = Math.max(0.05, Rq(qmin)), R1 = Math.max(0.05, Rq(qmax)), Rmax = Math.max(R0, R1), Rn = Rq(qc);
+      // The sheet's free edge, in the curl's terms.
+      const E0 = W / nx + qmin * ny / nx, E1 = W / nx + qmax * ny / nx;
       // Past the roll the sheet settles: it comes down toward the page it
       // lies over, its free edge almost resting there, rather than hanging
       // a roll's height above it.
-      const end = c + PI * R;
-      const slope = (2 * R * 0.7) / Math.max(40, W - end);
-      // Where the sheet's point x (across the page) is.
-      const X = (x) => {
-        const a = x - c;
-        if (a <= 0) return [x, 0, 0];
-        if (a < PI * R) { const t = a / R; return [c + R * Math.sin(t), 0, R * (1 - Math.cos(t))]; }
-        const b = a - PI * R;
-        return [c - b, 0, Math.max(0, 2 * R - slope * b)];
-      };
-      // Darker deep in the curl, where little light gets in.
-      const span = Math.max(1, Math.min(R * 2.4 + 6, W - end));
-      const ox = s.offL, oy = s.offT;
-      let A = X(0);
-      for (let i = 0; i < n; i++) {
-        const pc = r.strips[i], x0 = i * sw, x1 = x0 + sw;
-        const B = X(x1);
-        set(pc.w, "width", px(i < n - 1 ? sw + 1 : sw)); set(pc.w, "height", px(H));
-        set(pc.copy, "transform", `translate(${px(ox - x0)},${px(oy)})`);
-        const ax = [(B[0] - A[0]) / sw, 0, (B[2] - A[2]) / sw];
-        set(pc.w, "transform", place([A[0], 0, A[2]], ax, [0, 1, 0]));
-        // Its light, from where it is round the roll.
-        const a = (x0 + x1) / 2 - c;
-        const t = clamp(a / R, 0, PI);
-        let v = a <= 0 ? 0 : shadeAt(t);
-        if (a > PI * R) v -= 0.13 * sat(1 - (a - PI * R) / span);
-        set(pc.shade, "background", v >= 0 ? "rgb(255,252,244)" : "rgb(18,14,8)");
-        set(pc.shade, "opacity", Math.abs(v).toFixed(3));
-        set(pc.paper, "opacity", t > PI / 2 ? "0.87" : "0");
-        // No order is ever given them: along the sheet is the order they
-        // lie in, each over the last (the roll's far side over its near
-        // side, the sheet lying back over the page), and the curl's shadow
-        // comes first, under them all. A new order would cost the browser
-        // its whole stack of layers, every frame.
-        A = B;
+      const pb = c + PI * Rmax + 1;
+      const slope = (2 * Rn * 0.7) / Math.max(40, Math.min(E0, E1) - pb);
+      const span = Math.max(1, Math.min(Rn * 2.4 + 6, Math.min(E0, E1) - pb));
+
+      const g = G, gl = g.gl, k = s.k;
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.clearColor(0, 0, 0, 0); gl.clearDepth(1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      // Its shadow first, on the page beneath.
+      const lift = sat(D / (W * 0.35));
+      const cw = 26 + Rn * (1.6 + 1.2 * lift);
+      const al = (0.5 - 0.14 * lift) * sat(D / 6) * sat(Rn / Rc * 1.5);
+      if (c < pmax && al > 0.002) {
+        const u = g.shadow.u;
+        gl.useProgram(g.shadow.pr);
+        gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.bindBuffer(gl.ARRAY_BUFFER, g.qb); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        gl.uniform2f(u.uN, nx, ny); gl.uniform1f(u.uC, c); gl.uniform1f(u.uRa, Ra); gl.uniform1f(u.uRb, Rb);
+        gl.uniform1f(u.uW, cw); gl.uniform1f(u.uA, sat(al)); gl.uniform1f(u.uK, k); gl.uniform1f(u.uH, cv.height);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
-      // The curl's shadow on the page beneath, beyond its outermost reach.
-      {
-        const lift = sat(D / (W * 0.35));
-        // Dark where the roll all but touches the page, then a long soft
-        // penumbra, wider the higher the sheet stands.
-        const cw = 26 + R * (1.6 + 1.2 * lift);
-        const al = (0.5 - 0.14 * lift) * sat(D / 6) * sat(R / s.R * 1.5);
-        // Drawn once, a hundred pixels wide and dark as it gets; its width
-        // and depth are its transform and its opacity, so it is never drawn again.
-        set(cast, "display", c < W ? "block" : "none");
-        set(cast, "height", px(H));
-        set(cast, "transform", place([c + R * 0.55, 0, 0], [cw / 100, 0, 0], [0, 1, 0]));
-        set(cast, "opacity", sat(al).toFixed(3));
-      }
+      // Then the sheet, in perspective from above the middle of the page,
+      // so what lifts comes up toward the eye.
+      const u = g.sheet.u;
+      gl.useProgram(g.sheet.pr);
+      gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.vb); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.ib);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.rig.tex); gl.uniform1i(u.uTex, 0);
+      gl.uniform2f(u.uOff, s.offL, s.offT); gl.uniform2f(u.uSize, s.lw, s.lh); gl.uniform2f(u.uN, nx, ny);
+      gl.uniform2f(u.uEye, W / 2, H * 0.46); gl.uniform2f(u.uView, W, H);
+      gl.uniform1f(u.uC, c); gl.uniform1f(u.uRa, Ra); gl.uniform1f(u.uRb, Rb); gl.uniform1f(u.uSlope, slope); gl.uniform1f(u.uDZ, s.DZ);
+      gl.uniform3f(u.uPaper, ...s.paper); gl.uniform1f(u.uSpan, span);
+      gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_SHORT, 0);
       // How far over the sheet has gone, 0 lying flat to 1 turned.
       s.over = clamp((pG - pF) / (2 * Math.max(1, pG)), 0, 1);
-      s.reach = c + R;                            // the curl's farthest point toward the free side
+      s.reach = c + Rmax;                         // the curl's farthest point toward the free side
     }
 
     // ── Physics ──
@@ -11761,36 +12096,25 @@ const PAPER = (() => {
 
     // ── Starting, holding, letting go ──
     function start(leafIdx, underIdx, dir, gy) {
-      ensureLayer();
       if (st) finish(true);
-      const host = pagesEl(), W = host.clientWidth, H = host.clientHeight;
       const leaf = pages[leafIdx];
-      if (!leaf) return null;
-      const r = rig(leaf);
-      for (const x of rigs.values()) x.box.classList.toggle("live", x === r);
-      // Laid out (unseen), so the page turned back to has a size to copy.
-      leaf.classList.add("np-leaf");
-      // The copies as the page is now: its size (read once, then written),
-      // and how far its comics and strips have been scrolled.
-      const lw = leaf.offsetWidth, lh = leaf.offsetHeight;
-      const pcs = r.strips;
-      if (lw !== r.size.w || lh !== r.size.h) {
-        r.size = { w: lw, h: lh };
-        for (const pc of pcs) { pc.copy.style.width = `${lw}px`; pc.copy.style.height = `${lh}px`; }
-      }
-      const scrolled = [...leaf.querySelectorAll(".np-funnies, .np-reel")];
-      if (scrolled.length) for (const pc of pcs) pc.copy.querySelectorAll(".np-funnies, .np-reel").forEach((el, i) => {
-        if (scrolled[i]) { el.scrollTop = scrolled[i].scrollTop; el.scrollLeft = scrolled[i].scrollLeft; }
-      });
+      if (!leaf || !ensureGL()) return null;
+      // Its picture not yet taken (a page just come to): this once, the
+      // page simply changes, and the picture is taken for next time.
+      if (!ready(leaf)) { prepare(); return null; }
+      const r = rigs.get(leaf);
+      const host = pagesEl(), W = host.clientWidth, H = host.clientHeight;
+      const k = Math.min(devicePixelRatio || 1, 3);
+      if (cv.width !== Math.round(W * k) || cv.height !== Math.round(H * k)) { cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
+      cv.style.width = `${W}px`; cv.style.height = `${H}px`;
       const under = underIdx != null ? pages[underIdx] : null;
       if (under) under.classList.add("np-under");
-      leaf.classList.add("np-leaf");
       layer.classList.add("on");
       root().classList.remove("bar-on");
       const corner = sat((Math.abs(gy - H / 2) / (H / 2) - 0.3) / 0.55);
       st = {
-        W, H, leafIdx, underIdx, dir, rig: r, leaf, under,
-        offL: leaf.offsetLeft, offT: leaf.offsetTop,
+        W, H, k, leafIdx, underIdx, dir, rig: r, leaf, under,
+        offL: leaf.offsetLeft, offT: leaf.offsetTop, lw: leaf.offsetWidth, lh: leaf.offsetHeight, paper: paperRGB(),
         G: { x: W, y: gy }, F: { x: W, y: gy }, Fv: { x: 0, y: 0 }, T: { x: W, y: gy },
         R0: W * NEWS.curl, R: 0, phi: dir > 0 ? 0 : PI, phiV: 0, hand: 0, DZ: Math.max(W, H) * 2.1, Rv: 0, lag: 0, lagv: 0, taper: 0.55 * corner, corner,
         mode: "drag", over: 0, half: false, travel: 0, grain: 0, resist: false, strained: false, dts: [],
@@ -11799,6 +12123,8 @@ const PAPER = (() => {
       st.R = st.R0;
       if (dir < 0) { st.F.x = st.T.x = -W; st.over = 1; st.half = true; }
       draw();
+      // The page itself goes only once the sheet is drawn in its place.
+      leaf.classList.add("np-leaf");
       return st;
     }
     // Done: a page turned is the page now open; one let fall back is as it was.
@@ -11817,8 +12143,6 @@ const PAPER = (() => {
       s.leaf.classList.remove("np-leaf");
       s.under?.classList.remove("np-under");
       layer.classList.remove("on");
-      s.rig.box.classList.remove("live");
-      for (const pc of s.rig.strips) stow(pc);
       judge(s);
       prepare();
     }
@@ -11829,13 +12153,13 @@ const PAPER = (() => {
       const d = s.dts.slice(3).sort((a, b) => a - b);
       if (d.length < 8) return;
       const med = d[d.length >> 1], p90 = d[Math.floor(d.length * 0.9)];
-      const slow = med > 24 || p90 > 50;
+      const slow = med > 28 || p90 > 60;
       strikes = slow ? strikes + 1 : 0;
-      stats = { med: Math.round(med * 10) / 10, p90: Math.round(p90 * 10) / 10, frames: d.length, bands: s.rig.n, level };
-      if (strikes >= 2 && level < LEVELS.length - 1) {
+      stats = { med: Math.round(med * 10) / 10, p90: Math.round(p90 * 10) / 10, frames: d.length, level };
+      if (strikes >= 3 && level < LEVELS.length - 1) {
         level++; strikes = 0;
-        DB.set("turnLevel2", { l: level, t: Date.now() });
-        for (const r of rigs.values()) r.box.remove();
+        DB.set("turnLevel3", { l: level, t: Date.now() });
+        for (const r of rigs.values()) drop(r);
         rigs.clear();
       }
       showStats();
@@ -11850,7 +12174,7 @@ const PAPER = (() => {
         el.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:99999;font:600 11px/1.3 ui-monospace,monospace;background:rgba(0,0,0,.72);color:#fff;padding:5px 7px;border-radius:6px;pointer-events:none";
         document.body.appendChild(el);
       }
-      el.textContent = `turn: median ${stats.med} ms · 90% ${stats.p90} ms · ${stats.frames} frames · ${stats.bands} strips · level ${level}${strikes ? " · slow" : ""}`;
+      el.textContent = `turn: median ${stats.med} ms · 90% ${stats.p90} ms · ${stats.frames} frames · ${level ? "plain" : "gl"}${strikes ? " · slow" : ""}`;
     }
 
     // Let go of: from where the edge is and how it was moving, the page's
@@ -11867,7 +12191,9 @@ const PAPER = (() => {
     // Public: a finger takes the page (dir 1 the next one over, -1 the last
     // one back), moves it, lets it go.
     const g = { x0: 0, y0: 0, left: 0, top: 0, catchF: null };
+    let unready = false;
     function grab(dir, x, y, x0, y0) {
+      unready = false;
       if (st && st.mode === "fly") {
         // Caught in flight: it stops under the finger and goes on from there.
         st.mode = "drag"; st.hand = 0;
@@ -11884,7 +12210,7 @@ const PAPER = (() => {
       else { if (cur === 0) { haptic("edge"); return false; } leafIdx = cur - 1; underIdx = cur; }
       if (plain()) return false;
       const s = start(leafIdx, underIdx, dir, clamp(ly, 0, host.height));
-      if (!s) return false;
+      if (!s) { unready = true; return false; }
       s.resist = dir > 0 && underIdx == null;
       g.catchF = null; g.x0 = lx; g.y0 = ly; g.left = host.left; g.top = host.top;
       // The edge goes with the finger in proportion to where it took hold:
@@ -11933,14 +12259,14 @@ const PAPER = (() => {
       go(to, { quiet: true });
     }
     return {
-      grab, move, release, flip, prepare, reset, plain, stats: () => stats && { ...stats, level },
+      snap: async (page, k) => { await loadMirror(); return SNAP.take(page, k || devicePixelRatio, mirrorOf); }, grab, move, release, flip, prepare, reset, plain, stats: () => stats && { ...stats, level },
       busy: () => !!st,
       // In the air: not once it has come down, settling on its cushion of
       // air; a finger then finds a page lying there, not one to catch.
       flying: () => !!st && st.mode === "fly" && !st.landed,
       dragging: () => !!st && st.mode === "drag",
       done: () => finish(true),
-      forget: (page) => { const r = rigs.get(page); if (r) { r.box.remove(); rigs.delete(page); } },
+      forget, unready: () => unready, ready: () => ready(pages[cur]) && (!pages[cur - 1] || ready(pages[cur - 1])),
       debug: () => st && { F: { ...st.F }, T: { ...st.T }, G: { ...st.G }, c: st.c, th: st.th, R: st.R, R0: st.R0, lag: st.lag, taper: st.taper, over: st.over, mode: st.mode, phi: st.phi, phiV: st.phiV },
     };
   })();
@@ -12022,7 +12348,7 @@ const PAPER = (() => {
         if (vertical && inReel) inReel = false;
         if (axis === "down") { r.classList.remove("bar-on"); r.classList.add("dragging"); }
         // With no curl to draw (see LEVELS), a sideways swipe just changes the page.
-        if (axis === "side") axis = TURN.grab(dx < 0 ? 1 : -1, t.clientX, t.clientY, x0, y0) ? "turn" : TURN.plain() ? "swipe" : "none";
+        if (axis === "side") axis = TURN.grab(dx < 0 ? 1 : -1, t.clientX, t.clientY, x0, y0) ? "turn" : TURN.plain() || TURN.unready() ? "swipe" : "none";
       }
       if (axis === "turn") { swiped = true; TURN.move(t.clientX, t.clientY, performance.now()); return; }
       if (axis === "down") {
