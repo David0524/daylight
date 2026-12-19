@@ -913,17 +913,26 @@
   }
   .large-title-sub { font-family: var(--text-serif); font-size: var(--fs-15); line-height: 1.45; color: var(--sub); padding: 0 20px 6px; }
 
-  /* Index quotes: one quiet ticker line under the dateline. */
+  /* Index quotes: the masthead's market band, under the dateline and closed
+     by its own rule, as the markets box on a broadsheet's front page: three
+     equal columns between hairlines, the name over its price and move. */
   .market-row {
-    display: flex; justify-content: center; flex-wrap: wrap; column-gap: 14px; row-gap: 2px;
-    margin: 0 20px; padding: 8px 0 2px;
-    font-family: var(--mono); font-size: 10.5px; font-variant-numeric: tabular-nums;
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    padding: 7px 0 8px; border-bottom: 1px solid var(--rule);
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.25; font-variant-numeric: tabular-nums;
   }
-  .market-tile { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
-  @media (max-width: 389px) { .market-row { column-gap: 10px; font-size: 10px; } }
-  .market-tile-name { color: var(--sub); }
+  .market-tile {
+    display: grid; grid-template-columns: auto auto; justify-content: center; align-items: baseline;
+    column-gap: 6px; row-gap: 2px; white-space: nowrap;
+  }
+  .market-tile + .market-tile { border-left: 1px solid color-mix(in srgb, var(--rule) 40%, transparent); }
+  @media (max-width: 389px) { .market-row { font-size: 10.5px; } .market-tile { column-gap: 4px; } }
+  .market-tile-name {
+    grid-column: 1 / -1; font-family: 'Libre Franklin', var(--ui); font-weight: 700;
+    font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sub);
+  }
   .market-tile-price { font-weight: 500; color: var(--text); }
-  .market-tile-change { font-weight: 500; }
+  .market-tile-change { font-size: 0.92em; font-weight: 500; }
   .market-up { color: var(--green); }
   .market-down { color: var(--red); }
   .market-tile.loading .market-tile-price { color: var(--sub); }
@@ -1930,7 +1939,7 @@
   .paper-entry { display: none; }
   body.matte .paper-entry {
     display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; width: calc(100% - 40px);
-    margin: 14px 20px 6px; padding: 10px 14px 11px; text-align: left; cursor: pointer;   /* 14px of paper either side: the rule above, the markets (8px of their own) below */
+    margin: 14px 20px 0; padding: 10px 14px 11px; text-align: left; cursor: pointer;   /* 14px of paper above (the closing rule of the masthead), the 16px of the lead below less the 3px shadow */
     background: var(--card); color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 70%, transparent);
     box-shadow: 3px 3px 0 color-mix(in srgb, var(--text) 18%, transparent);
     font: inherit;
@@ -4525,7 +4534,7 @@ function applyMarketTiles(tiles) {
     priceEl.textContent = price >= 10000
       ? price.toLocaleString("en-US", {maximumFractionDigits:0})
       : price.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
-    changeEl.textContent = `${up?"+":"−"}${Math.abs(pct).toFixed(2)}%`;
+    changeEl.textContent = `${up?"▲":"▼"}\u2009${Math.abs(pct).toFixed(2)}%`;
     changeEl.className = `market-tile-change ${up?"market-up":"market-down"}`;
     if (tile) tile.classList.remove("loading");
   });
@@ -4910,7 +4919,6 @@ function renderFeed(catMap) {
       <span class="masthead-date">${escHtml(dateStr)}</span>
       <div class="weather-widget" id="weatherWidget"><span class="weather-icon" id="weatherIcon"></span><span class="weather-temp" id="weatherTemp"></span></div>
     </div>
-  </header>
   <div class="market-row" id="marketRow">
     <div class="market-tile loading" id="mkt-dji">
       <div class="market-tile-name" id="mkt-dji-name">DIA</div>
@@ -4927,7 +4935,8 @@ function renderFeed(catMap) {
       <div class="market-tile-price" id="mkt-nq-price">—</div>
       <div class="market-tile-change" id="mkt-nq-change">—</div>
     </div>
-  </div>`;
+  </div>
+  </header>`;
 
   // The lead: the day's strongest event, in its best-read version.
   const [leadCluster, ...rest] = top;
