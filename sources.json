@@ -312,19 +312,57 @@
       "id": "dji",
       "label": "DIA",
       "symbol": "DIA",
-      "assetclass": "etf"
+      "assetclass": "etf",
+      "name": "Dow"
     },
     {
       "id": "sp",
       "label": "SPY",
       "symbol": "SPY",
-      "assetclass": "etf"
+      "assetclass": "etf",
+      "name": "S&P 500"
     },
     {
       "id": "nq",
       "label": "NASDAQ",
       "symbol": "COMP",
-      "assetclass": "index"
+      "assetclass": "index",
+      "name": "Nasdaq"
+    },
+    {
+      "id": "rut",
+      "label": "IWM",
+      "name": "Small caps",
+      "symbol": "IWM",
+      "assetclass": "etf"
+    },
+    {
+      "id": "bond",
+      "label": "TLT",
+      "name": "Treasuries",
+      "symbol": "TLT",
+      "assetclass": "etf"
+    },
+    {
+      "id": "gold",
+      "label": "GLD",
+      "name": "Gold",
+      "symbol": "GLD",
+      "assetclass": "etf"
+    },
+    {
+      "id": "oil",
+      "label": "USO",
+      "name": "Oil",
+      "symbol": "USO",
+      "assetclass": "etf"
+    },
+    {
+      "id": "btc",
+      "label": "IBIT",
+      "name": "Bitcoin",
+      "symbol": "IBIT",
+      "assetclass": "etf"
     }
   ],
   "deepFresh": {

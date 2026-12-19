@@ -1495,6 +1495,22 @@
   .np-flag p { font-family: var(--np-body); font-style: italic; font-size: calc(11.5px * var(--s)); line-height: 1.25; color: var(--np-grey); text-align: right; max-width: 48%; text-wrap: balance; }
   .np-flag.small h2 { font-size: calc(25px * var(--s)); }
 
+  /* The markets table on the Markets page: agate in two columns. */
+  .np-mkt { flex: none; margin-bottom: calc(9px * var(--s)); padding-bottom: calc(7px * var(--s)); border-bottom: 1px solid var(--np-ink); }
+  .np-mkt .np-label { margin-bottom: calc(4px * var(--s)); }
+  .np-mkt-when { font-weight: 600; letter-spacing: 0.1em; color: var(--np-grey); font-size: 0.85em; margin-left: 4px; }
+  .np-mkt-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(14px * var(--s)); }
+  .np-mkt-row {
+    display: grid; grid-template-columns: 1fr auto auto; column-gap: calc(6px * var(--s)); align-items: baseline;
+    padding: calc(2px * var(--s)) 0; border-top: 1px solid color-mix(in srgb, var(--np-ink) 22%, transparent);
+    font-family: var(--np-sans); font-size: calc(9.5px * var(--s)); font-feature-settings: "lnum", "tnum"; white-space: nowrap;
+  }
+  .np-mkt-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+  .np-mkt-name i { font-style: normal; font-weight: 600; color: var(--np-grey); font-size: 0.88em; letter-spacing: 0.04em; }
+  .np-mkt-px { font-weight: 600; text-align: right; }
+  .np-mkt-ch { font-weight: 700; text-align: right; min-width: 4.4em; }
+  .np-mkt-ch.down { font-style: italic; }
+
   /* Footer: the edition box and the page count. */
   .np-foot {
     display: flex; justify-content: space-between; align-items: center; flex: none;
@@ -10030,7 +10046,7 @@ async function copyHeadlineLink() {
 //     fixed columns until the last word that fits, then the story jumps to
 //     an inside page, as a printed story does.
 const PAPER = (() => {
-  const VERSION = 1;
+  const VERSION = 2;   // 2: Markets, its own section, with the quotes table
   const TURN_MIN = 7 * 60 + 30;          // the edition turns at 7:30 a.m.
   const FONT_CSS = "https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Libre+Franklin:wght@500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,700;1,800;1,900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,600&display=swap";
 
@@ -10039,7 +10055,8 @@ const PAPER = (() => {
   const SECTIONS = [
     { key: "world",    name: "The World",    cats: ["World"],               letter: "A", tag: "Dispatches from abroad, and what they mean at home." },
     { key: "nation",   name: "The Nation",   cats: ["Politics"],            letter: "A", tag: "Washington, the courts and the country beyond them." },
-    { key: "business", name: "Business",     cats: ["Business", "Finance"], letter: "B", tag: "Markets, money and the companies that move them." },
+    { key: "business", name: "Business",     cats: ["Business"],            letter: "B", tag: "The companies, the deals and the people who run them." },
+    { key: "markets",  name: "Markets",      cats: ["Finance"],             letter: "B", tag: "Stocks, bonds, rates and the money that moves them." },
     { key: "tech",     name: "Technology",   cats: ["Technology", "AI"],    letter: "B", tag: "What is being built, and who it is built for." },
     { key: "science",  name: "Science",      cats: ["Science", "Space"],    letter: "C", tag: "From the lab bench to the launch pad." },
     { key: "sports",   name: "Sports",       cats: ["Sports"],              letter: "C", tag: "The scores, the stakes and the stories behind them." },
@@ -10383,6 +10400,10 @@ const PAPER = (() => {
       v: VERSION, date, no, vol, printedAt: new Date().toISOString(), feedAt: FEED_AT || "",
       lead: withStory(leadC.rep),
       top: top.map(c => storyRef(c.rep)),
+      // The closing quotes at press time, for the Markets page's table.
+      markets: (PREBUILT_MARKETS?.length ? PREBUILT_MARKETS : DB.get(MARKET_CACHE_KEY)?.tiles || [])
+        .filter(m => Number.isFinite(m.price) && Number.isFinite(m.pct))
+        .map(({ id, label, name, price, pct }) => ({ id, label, name: name || MARKET_NAMES[id] || label, price, pct })),
       sections: sections.map(s => ({
         key: s.key, name: s.name, tag: s.tag, letter: s.letter,
         lead: s.leadC ? withStory(s.leadC.rep) : null,
@@ -10766,9 +10787,28 @@ const PAPER = (() => {
     return page;
   }
 
+  // What each quote stands for, where the feed (built before names were
+  // published) gives only the ticker.
+  const MARKET_NAMES = { dji: "Dow", sp: "S&P 500", nq: "Nasdaq", rut: "Small caps", bond: "Treasuries", gold: "Gold", oil: "Oil", btc: "Bitcoin" };
+  // The markets table at the head of the Markets page: each quote, what
+  // it stands for, and the day's move, as the agate on a business page.
+  function marketTable(rows) {
+    const el = document.createElement("div");
+    el.className = "np-mkt";
+    const price = (v) => v >= 10000 ? v.toLocaleString("en-US", { maximumFractionDigits: 0 })
+      : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    el.innerHTML = `<div class="np-label">The Markets <span class="np-mkt-when">at press time</span></div>
+      <div class="np-mkt-grid">${rows.map(m => `
+        <div class="np-mkt-row"><span class="np-mkt-name">${esc(m.name)}${m.label && m.label.toLowerCase() !== m.name.toLowerCase() ? ` <i>${esc(m.label)}</i>` : ""}</span>
+        <span class="np-mkt-px">${price(m.price)}</span>
+        <span class="np-mkt-ch ${m.pct >= 0 ? "up" : "down"}">${m.pct >= 0 ? "▲" : "▼"}${Math.abs(m.pct).toFixed(2)}%</span></div>`).join("")}</div>`;
+    return el;
+  }
+
   // ── A section front ──
   function setSection(sec, width) {
     const page = makePage("section", sec.letter, { flag: sec.name, tag: sec.tag });
+    if (sec.key === "markets" && ED.markets?.length) page.main.before(marketTable(ED.markets));
     const L = sec.lead;
     let briefsUsed = [];
     let box = null;

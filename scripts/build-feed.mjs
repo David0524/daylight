@@ -378,7 +378,7 @@ async function marketQuotes() {
   // for what is actually quoted rather than for the index, since an ETF's
   // price is not the index level and its move differs slightly.
   const out = [];
-  for (const { id, label, symbol, assetclass } of (SOURCES.markets || [])) {
+  for (const { id, label, name, symbol, assetclass } of (SOURCES.markets || [])) {
     try {
       const url = `https://api.nasdaq.com/api/quote/${encodeURIComponent(symbol)}/info?assetclass=${assetclass}`;
       const r = await withTimeout(fetch(url, {
@@ -398,7 +398,7 @@ async function marketQuotes() {
       if (pct !== null && pctRaw.trim().startsWith("-")) pct = -Math.abs(pct);
 
       if (price === null || pct === null) { log(`    miss  ${symbol} (no data)`); continue; }
-      out.push({ id, label, price, pct });
+      out.push({ id, label, name: name || label, price, pct });
     } catch (e) {
       log(`    miss  ${symbol} (${String(e.message || e).slice(0, 40)})`);
     }
