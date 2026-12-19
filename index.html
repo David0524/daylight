@@ -11436,7 +11436,7 @@ const PAPER = (() => {
     // the bands of the curl, and the flap that has come over.
     function copyOf(page, cls) {
       const c = page.cloneNode(true);
-      c.classList.remove("on", "measuring", "np-under", "np-leaf");
+      c.classList.remove("on", "measuring", "np-under", "np-leaf", "np-near");
       c.classList.add("np-turn-copy", ...cls.split(" ").filter(Boolean));
       c.removeAttribute("id");
       c.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
@@ -11674,8 +11674,10 @@ const PAPER = (() => {
         c.width = Math.round(W * k); c.height = Math.round(H * k);
         const x = c.getContext("2d");
         // Drawn again as what is inside it comes in: Safari decodes the
-        // pictures in an image only once it is first drawn.
-        for (const ms of [0, 150, 350]) {
+        // pictures in an image only once it is first drawn. (Other browsers,
+        // and a page with no pictures, are drawn once.)
+        const lazy = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent) && /<img/.test(body);
+        for (const ms of lazy ? [0, 150, 350] : [0]) {
           if (ms) await new Promise(r => setTimeout(r, ms));
           x.clearRect(0, 0, c.width, c.height);
           x.drawImage(img, 0, 0, c.width, c.height);
@@ -11833,7 +11835,7 @@ const PAPER = (() => {
     // ── The pages ready to turn ──
     // A picture of each page a finger may take next (this one, to turn on,
     // and the last, to turn back), taken while nothing is moving.
-    function drop(r) { if (G) { if (r.tex) G.gl.deleteTexture(r.tex); if (r.grain) G.gl.deleteTexture(r.grain); } r.tex = null; r.grain = null; }
+    function drop(r) { if (G && r.tex) G.gl.deleteTexture(r.tex); r.tex = null; r.grain = null; }
     function upload(gl, src) {
       const t = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -11868,7 +11870,9 @@ const PAPER = (() => {
           if (pg && rigs.has(pg)) { clearTimeout(scrollT); scrollT = setTimeout(() => forget(pg), 400); }
         }, true);
       }
-      const want = [pages[cur], pages[cur - 1]].filter(Boolean);
+      // The next page too, ahead of time: landed on, it is ready to turn on
+      // at once, as the one just turned from is ready to turn back.
+      const want = [pages[cur], pages[cur - 1], pages[cur + 1]].filter(Boolean);
       // The pages either side are kept laid out (and unseen), so the one a
       // turn uncovers is ready to show the moment it is taken.
       pages.forEach((pg, i) => pg.classList.toggle("np-near", i !== cur && Math.abs(i - cur) === 1));
@@ -11895,11 +11899,17 @@ const PAPER = (() => {
         if (!r) { r = { page: pg }; rigs.set(pg, r); }
         drop(r);
         r.tex = upload(gl, shot.canvas);
-        if (shot.grain) r.grain = upload(gl, shot.grain);
+        // The grain is the same for every page of a size and finish: one
+        // picture of it, shared.
+        if (shot.grain) {
+          const gk = `${shot.grain.width}x${shot.grain.height}|${now}`;
+          if (!G.grain || G.grain.key !== gk) { if (G.grain) gl.deleteTexture(G.grain.tex); G.grain = { key: gk, tex: upload(gl, shot.grain) }; }
+          r.grain = G.grain.tex;
+        }
         r.look = now; r.w = shot.W; r.h = shot.H;
-        idle = setTimeout(step, 50);
+        idle = setTimeout(step, 30);
       };
-      idle = setTimeout(step, 300);
+      idle = setTimeout(step, 120);
     }
     // A page changed under its picture (scrolled, a board played): the
     // picture is taken again.
