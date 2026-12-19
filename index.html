@@ -345,6 +345,13 @@
   body.matte.glare-sun { --bg: oklch(98.5% 0.008 84); --text: #000; }
   body.matte.glare-sun .phone { -webkit-text-stroke: 0.95px currentColor; }
   body.matte.glare-sun img { filter: none; }
+  /* And the letters themselves change cut, to the type's caption size: the
+     8-point design founders drew sturdier, wider and more open, with
+     heavier hairlines, for small type on poor paper. Glare does to a screen
+     what poor paper and spreading ink did to print: it eats the thinnest
+     strokes first. (Bell Centennial and Clearview answered the same enemy.) */
+  body.matte.glare-sun .reader-p, body.matte.glare-sun .reader-blockquote, body.matte.glare-sun .reader-headline,
+  body.matte.glare-sun .reader-h2 { font-optical-sizing: none; font-variation-settings: "opsz" 8; }
   .glare-note {
     position: absolute; left: 50%; bottom: calc(var(--safe-bottom, 0px) + 96px); z-index: 2147483001;
     transform: translateX(-50%); max-width: 80%; padding: 9px 14px; border-radius: 14px;
