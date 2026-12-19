@@ -11374,8 +11374,11 @@ const PAPER = (() => {
       const toData = (blob) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
       function dataOf(url) {
         if (!url || /^data:/.test(url)) return Promise.resolve(url || null);
-        if (!datas.has(url)) datas.set(url, fetch(url, { mode: "cors", credentials: "omit" })
-          .then(r => (r.ok ? r.blob() : Promise.reject(r.status))).then(toData).catch(() => null));
+        // Asked again past the browser's cache if that fails: Safari can
+        // answer from the copy the page's own <img> took, without the
+        // server's leave to read it.
+        const get = (o) => fetch(url, { mode: "cors", credentials: "omit", ...o }).then(r => (r.ok ? r.blob() : Promise.reject(r.status)));
+        if (!datas.has(url)) datas.set(url, get().catch(() => get({ cache: "reload" })).then(toData).catch(() => null));
         return datas.get(url);
       }
       // A picture at no more than the size it is printed at: the page's
@@ -11424,6 +11427,14 @@ const PAPER = (() => {
         await Promise.all(urls.map(async u => { let abs = u.replace(/\\(.)/g, "$1"); try { abs = new URL(abs, base).href; } catch {} map[u] = all || used(abs) ? await dataOf(abs) : null; }));
         return css.replace(URL_RE, (m, q, u) => (/^(data:|#)/.test(u) ? m : map[u] ? `url("${map[u]}")` : "none"));
       }
+      // A style sheet of another site's (the web fonts') is read again, at
+      // an address the page's own <link> never asked for: the offline
+      // copy of that one (sw.js) was taken without leave to read it, and
+      // handed back for this it failed, and every web font with it (a
+      // masthead in a plain face). Same sheet, its terms in another order.
+      const readable = (href) => {
+        try { const u = new URL(href); u.search = new URLSearchParams([...u.searchParams].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))).toString(); return u.href === href ? href + "&" : u.href; } catch { return href; }
+      };
       let cssP = null, cssLook = "";
       function styles() {
         // Taken again when the theme or the type changes what is drawn with.
@@ -11440,7 +11451,7 @@ const PAPER = (() => {
             try { rules = sh.cssRules; } catch {}
             let text = "";
             if (rules) for (const r of rules) text += r.cssText + "\n";
-            else if (sh.href) { try { text = await (await fetch(sh.href)).text(); } catch {} }
+            else if (sh.href) { try { text = await (await fetch(readable(sh.href), { mode: "cors" })).text(); } catch {} }
             // Of a web font's many alphabets, only the Latin one; and a
             // font file named once for every weight it covers (a variable
             // font) is put in once, for all of them.
