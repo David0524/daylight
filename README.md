@@ -124,10 +124,13 @@ The `data` branch is public. Text from Mint's subscriber-only copies is
 published encrypted (AES-GCM, key derived from a passphrase; `scripts/seal.mjs`),
 so only the app can open it. To turn this route on:
 
-1. Choose a passphrase and add it as the `SEAL_KEY` repository secret
-   (Settings → Secrets and variables → Actions).
-2. In the app, Saved → Reading sources → Unlock key: enter the same passphrase.
-   The app checks it against the feed before saving it.
+1. Set the `SEAL_KEY` repository secret (Settings → Secrets and variables →
+   Actions) to the app's password, the book key: one password opens the
+   book and the sealed stories.
+2. The app asks for that password once per device (the door, below), or it
+   can be changed under Saved → Reading sources → Password. A device that
+   still holds an older, separate unlock key tries it too, so nothing breaks
+   while the secret is changed.
 
 Without `SEAL_KEY` the route is off and nothing is published unsealed. Without
 the key in the app, sealed stories show their summary like any other miss.
@@ -230,11 +233,37 @@ leaves it for the live feed. Other themes don't show it.
   Ideas. Each one opens with a lead story in full, carried onto
   "Continued on Page …" jump pages, and its other stories run headline-only on
   "More in …" pages.
+The features run among the news, as a paper runs them: the Daily Stoic closes
+the A section (where the op-ed pages would be), the Sky follows Science, and
+the Comics close the C section after Arts & Ideas; the Almanac and the back
+page end the paper. A feature with no section to follow that day falls in
+before the Almanac.
+
+- **The Daily Stoic.** The day's entry from *The Daily Stoic* (Ryan Holiday
+  and Stephen Hanselman): its title, the ancient line it opens with, and the
+  book's reading of it, on a page of its own (a long day runs on to a second).
+  It's printed from the owner's copy, published sealed (below), and appears
+  only once the book key is saved.
+
+**The door.** The first time the app is opened on a device it asks for a
+password, once: the book key. It's checked against the sealed book (and the
+sealed stories, which it also opens if it's their key), and kept on the device
+for good: in localStorage, mirrored to IndexedDB so either puts the other back,
+with the browser asked to persist the site's storage. The password field is a
+real one, so the phone's password manager can fill it on the next device. The
+password can be changed or cleared under Saved › Reading sources › Password.
 - **D, the Almanac.** The Merriam-Webster word of the day, a writing prompt (a
   thought experiment on Wednesdays and Sundays), the Morning Meditation (Marcus
-  Aurelius or Epictetus), On This Day (Wikipedia), and the weather, sun and
-  moon.
-- **Comics.**
+  Aurelius or Epictetus; left out when the Daily Stoic runs), On This Day
+  (Wikipedia), and the weather, sun and moon.
+- **The Almanac's puzzle.** Lichess's chess puzzle of the day, as a diagram
+  sized to the room on the page. Tap the board and the answer plays out a move
+  at a time, written underneath; the last tap shows the puzzle's ideas.
+- **The Sky.** NASA's Astronomy Picture of the Day, printed like any
+  picture, with its explanation. Tap the picture for the real one: in
+  colour, off the paper, at full resolution.
+- **Comics.** All on one page, scrolled down like a paper's comics page; a
+  daily strip slides sideways on its own, at the size a paper prints it.
 - **The back page.**
 
 Tapping a headline opens the story in the reader, and Back returns you to the
@@ -278,6 +307,9 @@ shows them clean.
 |---|---|
 | Stories | the published feed and its article text (`a/<id>.json`) |
 | Comics, word of the day | `paper.json` on the `data` branch, written by `scripts/paper.mjs` during the feed build: xkcd (JSON API), SMBC, Cyanide & Happiness, Poorly Drawn Lines and PBF (their feeds), GoComics strips (Calvin and Hobbes, Peanuts, Garfield, Pearls Before Swine; their pages answer only link previewers, so the build asks as one, for the `og:image`) and The New Yorker's daily cartoon when it answers, and Merriam-Webster's word-of-the-day feed. Each is carried over from the last build when it fails. |
+| The Sky | NASA's Astronomy Picture of the Day, from its feed (`science.nasa.gov/feed/apod-basic/`), read into `paper.json` by the build: title, explanation, credit, a print-size copy from NASA's resizer and the full-size file for the zoom. A video day has no image and no page. |
+| Chess | The Lichess puzzle of the day (`lichess.org/api/puzzle/daily`), into `paper.json`; `scripts/chess.mjs` writes its answer in standard notation with the board after each move. Dated by UTC, so the paper takes tomorrow's if today's isn't there. |
+| The Daily Stoic | `paper/daily-stoic.sealed.json`: the book's 366 days as JSON, gzipped, then AES-GCM under a key derived from the book key (the same PBKDF2 as sealed text). The plain text is never committed; only the app, with the key, opens it |
 | Meditation | `paper/stoic.json`: 415 passages from George Long's public-domain translations of the *Meditations* and the *Enchiridion* (Project Gutenberg #15877 and #10661), cut by `research/stoic-extract.mjs` |
 | Prompts | `paper/prompts.json`: 60 writing prompts and 39 thought experiments, each credited |
 | On This Day | Wikipedia's REST feed, fetched by the phone |

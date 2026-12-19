@@ -409,6 +409,33 @@
   body.matte .glass::before { display: none; }
 
   html, body { height: 100%; background-color: var(--shell); }
+
+  /* ── The door ── */
+  #gate { display: none; }
+  html.locked #gate {
+    display: grid; place-items: center; position: fixed; inset: 0; z-index: 2147483000;
+    background: #ece6da; color: #26221e; padding: 24px;
+    padding-bottom: max(24px, env(safe-area-inset-bottom)); padding-top: max(24px, env(safe-area-inset-top));
+  }
+  html.locked body > :not(#gate):not(script) { visibility: hidden; }
+  .gate-card { width: min(300px, 100%); display: flex; flex-direction: column; align-items: stretch; text-align: center; margin-bottom: 12vh; }
+  .gate-name { font-family: 'UnifrakturMaguntia', 'Old English Text MT', serif; font-size: 46px; line-height: 1.1; }
+  .gate-rule { border-top: 2.5px solid currentColor; border-bottom: 1px solid currentColor; height: 5px; margin: 8px 0 22px; }
+  .gate-label { font: 700 10px/1 system-ui, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 8px; }
+  #gatePass {
+    font: 17px/1.2 Georgia, serif; text-align: center; padding: 11px 12px; border-radius: 0;
+    border: 1px solid currentColor; background: transparent; color: inherit; -webkit-appearance: none; appearance: none;
+  }
+  #gatePass:focus { outline: 2px solid currentColor; outline-offset: 1px; }
+  #gateGo {
+    margin-top: 10px; padding: 12px; border: 0; border-radius: 0; background: #26221e; color: #ece6da;
+    font: 700 11px/1 system-ui, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer;
+  }
+  #gateGo:disabled { opacity: 0.55; }
+  .gate-msg { margin-top: 14px; min-height: 2.6em; font: italic 13px/1.3 Georgia, serif; opacity: 0.75; }
+  .gate-msg.bad { opacity: 1; font-style: normal; }
+  .gate-card.shake { animation: gate-shake 0.36s; }
+  @keyframes gate-shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
   ::selection { background: var(--highlight); color: inherit; }
 
   /* A pen-drawn rule: one stroke, thicker in places, with round ends. Used as
@@ -1596,6 +1623,54 @@
   .np-stoic .np-cols { height: auto; overflow: visible; column-fill: balance; }
   .np-stoic .np-src { font-family: var(--np-sans); font-weight: 700; font-size: calc(8.6px * var(--s)); letter-spacing: 0.12em; text-transform: uppercase; margin-top: calc(6px * var(--s)); }
   .np-stoic .np-src i { font-family: var(--np-body); text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 1.2em; color: var(--np-grey); }
+  /* The Sky. */
+  .np-skypage { display: flex; flex-direction: column; height: 100%; }
+  .np-skypage .np-flowbox { flex: 1 1 auto; min-height: 0; }
+  .np-skyfig { margin: calc(8px * var(--s)) 0 calc(4px * var(--s)); }
+  .np-sky-tap { margin-left: auto; font-family: var(--np-body); font-style: italic; font-size: calc(10.5px * var(--s)); color: var(--np-grey); }
+
+  /* Chess. */
+  .np-chess { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .np-chess .np-label { align-self: stretch; text-align: left; }
+  .np-chess-task { font-family: var(--np-head); font-weight: 700; font-size: calc(18px * var(--s)); margin: calc(2px * var(--s)) 0 calc(7px * var(--s)); }
+  .np-board {
+    width: var(--sz, 320px); height: var(--sz, 320px); flex: none; display: grid; grid-template-columns: repeat(8, 1fr);
+    border: 1.5px solid var(--np-ink); outline: 0.5px solid var(--np-ink); outline-offset: 2px; cursor: pointer;
+  }
+  .np-board i { position: relative; display: flex; align-items: center; justify-content: center; font-style: normal; }
+  .np-board i.dk { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--np-ink) 62%, transparent) 0 0.75px, transparent 0.75px 3.2px); }
+  .np-board i.hl::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--np-ink) 16%, transparent); }
+  .np-board b {
+    position: relative; z-index: 1; font-weight: 400; line-height: 1; font-size: calc(var(--sz) / 8 * 0.8);
+    font-family: "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2", serif; color: var(--np-ink);
+  }
+  /* A white piece is its outline over a solid one in the paper's colour, so
+     the hatching doesn't show through it. */
+  .np-board b.wt::before { content: attr(data-g); position: absolute; inset: 0; color: var(--bg); z-index: -1; }
+  .np-board sub, .np-board sup { position: absolute; font-family: var(--np-sans); font-weight: 700; font-size: 7.5px; line-height: 1; color: var(--np-grey); z-index: 2; }
+  .np-board sub { right: 2px; bottom: 1px; }
+  .np-board sup { left: 2px; top: 2px; }
+  .np-chess-moves { min-height: 1.4em; margin-top: calc(10px * var(--s)); font-family: var(--np-body); font-weight: 600; font-size: calc(15px * var(--s)); font-variant-numeric: lining-nums; }
+  .np-chess-moves .hid { visibility: hidden; }
+  .np-chess-how { font-family: var(--np-body); font-style: italic; font-size: calc(12px * var(--s)); color: var(--np-grey); margin-top: 3px; }
+  .np-chess-meta { padding-top: 5px; font-family: var(--np-sans); font-weight: 700; font-size: calc(8.4px * var(--s)); letter-spacing: 0.1em; text-transform: uppercase; color: var(--np-grey); }
+
+  /* The Daily Stoic's page. */
+  .np-ds { --ds: 1; }
+  .np-ds-title { font-family: var(--np-head); font-weight: 900; font-size: calc(27px * var(--s) * var(--ds)); line-height: 1.04; letter-spacing: -0.005em; text-wrap: balance; }
+  .np-ds-quote {
+    font-family: var(--np-head); font-style: italic; font-weight: 400; font-size: calc(16px * var(--s) * var(--ds)); line-height: 1.26;
+    margin: calc(8px * var(--s)) 0 0; padding: calc(8px * var(--s)) 0 0; border-top: 1px solid var(--np-ink); text-wrap: pretty;
+  }
+  .np-ds-src { font-family: var(--np-sans); font-weight: 700; font-size: calc(8.4px * var(--s)); letter-spacing: 0.12em; text-transform: uppercase; text-align: right; margin: calc(5px * var(--s)) 0 calc(9px * var(--s)); padding-bottom: calc(8px * var(--s)); border-bottom: 1px solid var(--np-hair); }
+  .np-ds-body { height: auto; overflow: visible; column-fill: balance; }
+  .np-ds-body p:not(.np-endnote) { font-size: calc(13.4px * var(--s) * var(--ds)); }
+  .np-ds.flowing { display: flex; flex-direction: column; height: 100%; }
+  .np-ds.flowing .np-ds-body { flex: 1 1 auto; min-height: 0; height: auto; overflow: hidden; column-fill: auto; }
+  .np-ds-body p.np-sign { font-family: var(--np-sans); font-weight: 700; font-size: calc(10px * var(--s)); letter-spacing: 0.08em; text-align: center; margin: 0.5em 0; break-inside: avoid; }
+  .np-ds.tight { --ds: 0.94; }
+  .np-ds.tighter { --ds: 0.88; }
+  .np-ds.tightest { --ds: 0.82; }
   .np-prompt { position: relative; border: 2.5px solid var(--np-ink); padding: calc(15px * var(--s)) calc(11px * var(--s)) calc(9px * var(--s)); margin: calc(9px * var(--s)) 0 calc(2px * var(--s)); }
   .np-blk.np-has-prompt { border-bottom: 0; }
   .np-prompt .np-tab {
@@ -1640,7 +1715,17 @@
   .np-reel {
     display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
     margin: 0 calc(-1 * var(--np-m)); padding: 0 var(--np-m); scroll-padding: 0 var(--np-m);
-    scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x;
+    scrollbar-width: none; touch-action: pan-x;
+  }
+  /* A sliding row is its own layer on iOS, and Safari blends what is in it
+     with that layer alone: the strip multiplied into nothing and kept its
+     white, lit, while the still comics took the sheet's colour. So the
+     sheet's colour is laid right behind the strip, to print into. */
+  :is(.np-reel, .np-funnies) .np-art { background: var(--bg); isolation: isolate; }
+  body.matte :is(.np-reel, .np-funnies) .np-art {
+    background: var(--paper-fibres, none) 0 0 / var(--paper-fibres-size, auto),
+                var(--paper-grain, none) 0 0 / var(--paper-grain-size, auto),
+                var(--paper-floc, none) 0 0 / var(--paper-floc-size, auto) var(--bg);
   }
   .np-reel::-webkit-scrollbar { display: none; }
   .np-reel .np-art { margin: 0; }
@@ -1757,6 +1842,17 @@
      text selection on a long press (that press clips the story). */
   .np-pages { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
   .np-reel { touch-action: pan-x; }
+  /* The comics page scrolls down; a strip on it slides along, and a
+     finger moving down a strip scrolls the page past it. */
+  .np-funnies { overflow-y: auto; overscroll-behavior-y: contain; touch-action: pan-y; scrollbar-width: none; }
+  .np-funnies::-webkit-scrollbar { display: none; }
+  .np-funnies .np-reel { touch-action: pan-x pan-y; }
+  .np-pg-comics .np-main { position: relative; }
+  .np-pg-comics .np-main::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 26px; pointer-events: none;
+    background: linear-gradient(transparent, var(--bg)); opacity: 0; transition: opacity 0.2s;
+  }
+  .np-pg-comics.np-more-below .np-main::after { opacity: 1; }
   .np.dragging { transition: none; box-shadow: 0 -12px 40px oklch(20% 0.01 60 / calc(var(--fold, 0) * 0.35)); }
   .np-pull {
     position: absolute; left: 50%; z-index: 6; transform: translateX(-50%); pointer-events: none;
@@ -1780,6 +1876,10 @@
   .np-zoom { overflow: hidden; touch-action: none; }
   .np-zoom img { will-change: transform; }
   .np-zoom.photo img { filter: grayscale(1) contrast(1.14) brightness(1.03); }
+  .np-zoom.real { background: #000; }
+  .np-zoom.real img { filter: none; mix-blend-mode: normal; max-width: 100%; max-height: 100%; }
+  .np-zoom.real small { background: none; color: #bbb; }
+  body.np-real-on :is(.matte-surface, .glare-lens, .glare-boost) { visibility: hidden; }
 
   /* The entry on Today: the folded paper on the doorstep. Day paper only. */
   .paper-entry { display: none; }
@@ -1799,6 +1899,34 @@
 </style>
 </head>
 <body>
+
+<!-- The door: the first time the app is opened on a device it asks for
+     the password, once. The password is the book key: it opens the Daily
+     Stoic, and the sealed stories too if it is also their key. Kept on the
+     device from then on (localStorage, mirrored to IndexedDB, and the
+     browser asked to keep both), so it is never asked for again there. -->
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateName">
+  <form class="gate-card" id="gateForm" autocomplete="on">
+    <div class="gate-name" id="gateName">The Daylight</div>
+    <div class="gate-rule"></div>
+    <label class="gate-label" for="gatePass">Password</label>
+    <input type="text" name="username" value="daylight" autocomplete="username" hidden>
+    <input id="gatePass" name="password" type="password" autocomplete="current-password"
+           spellcheck="false" autocapitalize="off" enterkeyhint="go" required>
+    <button type="submit" id="gateGo">Open</button>
+    <div class="gate-msg" id="gateMsg" aria-live="polite">Asked once on this device, then never again.</div>
+  </form>
+</div>
+<script>
+  try { if (!JSON.parse(localStorage.getItem("bookKey") || '""')) document.documentElement.classList.add("locked"); }
+  catch { document.documentElement.classList.add("locked"); }
+  // The door's nameplate in the paper's own blackletter: just these letters.
+  if (document.documentElement.classList.contains("locked")) {
+    const l = document.createElement("link"); l.rel = "stylesheet";
+    l.href = "https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&text=The%20Daylight&display=block";
+    document.head.appendChild(l);
+  }
+</script>
 
 <div class="phone at-top" id="phone" data-view="idle" data-tab="feed">
   <!-- Scroll edge effects: content fades and softens under the floating bars,
@@ -2005,17 +2133,17 @@
             <div class="worker-status" id="jinaStatus"></div>
 
             <div class="worker-help" style="margin-top:16px">
-              Unlock key. Stories read from web archives or from partners'
-              subscriber copies are published encrypted; this is the passphrase
-              set as the build's <span class="mono">SEAL_KEY</span> secret.
-              Stored only in this browser.
+              Password. The one the app asks for the first time it's opened:
+              it opens the Daily Stoic and the sealed stories (it's also the
+              build's <span class="mono">SEAL_KEY</span> secret). Stored only
+              on this device.
             </div>
             <div class="worker-row">
-              <input id="sealInput" class="worker-input" type="password" spellcheck="false"
-                     placeholder="Passphrase" aria-label="Unlock key">
-              <button class="worker-save" onclick="saveSealKey()">Save</button>
+              <input id="bookInput" class="worker-input" type="password" spellcheck="false"
+                     placeholder="Password" aria-label="Password" autocomplete="current-password">
+              <button class="worker-save" onclick="saveBookKey()">Save</button>
             </div>
-            <div class="worker-status" id="sealStatus"></div>
+            <div class="worker-status" id="bookStatus"></div>
           </div>
         </details>
       </div>
@@ -8625,7 +8753,7 @@ async function fetchArticleOnce(url, _isRetry = false) {
     let entry = await loadPrebuiltArticle(url);
     if (entry?.sealed) {
       const open = await unsealEntry(entry);
-      logMethod("prefetched", open ? "ok" : "fail", open ? "Unsealed" : hasSealKey() ? "Unlock key doesn't open it" : "Sealed: no unlock key saved");
+      logMethod("prefetched", open ? "ok" : "fail", open ? "Unsealed" : hasSealKey() ? "The password doesn't open it" : "Sealed: no password saved");
       entry = open;
     }
     const article = entry && articleFromEntry(entry, url);
@@ -9329,8 +9457,8 @@ function renderPanel() {
   if (WORKER_BASE) setWorkerStatus("ok", `Using ${WORKER_BASE.replace(/^https?:\/\//, "")}`);
   const jinaEl = document.getElementById("jinaStatus");
   if (jinaEl && getJinaKey()) { jinaEl.className = "worker-status ok"; jinaEl.textContent = "Key configured."; }
-  const sealEl = document.getElementById("sealStatus");
-  if (sealEl && hasSealKey()) { sealEl.className = "worker-status ok"; sealEl.textContent = "Unlock key saved."; }
+  const bookEl = document.getElementById("bookStatus");
+  if (bookEl && DB.get("bookKey", "")) { bookEl.className = "worker-status ok"; bookEl.textContent = "Password saved on this device."; }
 }
 
 function setWorkerStatus(kind, msg) {
@@ -9385,53 +9513,140 @@ async function saveWorkerBase() {
 const SEAL_SALT = "daylight-seal-v1";
 const SEAL_ROUNDS = 150000;
 var SEAL_CHECK = null;                 // var: set by the feed loader, which may run first
-var SEAL_KEY_CACHE = null;             // [passphrase, CryptoKey]
-function hasSealKey() { return !!DB.get("sealKey", ""); }
+var SEAL_KEY_CACHE = new Map();       // passphrase -> CryptoKey
+// One password opens everything: the stories are tried with it, and with
+// an older unlock key the device may still hold from before the two were
+// one (until SEAL_KEY is set to the password, that is the one that works).
+const sealPasses = () => [...new Set([DB.get("bookKey", ""), DB.get("sealKey", "")].filter(Boolean))];
+function hasSealKey() { return sealPasses().length > 0; }
 function unb64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
 
 async function sealKeyFor(pass) {
   if (!pass || !crypto?.subtle) return null;
-  if (SEAL_KEY_CACHE?.[0] === pass) return SEAL_KEY_CACHE[1];
+  if (SEAL_KEY_CACHE.has(pass)) return SEAL_KEY_CACHE.get(pass);
   const enc = new TextEncoder();
   const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
   const key = await crypto.subtle.deriveKey(
     { name: "PBKDF2", salt: enc.encode(SEAL_SALT), iterations: SEAL_ROUNDS, hash: "SHA-256" },
     base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-  SEAL_KEY_CACHE = [pass, key];
+  SEAL_KEY_CACHE.set(pass, key);
   return key;
 }
 
 async function openSealed(sealed, key) {
   if (!key || sealed?.v !== 1) return null;
   try {
-    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(sealed.iv) }, key, unb64(sealed.ct));
+    let pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(sealed.iv) }, key, unb64(sealed.ct));
+    // A large sealed file (the book) is gzipped before it is sealed.
+    if (sealed.z === "gzip") pt = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     return JSON.parse(new TextDecoder().decode(pt));
   } catch { return null; }
 }
 
 /** A sealed entry with its paragraphs restored, or null. */
 async function unsealEntry(entry) {
-  const paragraphs = await openSealed(entry.sealed, await sealKeyFor(DB.get("sealKey", "")));
+  let paragraphs = null;
+  for (const pass of sealPasses()) {
+    paragraphs = await openSealed(entry.sealed, await sealKeyFor(pass));
+    if (Array.isArray(paragraphs)) break;
+  }
   if (!Array.isArray(paragraphs)) return null;
   const { sealed, ...rest } = entry;
   return { ...rest, paragraphs };
 }
 
-async function saveSealKey() {
-  const input = document.getElementById("sealInput");
-  const el = document.getElementById("sealStatus");
+
+// The Daily Stoic: the book, sealed (paper/daily-stoic.sealed.json), and
+// opened here with the book key. Kept open in memory for the session.
+let BOOK = null;
+async function openBook(pass = DB.get("bookKey", "")) {
+  if (!pass) return null;
+  if (BOOK?.[0] === pass) return BOOK[1];
+  const r = await fetch("paper/daily-stoic.sealed.json", { cache: "no-cache" });
+  if (!r.ok) throw new Error(`book ${r.status}`);
+  const days = await openSealed(await r.json(), await sealKeyFor(pass));
+  if (!Array.isArray(days)) return null;
+  BOOK = [pass, days];
+  return days;
+}
+async function saveBookKey() {
+  const input = document.getElementById("bookInput");
+  const el = document.getElementById("bookStatus");
   const set = (kind, msg) => { if (el) { el.className = "worker-status " + kind; el.textContent = msg; } };
   const raw = (input?.value || "").trim();
-  if (!raw) { DB.set("sealKey", ""); set("busy", "Cleared."); return; }
+  if (!raw) { for (const k of ["bookKey", "sealKey"]) { DB.set(k, ""); KEEP.set(k, ""); } BOOK = null; set("busy", "Cleared."); return; }
   set("busy", "Checking…");
-  if (SEAL_CHECK && (await openSealed(SEAL_CHECK, await sealKeyFor(raw))) !== "ok") {
-    set("bad", "That passphrase doesn't match the build's SEAL_KEY.");
-    return;
-  }
-  DB.set("sealKey", raw);
+  let days = null;
+  try { days = await openBook(raw); } catch (e) { set("bad", `Couldn't fetch the book: ${e.message || e}`); return; }
+  if (!days) { set("bad", "That's not the password."); return; }
+  DB.set("bookKey", raw); KEEP.set("bookKey", raw);
   if (input) input.value = "";
-  set("ok", SEAL_CHECK ? "Saved. Sealed stories will open." : "Saved (not checked: the feed carries no sealed stories yet).");
+  const sealed = SEAL_CHECK ? (await openSealed(SEAL_CHECK, await sealKeyFor(raw)).catch(() => null)) === "ok" : null;
+  set("ok", sealed === false ? "Saved. The Daily Stoic opens; sealed stories don't yet (SEAL_KEY isn't this password)." : "Saved. The Daily Stoic and sealed stories open.");
+  window.dispatchEvent(new Event("daylight:book"));
 }
+
+// The door (see #gate): the password is checked against the book, and
+// against the sealed stories too, and whatever it opens is kept. Kept for
+// good: the browser is asked not to clear this site's storage, and the
+// password is mirrored to IndexedDB, so if one store is lost the other
+// puts it back without asking.
+const KEEP = {
+  db: () => new Promise((ok, no) => {
+    const r = indexedDB.open("daylight-keep", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  }),
+  async get(k) {
+    try { const db = await KEEP.db(); return await new Promise(ok => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => ok(q.result ?? null); q.onerror = () => ok(null); }); }
+    catch { return null; }
+  },
+  async set(k, v) {
+    try { const db = await KEEP.db(); db.transaction("kv", "readwrite").objectStore("kv").put(v, k); } catch {}
+  },
+};
+function unlockDoor() {
+  document.documentElement.classList.remove("locked");
+  navigator.storage?.persist?.().catch(() => {});
+  window.dispatchEvent(new Event("daylight:book"));
+}
+(async () => {
+  const saved = DB.get("bookKey", "");
+  if (saved) {
+    // One password now: a device that had the two kept separately uses the book's for both.
+    KEEP.set("bookKey", saved);
+    const sk = DB.get("sealKey", ""); if (sk) KEEP.set("sealKey", sk);
+    navigator.storage?.persist?.().catch(() => {}); return;
+  }
+  // Lost from localStorage but kept in IndexedDB: put it back, no question.
+  const kept = await KEEP.get("bookKey");
+  if (kept) {
+    DB.set("bookKey", kept);
+    const sk = await KEEP.get("sealKey"); if (sk && !DB.get("sealKey", "")) DB.set("sealKey", sk);
+    unlockDoor(); return;
+  }
+  const form = document.getElementById("gateForm"), input = document.getElementById("gatePass");
+  const go = document.getElementById("gateGo"), msg = document.getElementById("gateMsg");
+  setTimeout(() => input.focus(), 50);
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const pass = input.value.trim();
+    if (!pass) return;
+    go.disabled = true; msg.className = "gate-msg"; msg.textContent = "Checking…";
+    let days = null;
+    try { days = await openBook(pass); }
+    catch { go.disabled = false; msg.className = "gate-msg bad"; msg.textContent = "Couldn't reach the paper. Check the connection and try again."; return; }
+    if (!days) {
+      go.disabled = false; msg.className = "gate-msg bad"; msg.textContent = "That's not it.";
+      form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
+      input.select(); return;
+    }
+    // One password: the book's key and the sealed stories' (SEAL_KEY).
+    DB.set("bookKey", pass); KEEP.set("bookKey", pass);
+    input.value = ""; input.blur();
+    unlockDoor();
+  });
+})();
 
 async function saveJinaKey() {
   const input = document.getElementById("jinaInput");
@@ -9931,6 +10146,15 @@ const PAPER = (() => {
     return best && best[0] > 0 ? best[1] : "";
   }
 
+  // The Daily Stoic's page for a date (its month and day), from the book
+  // if a key opens it; otherwise none, and the Almanac keeps its meditation.
+  async function dailyStoic(date) {
+    const days = await openBook().catch(() => null);
+    if (!days) return null;
+    const [, m, d] = date.split("-").map(Number);
+    return days.find(e => e.m === m && e.d === d) || null;
+  }
+
   async function compose(catMap, date, progress = () => {}) {
     progress("Choosing the news", 0.1);
     // Every story once, tagged with its category, then grouped by event.
@@ -10013,6 +10237,13 @@ const PAPER = (() => {
       const it = (c.items || []).find(e => e.date <= date && dayNumber(e.date) > n - 4);
       if (it) comics.push({ id, name: c.name, by: it.by || c.by, shape: c.shape, ...it });
     }
+    // The sky picture and the chess puzzle of the edition's day, or of the
+    // day or two before if this one's hasn't come over yet.
+    const ofDay = (list) => (list || []).find(e => e.date === date)
+      || (list || []).filter(e => e.date < date && dayNumber(e.date) > n - 3).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+    // Lichess dates its puzzle by UTC, which can already be tomorrow here.
+    const sky = ofDay(extras?.apod), chess = ofDay(extras?.chess)
+      || (extras?.chess || []).filter(e => dayNumber(e.date) === n + 1)[0] || null;
     const words = extras?.words || [];
     const word = words.find(w => w.date === date) || words.filter(w => w.date < date).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
 
@@ -10052,7 +10283,8 @@ const PAPER = (() => {
         lead: s.leadC ? withStory(s.leadC.rep) : null,
         briefs: s.briefC.map(c => storyRef(c.rep)),
       })),
-      almanac: { word, stoic: stoicPick, exercise, otd, wx, moon: moon(date) },
+      almanac: { word, stoic: stoicPick, daily: await dailyStoic(date), exercise, otd, wx, moon: moon(date) },
+      sky, chess,
       comics: comics.filter(c => !c.drop),
     };
   }
@@ -10566,7 +10798,7 @@ const PAPER = (() => {
             <h3>${esc(x.text)}</h3><p class="np-how">In the notebook. Ten minutes, pen moving, no crossing out.</p></div>`;
       return el;
     });
-    if (A.stoic) blocks.push(() => {
+    if (A.stoic && !A.daily) blocks.push(() => {
       const s = A.stoic, el = document.createElement("div");
       el.className = "np-blk np-stoic";
       const paras = s.text.split(/\n\n+/);
@@ -10598,13 +10830,175 @@ const PAPER = (() => {
           <div>Daylight <span>${hm(w.daylight)}${w.gain ? ` (${w.gain > 0 ? "+" : "−"}${Math.abs(w.gain)}m)` : ""}</span></div></div>` : ""}`;
       return el;
     });
+    // The puzzle goes in before the shorter pieces (the sky, history) so
+    // they can fill in around it rather than leave it a page to itself.
+    if (ED.chess?.fen && ED.chess.steps?.length) blocks.splice(Math.min(blocks.length, A.word ? 2 : 1), 0, chessBlock);
     const first = pages.length;
-    setBlocks("almanac", "D", { flag: "The Almanac", tag: "A word, a thought, something to write, and the sky." }, blocks);
+    setBlocks("almanac", "D", { flag: "The Almanac", tag: "A word, a thought, something to write, the sky, and a puzzle." }, blocks);
     return first;
   }
 
+  // ── The Sky: NASA's Astronomy Picture of the Day ──
+  // Printed like any picture in the paper; a tap holds up the real one, in
+  // colour and at full size (see zoom). The picture gives way a little
+  // before its words run on to another page.
+  function setSky(letter = "D") {
+    const k = ED.sky;
+    if (!k?.img || !k.w || !k.h) return null;
+    const page = makePage("sky", letter, { flag: "The Sky", tag: "NASA's Astronomy Picture of the Day." });
+    const main = page.main, W = main.clientWidth;
+    const credit = k.credit ? `<span class="np-credit">${esc(k.credit.slice(0, 90))}</span>` : "";
+    let q = [];
+    for (const share of [0.5, 0.42, 0.34]) {
+      const h = Math.round(Math.min(W * k.h / k.w, main.clientHeight * share)), w = Math.round(Math.min(W, h * k.w / k.h));
+      main.innerHTML = `<div class="np-skypage">
+          <h3 class="np-ds-title">${esc(k.title)}</h3>
+          <figure class="np-fig np-skyfig"><div class="np-photo" data-zoom="${esc(k.img)}" data-real="${esc(k.full || k.img)}" style="width:${w}px;height:${h}px"><img src="${esc(k.img)}" alt="" referrerpolicy="no-referrer" decoding="async"></div>
+            <figcaption class="np-byrow">${credit}<span class="np-sky-tap">Tap the picture for the real thing</span></figcaption></figure>
+          <div class="np-cols np-text np-flowbox"></div></div>`;
+      q = [{ t: "p", text: hy ? hy(k.text) : k.text, first: true },
+           { t: "endnote", html: `From NASA's Astronomy Picture of the Day. <span data-read="${esc(k.link)}">See it at NASA ›</span>` }];
+      pour(main.querySelector(".np-flowbox"), q);
+      if (!q.length) break;
+    }
+    while (q.length) {
+      const pg = makePage("sky", letter, { flag: "The Sky, continued", small: true });
+      pg.main.innerHTML = `<div class="np-cols np-text np-flowbox" style="flex:1"></div>`;
+      const before = q.length;
+      pour(pg.main.querySelector(".np-flowbox"), q);
+      if (q.length === before) q.shift();
+    }
+    return page.index;
+  }
+
+  // ── Chess: the Lichess puzzle of the day ──
+  // A diagram as papers print them (hatched dark squares, the board turned
+  // to the side to play), the task under it, and the answer a tap at a time:
+  // each tap plays the next move on the board and writes it out below.
+  const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+  const OPEN = { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" };
+  function chessTask(c) {
+    const side = c.toPlay === "black" ? "Black" : "White";
+    const mate = (c.themes || []).map(t => t.match(/^mateIn(\d)$/)).find(Boolean);
+    const goal = mate ? `mate in ${mate[1]}` : (c.themes || []).includes("mate") ? "mate"
+      : (c.themes || []).includes("equality") ? "hold the draw" : "win";
+    return `${side} to play and ${goal}`;
+  }
+  function boardHtml(fen, flip, move) {
+    const rows = fen.split(" ")[0].split("/");
+    const grid = rows.map(row => row.replace(/\d/g, d => ".".repeat(+d)).split(""));   // grid[0] is rank 8
+    const hl = move ? [move.slice(0, 2), move.slice(2, 4)] : [];
+    let html = "";
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const r = flip ? y : 7 - y, f = flip ? 7 - x : x;     // r: rank index 0..7 from white's side
+      const p = grid[7 - r][f], name = "abcdefgh"[f] + (r + 1);
+      const cls = [(r + f) % 2 ? "lt" : "dk", hl.includes(name) ? "hl" : ""].filter(Boolean).join(" ");
+      const label = (y === 7 ? `<sub>${"abcdefgh"[f]}</sub>` : "") + (x === 0 ? `<sup>${r + 1}</sup>` : "");
+      let piece = "";
+      if (p !== ".") {
+        const k = p.toLowerCase();
+        piece = p === k ? `<b class="bk">${GLYPH[k]}\uFE0E</b>` : `<b class="wt" data-g="${GLYPH[k]}\uFE0E">${OPEN[k]}\uFE0E</b>`;
+      }
+      html += `<i class="${cls}">${piece}${label}</i>`;
+    }
+    return html;
+  }
+  function chessMoves(c, upto) {
+    const white = c.toPlay !== "black";
+    let n = 1, out = "";
+    c.steps.forEach((st, i) => {
+      const byWhite = white ? i % 2 === 0 : i % 2 === 1;
+      const num = byWhite ? `${n}.\u2009` : (i === 0 ? `${n}…\u2009` : "");
+      if (!byWhite) n++;
+      out += `<span${i < upto ? "" : ' class="hid"'}>${num}${esc(st.san)}</span> `;
+    });
+    return out;
+  }
+  function chessShow(el, step) {
+    const c = ED.chess, flip = c.toPlay === "black";
+    const fen = step ? c.steps[step - 1].fen : c.fen, move = step ? c.steps[step - 1].uci : c.lastMove;
+    el.dataset.step = step;
+    el.querySelector(".np-board").innerHTML = boardHtml(fen, flip, move);
+    el.querySelector(".np-chess-moves").innerHTML = step ? chessMoves(c, step) : "";
+    const done = step === c.steps.length;
+    const themes = (c.themes || []).filter(t => !/^(opening|middlegame|endgame|short|long|veryLong|oneMove|advantage|crushing|equality|mate|mateIn\d|master|masterVsMaster|superGM)$/.test(t))
+      .map(t => t.replace(/([A-Z])/g, " $1").toLowerCase()).slice(0, 4);
+    el.querySelector(".np-chess-how").textContent = !step ? "Tap the board for the answer, a move at a time."
+      : done ? (themes.length ? `The ideas: ${themes.join(", ")}. Tap to start again.` : "Tap to start again.")
+      : "Tap for the next move.";
+  }
+  // The puzzle as an Almanac block: the board as large as the room left
+  // on the page allows (a full column's width at most), or the next page.
+  function chessBlock(box, left, alone) {
+    const c = ED.chess;
+    const el = document.createElement("div");
+    el.className = "np-blk np-chess";
+    el.dataset.act = "chess";
+    el.innerHTML = `<div class="np-label">Chess</div>
+      <div class="np-chess-task">${esc(chessTask(c))}</div>
+      <div class="np-board"></div>
+      <div class="np-chess-moves"></div>
+      <div class="np-chess-how"></div>
+      <div class="np-chess-meta">The Lichess puzzle of the day, rated ${c.rating}${c.white && c.black ? ` · from ${esc(c.white)} v. ${esc(c.black)}` : ""}</div>`;
+    el.style.setProperty("--sz", "0px");
+    box.appendChild(el);
+    chessShow(el, c.steps.length);          // measured with the whole answer written out
+    const chrome = el.getBoundingClientRect().height;
+    el.remove();
+    const room = (alone ? box.clientHeight : left) - chrome - 2;
+    const size = Math.floor(Math.min(box.clientWidth, room) / 8) * 8;
+    if (size < (alone ? 120 : 232)) return null;
+    el.style.setProperty("--sz", `${size}px`);
+    chessShow(el, 0);
+    return el;
+  }
+
+  // ── The Daily Stoic ──
+  // A page of its own: the day's title, the ancient line it opens with and
+  // where it's from, then the book's reading of it in two columns. A long
+  // day is set a size smaller rather than run on to another page.
+  function setDailyStoic(letter = "D") {
+    const e = ED.almanac.daily;
+    const title = e.title.toLowerCase().replace(/(^|[\s“"(—-])([a-z])/g, (m, a, c) => a + c.toUpperCase())
+      .replace(/(?!^)\b(A|An|And|As|At|But|By|For|In|Of|On|Or|The|To|With|Is|Your)\b/g, w => w.toLowerCase());
+    const month = new Date(2024, e.m - 1, 1).toLocaleString("en-US", { month: "long" });
+    const page = makePage("stoic", letter, { flag: "The Daily Stoic", tag: `${month} ${e.d}. A meditation for the day.` });
+    const body = e.body.map((p, i) => {
+      const caps = !/[a-z]/.test(p);
+      return `<p class="${i === 0 ? "np-first" : ""}${caps ? " np-sign" : ""}">${esc(hy ? hy(p) : p)}</p>`;
+    }).join("");
+    page.main.innerHTML = `<div class="np-ds">
+        <h3 class="np-ds-title">${esc(title)}</h3>
+        <blockquote class="np-ds-quote">${esc(e.quote)}</blockquote>
+        <div class="np-ds-src">${esc(e.source.replace(/^—/, ""))}</div>
+        <div class="np-cols np-text np-ds-body">${body}<p class="np-endnote">From The Daily Stoic, by Ryan Holiday and Stephen Hanselman.</p></div>
+      </div>`;
+    const box = page.main.querySelector(".np-ds");
+    for (const size of ["", "tight", "tighter"]) {
+      if (size) box.classList.add(size);
+      if (box.scrollHeight <= page.main.clientHeight + 1) return page.index;
+    }
+    // Too long for one page even a size down: set at full size from the
+    // top, and run the rest on as a story would.
+    box.className = "np-ds flowing";
+    const flow = box.querySelector(".np-ds-body");
+    flow.innerHTML = "";
+    flow.classList.add("np-flowbox");
+    const q = e.body.map((p, i) => ({ t: "p", text: hy ? hy(p) : p, first: i === 0 }));
+    q.push({ t: "endnote", html: "From The Daily Stoic, by Ryan Holiday and Stephen Hanselman." });
+    pour(flow, q);
+    while (q.length) {
+      const pg = makePage("stoic", letter, { flag: "The Daily Stoic, continued", small: true });
+      pg.main.innerHTML = `<div class="np-ds flowing"><div class="np-cols np-text np-ds-body np-flowbox"></div></div>`;
+      const before = q.length;
+      pour(pg.main.querySelector(".np-flowbox"), q);
+      if (q.length === before) q.shift();
+    }
+    return page.index;
+  }
+
   // ── Comics ──
-  function setComics(width) {
+  function setComics(width, letter = "D") {
     if (!ED.comics.length) return null;
     const first = pages.length;
     // A strip's height as it would run in a paper on a phone's width:
@@ -10639,6 +11033,7 @@ const PAPER = (() => {
         // holds as many as fit at a readable height, and they share the
         // page evenly, so it ends with a strip and not a hole.
         const rc = reelChrome(box);
+        if (box.dataset.scroll) box.dataset.reelH ||= reelH;
         if (!box.dataset.reelH) {
           const n = Math.max(1, Math.floor(box.clientHeight / (REEL_MIN + rc)));
           box.dataset.reelH = Math.min(REEL_MAX, Math.floor(box.clientHeight / n) - rc);
@@ -10653,7 +11048,7 @@ const PAPER = (() => {
       }
       // A panel, a square or a tall one: inset on the page, never more than
       // most of it, and larger with a tap.
-      const full = Math.min(width * c.h / c.w, box.clientHeight * 0.62);
+      const full = Math.min(width * c.h / c.w, box.clientHeight * (box.dataset.scroll ? 0.86 : 0.62));
       const maxH = Math.max(120, (alone ? box.clientHeight : left) - chrome);
       if (!alone && maxH < full * 0.75) return null;
       let h = full, w = h * ratio;
@@ -10662,7 +11057,18 @@ const PAPER = (() => {
       el.innerHTML = `${head}<div class="np-art" style="width:${w.toFixed(0)}px;height:${h.toFixed(0)}px" data-zoom="${esc(c.img)}" data-ratio="${ratio.toFixed(3)}">${img}</div>${cap}`;
       return el;
     });
-    setBlocks("comics", "D", { flag: "Comics", tag: "A few laughs with your coffee." }, blocks);
+    // All on one page, as a paper's comics are: the strips stacked down it
+    // and the page read by scrolling, each strip slid along on its own.
+    const page = makePage("comics", letter, { flag: "Comics", tag: "A few laughs with your coffee." });
+    page.main.innerHTML = `<div class="np-blocks np-funnies" data-scroll="1"></div>`;
+    const box = page.main.querySelector(".np-funnies");
+    for (const make of blocks) { const el = make(box, box.clientHeight, true); if (el) box.appendChild(el); }
+    if (box.scrollHeight > box.clientHeight + 1) {
+      page.el.classList.add("np-more-below");
+      box.addEventListener("scroll", () => {
+        page.el.classList.toggle("np-more-below", box.scrollTop + box.clientHeight < box.scrollHeight - 4);
+      }, { passive: true });
+    }
     return first;
   }
 
@@ -10684,7 +11090,15 @@ const PAPER = (() => {
   }
 
   // Sets the whole edition for this screen.
-  function setEdition() {
+  // Setting is done a section at a time, handing the main thread back
+  // between them, so the phone never freezes for the whole edition (some
+  // half a second on a phone, all of it forced layout). A newer setting,
+  // from a resize or a change of type size, retires an older one mid-way.
+  let setGen = 0;
+  const breathe = () => globalThis.scheduler?.yield ? scheduler.yield() : new Promise(r => setTimeout(r, 0));
+  async function setEdition() {
+    const gen = ++setGen;
+    const stale = () => gen !== setGen;
     const host = pagesEl();
     host.innerHTML = "";
     host.classList.add("setting");
@@ -10702,30 +11116,61 @@ const PAPER = (() => {
     const front = setFrontPage(width);
     where.set(ED.lead.id, front.page.index);
     toc.push({ name: "Front Page", sub: ED.lead.title, page: 0 });
+    await breathe(); if (stale()) return false;
     const brief = setBriefing();
     toc.push({ name: "The Briefing", sub: "The day's biggest stories, in a minute", page: brief.index });
+    await breathe(); if (stale()) return false;
     const leadJump = front.q.length ? setJumps(ED.lead, front.q, "A", front.page, "Front Page") : null;
     finishJumpLine(front.page, leadJump);
     // The front page's story continues inside, but those pages are still the front's.
     owner = [];
     if (leadJump) for (let i = leadJump.index; i < pages.length; i++) owner[i] = 0;
 
-    for (const sec of ED.sections) {
+    // The features run among the news as a paper runs them, not all at the
+    // back: the Daily Stoic closes the A section (where the op-ed pages
+    // sit), the Sky follows Science, and the Comics close the C section
+    // after the Arts. Whatever has nowhere to go that day falls in before
+    // the Almanac.
+    const done = new Set();
+    const feature = (name, fn) => { if (done.has(name)) return; done.add(name); fn(); };
+    const stoicPage = (letter) => feature("stoic", () => {
+      if (!ED.almanac.daily) return;
+      toc.push({ name: "The Daily Stoic", sub: ED.almanac.daily.title, page: setDailyStoic(letter) });
+    });
+    const skyPage = (letter) => feature("sky", () => {
+      const at = setSky(letter);
+      if (at != null) toc.push({ name: "The Sky", sub: ED.sky.title, page: at });
+    });
+    const comicsPage = (letter) => feature("comics", () => {
+      const at = setComics(width, letter);
+      if (at != null) toc.push({ name: "Comics", sub: ED.comics.map(c => c.name).join(", "), page: at });
+    });
+    if (ED.sections[0]?.letter !== "A") stoicPage("A");
+    for (const [i, sec] of ED.sections.entries()) {
+      await breathe(); if (stale()) return false;
       const { page, q, rest } = setSection(sec, width);
       toc.push({ name: sec.name, sub: sec.lead?.title || sec.briefs[0]?.title || "", page: page.index });
       if (sec.lead) where.set(sec.lead.id, page.index);
       sec.briefs.forEach(b => where.set(b.id, page.index));
+      await breathe(); if (stale()) return false;
       const jump = q.length ? setJumps(sec.lead, q, sec.letter, page, sec.name) : null;
       finishJumpLine(page, jump);
       if (!sec.lead || rest.length >= 2) {
+        await breathe(); if (stale()) return false;
         const more = setMore(sec, sec.lead ? rest : sec.briefs);
         rest.forEach(b => where.set(b.id, more.index));
       }
+      const next = ED.sections[i + 1]?.letter;
+      if (sec.letter === "A" && next !== "A") { await breathe(); if (stale()) return false; stoicPage("A"); }
+      if (sec.key === "science") { await breathe(); if (stale()) return false; skyPage("C"); }
+      if (sec.letter === "C" && next !== "C") { await breathe(); if (stale()) return false; skyPage("C"); comicsPage("C"); }
     }
+    await breathe(); if (stale()) return false;
+    stoicPage("D"); skyPage("D"); comicsPage("D");
     const alm = setAlmanac();
     toc.push({ name: "The Almanac", sub: [ED.almanac.word && `Word of the day: ${ED.almanac.word.word}`, ED.almanac.exercise?.kind === "experiment" ? "a thought experiment" : "today's prompt"].filter(Boolean).join(", "), page: alm });
-    const com = setComics(width);
-    if (com != null) toc.push({ name: "Comics", sub: ED.comics.map(c => c.name).join(", "), page: com });
+    const chessAt = pages.findIndex(pg => pg.querySelector(".np-chess"));
+    if (chessAt >= 0) toc.push({ name: "Chess", sub: chessTask(ED.chess), page: chessAt });
 
     const full = [ED.lead, ...ED.sections.map(s => s.lead)].filter(s => s?.full);
     const words = full.reduce((n, s) => n + (s.words || 0), 0);
@@ -10758,6 +11203,7 @@ const PAPER = (() => {
     pages.forEach(p => p.classList.remove("measuring"));
     host.classList.remove("setting");
     setFor = `${ED.date}|${host.clientWidth}x${host.clientHeight}|${s}`;
+    return true;
   }
 
   function finishJumpLine(page, to) {
@@ -10854,7 +11300,7 @@ const PAPER = (() => {
     if (setFor !== key) {
       pressing(true, "Setting the pages", 0.98);
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
-      setEdition();
+      if (!await setEdition()) return;
     }
     pressing(false);
     const saved = DB.get("paperPage", null);
@@ -10957,11 +11403,23 @@ const PAPER = (() => {
     const img = zoomImg();
     img.src = el.dataset.zoom;
     z.classList.toggle("photo", el.classList.contains("np-photo"));
+    // A picture marked real (the Astronomy Picture of the Day) is held up
+    // as itself: in colour, off the paper, and at NASA's full resolution
+    // once that has come down.
+    const real = el.dataset.real || "";
+    z.classList.toggle("real", !!real);
+    document.body.classList.toggle("np-real-on", !!real);
+    if (real) {
+      const hd = new Image();
+      hd.onload = () => { if (z.classList.contains("real") && img.src === el.dataset.zoom) img.src = real; };
+      hd.src = real;
+    }
     Z.s = 1; Z.tx = 0; Z.ty = 0; zoomApply();
     root().classList.add("zoom-on");
   }
   function unzoom() {
     root().classList.remove("zoom-on");
+    document.body.classList.remove("np-real-on");
     Z.s = 1; Z.tx = 0; Z.ty = 0; zoomApply();
   }
   // Keeps the picture's edges from leaving more than a little paper showing.
@@ -10996,7 +11454,7 @@ const PAPER = (() => {
   // ── Touch ──
   function wire() {
     const r = root();
-    let x0 = 0, y0 = 0, t0 = 0, swiped = false, inReel = false;
+    let x0 = 0, y0 = 0, t0 = 0, swiped = false, inReel = false, inScroll = null;
     let axis = null, dragY = 0, hold = 0, pinch = null, pan = null, lastTap = 0, zoomTap = 0;
     const lastTurn = { t: 0, dir: 0 };
     const turn = (dir, at) => { lastTurn.t = at; lastTurn.dir = dir; go(cur + dir); };
@@ -11030,6 +11488,7 @@ const PAPER = (() => {
       const t = e.touches[0];
       x0 = t.clientX; y0 = t.clientY; t0 = e.timeStamp; swiped = false; axis = null; dragY = 0;
       inReel = !!e.target.closest?.(".np-reel");
+      inScroll = e.target.closest?.(".np-funnies") || null;
       if (r.classList.contains("zoom-on")) { pan = { x: t.clientX - Z.tx, y: t.clientY - Z.ty }; return; }
       // Held still on a story: cut it out (see clip).
       if (!busy()) hold = setTimeout(() => { if (!axis) { axis = "held"; swiped = true; clip(e.target); } }, 480);
@@ -11051,7 +11510,11 @@ const PAPER = (() => {
       }
       if (!axis && Math.hypot(dx, dy) > 10) {
         clearTimeout(hold);
-        axis = inReel || busy() ? "none" : Math.abs(dy) > Math.abs(dx) * 1.2 ? (dy > 0 ? "down" : "none") : "side";
+        const vertical = Math.abs(dy) > Math.abs(dx) * 1.2;
+        axis = busy() ? "none"
+          : vertical ? (dy > 0 && !(inScroll && inScroll.scrollTop > 0) ? "down" : "none")
+          : inReel ? "none" : "side";
+        if (vertical && inReel) inReel = false;
         if (axis === "down") { r.classList.remove("bar-on"); r.classList.add("dragging"); }
       }
       if (axis === "down") {
@@ -11157,6 +11620,10 @@ const PAPER = (() => {
         return;
       }
       if (act === "mini") { showMini(); return; }
+      if (act === "chess") {
+        const el = t.closest(".np-chess");
+        if (el && t.closest(".np-board")) { chessShow(el, (Number(el.dataset.step) + 1) % (ED.chess.steps.length + 1)); return; }
+      }
       if (act === "close") { close(); return; }
       if (act === "contents") { r.classList.contains("contents-on") ? r.classList.remove("contents-on") : showContents(); return; }
       if (act === "size") { cycleSize(); return; }
@@ -11203,9 +11670,12 @@ const PAPER = (() => {
     window.addEventListener("resize", () => {
       if (r.hidden || !ED) return;
       clearTimeout(rt);
-      rt = setTimeout(() => {
+      rt = setTimeout(async () => {
         const frac = pages.length ? cur / pages.length : 0;
-        setEdition();
+        pressing(true, "Setting the pages", 0.98);
+    const done = await setEdition();
+    if (!done) return;
+    pressing(false);
         cur = 0;
         go(Math.round(frac * pages.length), { quiet: true });
       }, 300);
@@ -11213,13 +11683,16 @@ const PAPER = (() => {
   }
 
   // Three sizes of type, as a paper's large-print edition.
-  function cycleSize() {
+  async function cycleSize() {
     const sizes = [1, 1.1, 0.92];
     const now = DB.get("paperScale", 1);
     const next = sizes[(sizes.indexOf(now) + 1) % sizes.length] || 1;
     DB.set("paperScale", next);
     const frac = cur / Math.max(1, pages.length);
-    setEdition();
+    pressing(true, "Setting the pages", 0.98);
+    const done = await setEdition();
+    if (!done) return;
+    pressing(false);
     cur = 0;
     go(Math.round(frac * pages.length), { quiet: true });
   }
@@ -11248,14 +11721,27 @@ const PAPER = (() => {
   // (Not when a shared story was opened, or a story is already on screen.)
   function maybeAutoOpen() {
     if (state.theme !== "day" || document.hidden) return;
+    if (document.documentElement.classList.contains("locked")) return;
     if (DB.get("paperOpened", "") === editionDate()) return;
     if (new URLSearchParams(location.search).get("read")) return;
     if (state.view !== "idle" || activeTab !== "feed") return;
+    // Someone already reading down the feed isn't stopped by the paper
+    // landing on top of it: it waits on its card instead.
+    if (scrollArea.scrollTop > 40) return;
     open({ auto: true });
   }
 
   function init() {
     wire();
+    // A book key saved during the day puts the Daily Stoic in today's paper.
+    window.addEventListener("daylight:book", async () => {
+      if (ED) {
+        ED.almanac.daily = await dailyStoic(ED.date);
+        DB.set("paperEdition", ED);
+        setFor = "";
+      }
+      maybeAutoOpen();
+    });
     // A new edition can start while the app stays open overnight.
     setInterval(() => {
       if (state.theme === "day" && ED?.date !== editionDate() && !composing) ensureEdition().catch(() => {});
