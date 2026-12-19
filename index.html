@@ -9181,6 +9181,21 @@ async function saveBookKey() {
   window.dispatchEvent(new Event("daylight:book"));
 }
 
+// A link can carry the book key, for the owner's own devices: open
+// …/daylight/#book=<key> once and the key is checked and kept, and taken
+// straight out of the address bar. The part after # never leaves the
+// browser, so the key isn't sent to the site.
+(async () => {
+  const m = location.hash.match(/[#&]book=([A-Za-z0-9-]{8,})/);
+  if (!m) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    if (!(await openBook(m[1]))) return;
+    DB.set("bookKey", m[1]);
+    window.dispatchEvent(new Event("daylight:book"));
+  } catch {}
+})();
+
 async function saveJinaKey() {
   const input = document.getElementById("jinaInput");
   const el = document.getElementById("jinaStatus");
