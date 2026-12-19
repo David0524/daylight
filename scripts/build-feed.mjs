@@ -803,7 +803,10 @@ async function main() {
   const minWords = SOURCES.deepFresh?.minWords || 2500;
   const freshRead = fresh.filter(f => {
     const e = articles[canonicalUrl(f.link)];
-    return e?.paragraphs && !e.partial && !e.seal && e.words >= minWords;
+    if (!e?.paragraphs || e.partial || e.seal || e.words < minWords) return false;
+    // A podcast's transcript is long, but it is not a long read.
+    const ends = e.paragraphs.slice(-4).map(p => p.text || "").join(" ");
+    return !/\b(podcast|apple podcasts|spotify|overcast|this episode)\b/i.test(ends);
   });
   if (freshRead.length) {
     const tidy = (s) => String(s || "").replace(/\s+/g, " ").trim();
