@@ -623,21 +623,12 @@
   }
 
   /* ── Scroll edge effect ─────────────────────────────────────────────────
-     Content softens and fades as it passes under a bar, instead of a hard
-     divider line. */
+     Content softens and fades as it passes under the tab bar, instead of a
+     hard divider line. Not at the top: a blur there sat over the top bar's
+     buttons and, on iPhone, over the paper's running head. */
   .scroll-edge {
     position: absolute; left: 0; right: 0; z-index: 20; pointer-events: none;
     -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
-  }
-  /* Solid down to the bottom of the top bar (where the reading progress
-     line runs), so text has faded out completely before it reaches the
-     line, then a short fade below it. */
-  .scroll-edge-top {
-    --edge-fade: 24px;
-    top: 0; height: calc(var(--safe-top) + var(--top-h) + var(--edge-fade));
-    background: linear-gradient(to top, transparent, var(--bg) var(--edge-fade));
-    -webkit-mask-image: linear-gradient(to top, transparent, #000 var(--edge-fade));
-    mask-image: linear-gradient(to top, transparent, #000 var(--edge-fade));
   }
   .scroll-edge-bottom {
     bottom: 0; height: calc(var(--safe-bottom) + 96px);
@@ -645,14 +636,6 @@
     -webkit-mask-image: linear-gradient(transparent, #000 45%);
     mask-image: linear-gradient(transparent, #000 45%);
   }
-  /* No fade at the very top of any page: nothing is under the bar yet. */
-  .phone.at-top .scroll-edge-top,
-  .phone[data-view="reader"]:not(.scrolled) .scroll-edge-top,
-  .phone[data-view="idle"]:not(.scrolled) .scroll-edge-top { opacity: 0; visibility: hidden; }
-  /* visibility as well as opacity: Safari keeps drawing a backdrop blur on a
-     fully transparent element, which faded the top of the masthead. */
-  .scroll-edge-top { transition: opacity 0.25s, visibility 0s linear 0.25s; }
-  .phone.scrolled .scroll-edge-top { transition: opacity 0.25s, visibility 0s; }
 
   /* ── Top bar ────────────────────────────────────────────────────────── */
   .top-bar {
@@ -663,6 +646,14 @@
     pointer-events: none;
   }
   .top-bar > * { pointer-events: auto; }
+  /* What scrolls up under the bar fades into the page behind its title and
+     buttons: plain paper, no blur, drawn beneath them. */
+  .top-bar::before {
+    content: ""; position: absolute; inset: 0 0 -18px; z-index: -1; pointer-events: none;
+    background: linear-gradient(var(--bg) calc(100% - 26px), color-mix(in srgb, var(--bg) 0%, transparent));
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .phone.scrolled:not(.at-top) .top-bar::before { opacity: 1; }
   #homeBtn { grid-column: 1; justify-self: start; }
   .top-title {
     grid-column: 2; justify-self: center;
@@ -1411,7 +1402,32 @@
     padding: calc(var(--safe-top) + 8px) var(--np-m) calc(var(--safe-bottom) + 8px);
     max-width: 720px; margin: 0 auto;
   }
-  .np-page.on, .np-page.measuring { display: flex; }
+  .np-page.on, .np-page.measuring, .np-page.np-under { display: flex; }
+  .np-page.np-leaf { display: flex; visibility: hidden; }
+  /* The turning sheet (see TURN): its copies, cut into bands. */
+  .np-turn { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; display: none; }
+  .np-turn.on { display: block; }
+  .np-turn-frame { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+  .np-turn-w { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
+  .np-turn-w.band { will-change: transform; }
+  .np .np-turn-copy {
+    display: flex; position: absolute; inset: auto; left: 0; top: 0; margin: 0; max-width: none;
+    transform-origin: 0 0; pointer-events: none; visibility: visible;
+    /* A sheet, not a pane of glass: the paper itself under its print. */
+    background-color: var(--bg);
+    background-image: var(--fibers), var(--grain), var(--mottle);
+    background-size: 360px 360px, 128px 128px, 640px 640px;
+  }
+  .np .np-turn-copy.big { will-change: transform; }
+  .np-turn-copy.back { box-shadow: 0 0 26px 3px rgba(18, 14, 8, 0.26), 0 0 4px rgba(18, 14, 8, 0.2); }
+  .np-turn-paper {
+    position: absolute; inset: 0; z-index: 50; pointer-events: none; display: none; opacity: 0.87;
+    background: var(--paper-fibres, none) 0 0 / var(--paper-fibres-size, auto),
+                var(--paper-grain, none) 0 0 / var(--paper-grain-size, auto), var(--bg);
+  }
+  .np-turn-copy.back .np-turn-paper { display: block; }
+  .np-turn-shade { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+  .np-turn-cast { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
   /* Each page its own sheet: the Day paper's fibres, tooth and clouding (the same tiles as
      .paper-sheet), laid behind the type across the whole screen and moved
      to a different part of the tile on every page, so turning a page
@@ -1960,7 +1976,6 @@
 <div class="phone at-top" id="phone" data-view="idle" data-tab="feed">
   <!-- Scroll edge effects: content fades and softens under the floating bars,
        the way iOS 26 treats content beneath Liquid Glass. -->
-  <div class="scroll-edge scroll-edge-top" aria-hidden="true"></div>
   <div class="scroll-edge scroll-edge-bottom" aria-hidden="true"></div>
 
   <!-- Top bar: floats over the content. Only controls sit on glass; the
@@ -2304,6 +2319,40 @@ const DB = {
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
+// Haptics: a tap felt under the finger. Safari on iPhone has no vibration
+// API, but plays the system's own tick when a switch is flipped by a tap,
+// so a hidden switch is flipped (iOS 18 and later); elsewhere the
+// vibration API plays a short pulse. Both answer only inside a touch or
+// a click, so this is called from those, never from a timer or a drag.
+const haptic = (() => {
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const PULSE = { tick: 8, light: 5, firm: 14, success: [10, 60, 16], edge: [4, 40, 4], texture: 3, land: 9 };
+  // An iPhone has one tick to give: the fine ones are left to phones that can.
+  const FINE = new Set(["edge", "light", "texture", "land"]);
+  let label = null;
+  const flip = () => {
+    if (!label) {
+      label = document.createElement("label");
+      label.setAttribute("aria-hidden", "true");
+      label.style.cssText = "position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none";
+      const input = document.createElement("input");
+      input.type = "checkbox"; input.setAttribute("switch", ""); input.tabIndex = -1;
+      label.appendChild(input);
+      // Its clicks are its own: nothing else on the page hears them.
+      for (const el of [label, input]) el.addEventListener("click", e => e.stopPropagation());
+      document.body.appendChild(label);
+    }
+    label.click();
+  };
+  return (kind = "tick") => {
+    if (DB.get("haptics", true) === false) return;
+    try {
+      if (ios) { if (!FINE.has(kind)) flip(); }
+      else navigator.vibrate?.(PULSE[kind] ?? 8);
+    } catch {}
+  };
+})();
+
 // Cloudflare Worker that does our fetching server-side. Deploy worker/ and put
 // its URL here (see worker/README.md). Everything degrades to public CORS
 // proxies when this is blank, but those are unreliable — codetabs has been
@@ -2545,6 +2594,7 @@ function applyTheme(t) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg || "#F5EFE0");
 }
 darkToggle.addEventListener("click", () => {
+  haptic("tick");
   const cycle = { day: "light", light: "dim", dim: "dark", dark: "day" };
   state.theme = cycle[state.theme];
   applyTheme(state.theme);
@@ -3551,6 +3601,7 @@ function setTopTitle() {
 // `back`: returning from a story to the tab it was opened from, which keeps
 // its place and does not raise the keyboard.
 function switchTab(tab, { back = false } = {}) {
+  if (tab !== activeTab && !back) haptic("tick");
   activeTab = tab;
   ["feed","papers","search","panel","deep"].forEach(t => {
     const el = document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1));
@@ -3637,6 +3688,7 @@ homeBtn.addEventListener("click", () => {
     mode = null;
     const v = dx / Math.max(1, e.timeStamp - t0);
     const go = dx > innerWidth / 3 || (v > 0.5 && dx > 40);
+    if (go && e.type === "touchend") haptic("tick");
     const el = page;
     el.style.transition = "transform .24s cubic-bezier(.2,.8,.2,1), opacity .24s";
     el.style.transform = go ? `translateX(${innerWidth}px)` : "";
@@ -5058,6 +5110,7 @@ function syncMoreRow(cat, row) {
     pulling = false;
     const dy = e.changedTouches[0].clientY - startY;
     if (dy >= threshold) {
+      haptic("firm");
       label.textContent = "Refreshing…";
       spinner.classList.add("spinning");
       loadFeed().then(() => {
@@ -9403,6 +9456,7 @@ function isSaved(url) {
 function toggleSave() {
   const article = state.article;
   if (!article) return;
+  haptic("success");
   const url = article.url;
   const btn = document.getElementById("bookmarkBtn");
   if (isSaved(url)) {
@@ -11299,8 +11353,10 @@ const PAPER = (() => {
   // ── Reading ──────────────────────────────────────────────────────────────
   function go(i, { quiet = false } = {}) {
     if (!pages.length) return;
+    const want = i;
     i = Math.max(0, Math.min(pages.length - 1, i));
-    if (i === cur && pages[cur].classList.contains("on")) return;
+    if (i === cur && pages[cur].classList.contains("on")) { if (!quiet && want !== i) haptic("edge"); return; }
+    if (!quiet) haptic("tick");
     pages[cur]?.classList.remove("on");
     cur = i;
     pages[cur].classList.add("on");
@@ -11309,6 +11365,7 @@ const PAPER = (() => {
     r.style.setProperty("--np-p", `${((cur + 1) / pages.length * 100).toFixed(1)}%`);
     const pn = document.getElementById("npBarPage");
     if (pn) pn.textContent = `Page ${labels[cur]} · ${cur + 1} of ${pages.length}`;
+    TURN.prepare();
   }
 
   async function ensureEdition(progress) {
@@ -11441,7 +11498,7 @@ const PAPER = (() => {
     }
     DB.set("saved", state.saved);
     try { renderPanel(); } catch {}
-    navigator.vibrate?.(12);
+    haptic("success");
     // The scissors' line around what was cut.
     const block = el;
     block.classList.remove("np-cut"); void block.offsetWidth; block.classList.add("np-cut");
@@ -11545,13 +11602,493 @@ const PAPER = (() => {
     box.querySelector(".here")?.scrollIntoView({ block: "nearest" });
   }
 
+  // ── Turning the page ──────────────────────────────────────────────────────
+  // A newspaper page is a big sheet of thin, limp paper. Turned by hand it
+  // doesn't hinge like a board: it lifts at the edge, rolls over on itself
+  // in a loose curl, and the curl travels across to the fold while the rest
+  // of the sheet lies flat. So the page here is a sheet wrapped round a
+  // cylinder (the iBooks-style curl: XBPageCurl, the Android page curl, the
+  // "anatomy of a page curl"), the cylinder tapered into a cone when a
+  // corner is taken (Hong, Card & Chen's conical page), and the curl's
+  // radius and angle are springs, not constants: thrown fast, the sheet
+  // billows open against the air; jiggled, it wobbles; held still, it
+  // settles. The finger holds the edge where it took it, anywhere on the
+  // way over and back, as long as it likes.
+  //
+  // Drawing: the sheet is cut into bands across the curl, each a copy of
+  // the page seen through a slot, and each band is laid flat by an affine
+  // map (squeezed, sheared and, past the top of the curl, mirrored: the
+  // back of the sheet, where the other side's print shows through faintly,
+  // as newsprint does). Bands are lit by the angle of the paper under a
+  // light from the upper left, and the curl casts a shadow on the page
+  // beneath, the flap a shadow on the page it lies over.
+  const TURN = (() => {
+    const N = 16;                                  // bands across the half turn of the curl
+    const PI = Math.PI;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    let layer = null, frame = null, cast = null;
+    let st = null, raf = 0, last = 0;
+    const rigs = new WeakMap();                    // page element -> its cut-up copies
+
+    const sat = (v) => Math.max(0, Math.min(1, v));
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    function ensureLayer() {
+      if (!layer) {
+        layer = document.createElement("div");
+        layer.className = "np-turn";
+        layer.innerHTML = `<div class="np-turn-frame"><div class="np-turn-cast"></div></div>`;
+        frame = layer.firstElementChild;
+        cast = frame.firstElementChild;
+      }
+      if (!layer.isConnected) pagesEl().appendChild(layer);
+      return layer;
+    }
+
+    // A page's copies: the flat part still lying on its side of the fold,
+    // the bands of the curl, and the flap that has come over.
+    function copyOf(page, cls) {
+      const c = page.cloneNode(true);
+      c.classList.remove("on", "measuring", "np-under", "np-leaf");
+      c.classList.add("np-turn-copy", ...cls.split(" ").filter(Boolean));
+      c.removeAttribute("id");
+      c.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
+      c.setAttribute("aria-hidden", "true");
+      // Its other side, for when it shows: plain newsprint, the print on
+      // this side faintly through it.
+      if (/\bback\b|\bband\b/.test(cls)) c.insertAdjacentHTML("beforeend", `<div class="np-turn-paper"></div>`);
+      return c;
+    }
+    function rig(page) {
+      let r = rigs.get(page);
+      if (r) return r;
+      const piece = (copyCls, wrapCls, extra = "") => {
+        const w = document.createElement("div");
+        w.className = `np-turn-w ${wrapCls}`;
+        const copy = copyOf(page, copyCls);
+        w.appendChild(copy);
+        if (extra) w.insertAdjacentHTML("beforeend", extra);
+        return { w, copy, paper: copy.querySelector(".np-turn-paper"), shade: w.querySelector(".np-turn-shade") };
+      };
+      r = {
+        front: piece("big", "front"),
+        bands: Array.from({ length: N }, () => piece("band", "band", `<div class="np-turn-shade"></div>`)),
+        back: piece("big back", "flap", `<div class="np-turn-shade"></div>`),
+      };
+      rigs.set(page, r);
+      return r;
+    }
+    // Cut the next turns' copies while the reader reads, so a finger never
+    // waits for them.
+    let idle = 0;
+    function prepare() {
+      const ric = window.requestIdleCallback || ((f) => setTimeout(f, 120));
+      const cic = window.cancelIdleCallback || clearTimeout;
+      cic(idle);
+      idle = ric(() => {
+        for (const i of [cur, cur - 1, cur + 1]) if (pages[i]) rig(pages[i]);
+      });
+    }
+
+    // ── Light ──
+    // The page's surface at angle t round the curl (0 flat, π lying back
+    // over), lit from the upper left and a little in front. The side seen
+    // is the front up to the top of the curl and the back after it.
+    const LX = -0.42, LZ = 0.91, HX = -0.21, HZ = 0.98;           // light, and the half-way vector to the eye
+    const HN = Math.hypot(HX, HZ);
+    function shadeAt(t, k = 1) {
+      let nx = -Math.sin(t), nz = Math.cos(t);
+      if (nz < 0) { nx = -nx; nz = -nz; }
+      const diff = Math.max(0, nx * LX + nz * LZ) / LZ;              // 1 where it faces the light as a flat page does
+      const dark = sat(1 - diff);
+      const spec = Math.pow(Math.max(0, (nx * HX + nz * HZ) / HN), 40) * 0.2 * (1 - dark);
+      const a = 0.66 * Math.pow(dark, 1.1) * k;
+      return spec > a * 0.6 ? `rgba(255,252,244,${(spec - a * 0.3).toFixed(3)})` : `rgba(18,14,8,${a.toFixed(3)})`;
+    }
+
+    // ── The sheet's shape ──
+    function draw() {
+      const s = st, W = s.W, H = s.H, r = s.rig;
+      const Gx = s.G.x, Gy = s.G.y;
+      let dx = Gx - s.F.x, dy = Gy - s.F.y;
+      const D = Math.hypot(dx, dy);
+      let nx = 1, ny = 0;
+      if (D > 0.5) { nx = dx / D; ny = dy / D; }
+      // The sheet's lag: the corner away from the finger trails behind it.
+      const cd = Math.cos(s.lag), sd = Math.sin(s.lag);
+      [nx, ny] = [nx * cd - ny * sd, nx * sd + ny * cd];
+      // Paper is stiff against twisting: taken by a corner it peels away on
+      // a slant, taken by the middle of its edge it turns almost square.
+      let th = Math.atan2(ny, nx);
+      const cap = 0.3 + 0.75 * s.corner;
+      if (Math.abs(th) > cap) { th = Math.sign(th) * cap; nx = Math.cos(th); ny = Math.sin(th); }
+      const P = (x, y) => x * nx + y * ny, Q = (x, y) => -x * ny + y * nx;
+      const cs = [[0, 0], [W, 0], [0, H], [W, H]];
+      const ps = cs.map(([x, y]) => P(x, y)), qs = cs.map(([x, y]) => Q(x, y));
+      const pmin = Math.min(...ps) - 2, pmax = Math.max(...ps) + 2, qmin = Math.min(...qs) - 2, qmax = Math.max(...qs) + 2;
+      const hq = qmax - qmin, qc = (qmin + qmax) / 2;
+      const pG = P(Gx, Gy), qG = Q(Gx, Gy), pF = P(s.F.x, s.F.y);
+      // A cone, not quite a cylinder, when a corner is taken: the curl is
+      // tighter at the corner in the hand and opens toward the other.
+      const Rc = s.R;
+      let Rb = Rc * s.taper * (qG > qc ? -1 : 1) / H;
+      let Ra = Rc - Rb * qc;
+      const Rq = (q) => Ra + Rb * q;
+      let RG = Math.max(4, Rq(qG));
+      // Where the fold is: the place that rolls the taken edge exactly to the finger.
+      let c;
+      const Dp = pG - pF;
+      if (Dp <= 0.01) c = pG;
+      else if (Dp >= PI * RG) c = (pF + pG - PI * RG) / 2;
+      else {
+        let lo = pG - PI * RG, hi = pG;
+        for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; (m + RG * Math.sin((pG - m) / RG) - pF > 0) ? (hi = m) : (lo = m); }
+        c = (lo + hi) / 2;
+      }
+      // The sheet hangs from the fold of the paper, so the curl can never
+      // roll back past it: drawn across against the fold, the roll is
+      // pressed tighter, and as the sheet comes to lie on the far side it
+      // is pressed flat. (Loose newsprint, not a bound book: pressed as
+      // tight as it will go, a corner by the fold lifts a little.)
+      const cmin = Math.max(P(0, 0), P(0, H));
+      if (c < cmin) {
+        const floor = 0.3 * (1 - sat((s.over - 0.72) / 0.26));
+        const f = clamp((pF + pG - 2 * cmin) / (PI * RG), Math.max(0.002, floor), 1);
+        Ra *= f; Rb *= f; RG *= f;
+        c = Dp >= PI * RG ? (pF + pG - PI * RG) / 2 : Math.max(c, cmin);
+      }
+      s.c = c; s.th = th;
+      const R0 = Math.max(0.05, Rq(qmin)), R1 = Math.max(0.05, Rq(qmax)), Rmax = Math.max(R0, R1);
+      // The sheet's free edge, in the curl's terms: nothing is drawn past it.
+      const edge = (q) => W / nx + q * ny / nx;
+      const E0 = edge(qmin), E1 = edge(qmax);
+      const rot = `rotate(${(-th).toFixed(5)}rad) translate(${s.offL}px,${s.offT}px)`;
+      frame.style.transform = "none";
+      const px = (v) => `${v.toFixed(2)}px`;
+      // Every piece is put in place in three dimensions and seen in
+      // perspective from above the middle of the page, so that what lifts
+      // comes up toward the eye: the roll swells as it rises, and the
+      // sheet, held up in the air, looms larger than the page it left.
+      const cth = Math.cos(th), sth = Math.sin(th);
+      const DZ = s.DZ, EX = W / 2, EY = H * 0.46;
+      const turn3 = (v) => [v[0] * cth - v[1] * sth, v[0] * sth + v[1] * cth, v[2]];
+      const look = (v, w) => [v[0] - EX * v[2] / DZ, v[1] - EY * v[2] / DZ, v[2], w - v[2] / DZ];
+      const f5 = (v) => (Math.abs(v) < 1e-9 ? 0 : +v.toPrecision(7));
+      function place(O, ax, bx) {
+        O = turn3(O); ax = turn3(ax); bx = turn3(bx);
+        let n = [ax[1] * bx[2] - ax[2] * bx[1], ax[2] * bx[0] - ax[0] * bx[2], ax[0] * bx[1] - ax[1] * bx[0]];
+        const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
+        return `matrix3d(${[...look(ax, 0), ...look(bx, 0), ...look(n, 0), ...look(O, 1)].map(f5).join(",")})`;
+      }
+      // Where the sheet is: its point (p, q), rolled t round the curl.
+      const at = (t, q) => { const R = Rq(q); return [c + R * Math.sin(t), q, R * (1 - Math.cos(t))]; };
+
+      // The part still flat: everything this side of the fold.
+      {
+        const wd = pmax - pmin + 4, x0 = c - wd;
+        const f = r.front;
+        f.w.style.cssText = `width:${px(wd)};height:${px(hq)};z-index:1;transform:${place([x0, qmin, 0], [1, 0, 0], [0, 1, 0])}`;
+        f.copy.style.transform = `translate(${px(-x0)},${px(-qmin)}) ${rot}`;
+        f.w.style.display = c > pmin ? "" : "none";
+      }
+      // The curl, facet by facet: each band of the sheet laid flat on the
+      // chord of its piece of the roll.
+      for (let i = 0; i < N; i++) {
+        const b = r.bands[i];
+        const t0 = (i * PI) / N, t1 = ((i + 1) * PI) / N, tm = (t0 + t1) / 2;
+        const lastBand = i === N - 1;
+        const pL0 = c + t0 * R0, pL1 = c + t0 * R1;
+        const pR0 = Math.min(E0, lastBand ? c + PI * Rmax + 1 : c + t1 * R0 + 0.9), pR1 = Math.min(E1, lastBand ? c + PI * Rmax + 1 : c + t1 * R1 + 0.9);
+        const pb = Math.min(pL0, pL1), pe = Math.max(pR0, pR1);
+        if (pb > pmax || c >= pmax || (pR0 <= pL0 && pR1 <= pL1)) { b.w.style.display = "none"; continue; }
+        // The facet through three of its corners on the roll.
+        const X00 = at(t0, qmin), X10 = at(t1, qmin), X01 = at(t0, qmax);
+        const d1 = (t1 - t0) * R0, d2x = t0 * (R1 - R0), d2y = qmax - qmin;
+        const ax = X10.map((v, j) => (v - X00[j]) / d1);
+        const bx = X01.map((v, j) => (v - X00[j] - d2x * ax[j]) / d2y);
+        const O = X00.map((v, j) => v + ax[j] * (pb - pL0));
+        const wd = Math.max(1, pe - pb);
+        b.w.style.cssText = `display:block;width:${px(wd)};height:${px(hq)};z-index:${10 + Math.round((1 - Math.cos(tm)) * 100)};` +
+          `transform:${place(O, ax, bx)};` +
+          `clip-path:polygon(${px(pL0 - pb)} 0,${px(pR0 - pb)} 0,${px(pR1 - pb)} ${px(hq)},${px(pL1 - pb)} ${px(hq)})`;
+        b.copy.style.transform = `translate(${px(-pb)},${px(-qmin)}) ${rot}`;
+        const back = tm > PI / 2;
+        b.paper.style.display = back ? "block" : "none";
+        // The light across it, from one edge of the band to the other.
+        const u0 = ((c + t0 * Rq(qc) - pb) / wd) * 100, u1 = ((c + t1 * Rq(qc) - pb) / wd) * 100;
+        b.shade.style.background = `linear-gradient(to right, ${shadeAt(t0)} ${u0.toFixed(1)}%, ${shadeAt(tm)} ${((u0 + u1) / 2).toFixed(1)}%, ${shadeAt(Math.min(t1, PI))} ${u1.toFixed(1)}%)`;
+      }
+      // The flap: the sheet lying back over itself, its other side up.
+      {
+        const f = r.back;
+        const pb = c + PI * Rmax + 1;
+        const wd = pmax - pb + 80;
+        if (wd <= 2 || pb >= pmax) f.w.style.display = "none";
+        else {
+          f.w.style.cssText = `display:block;width:${px(wd)};height:${px(hq)};z-index:300;` +
+            `transform:${place([2 * c + PI * Ra + PI * Rb * qmin - pb, qmin, 2 * (Ra + Rb * qmin)], [-1, 0, 0], [PI * Rb, 1, 2 * Rb])};` +
+            `clip-path:polygon(0 0,${px(Math.max(0, E0 - pb + 30))} 0,${px(Math.max(0, E1 - pb + 30))} ${px(hq)},0 ${px(hq)})`;
+          f.copy.style.transform = `translate(${px(-pb)},${px(-qmin)}) ${rot}`;
+          // Darker deep in the curl, where little light gets in.
+          const span = Math.max(1, Math.min(Rq(qc) * 2.4 + 6, Math.min(E0, E1) - pb));
+          f.shade.style.background = `linear-gradient(to right, rgba(18,14,8,0.13), rgba(18,14,8,0) ${Math.min(100, (span / wd) * 100).toFixed(1)}%)`;
+          f.shade.style.clipPath = `polygon(0 0,${px(Math.max(0, E0 - pb))} 0,${px(Math.max(0, E1 - pb))} ${px(hq)},0 ${px(hq)})`;
+        }
+      }
+      // The curl's shadow on the page beneath, beyond its outermost reach.
+      {
+        const lift = sat(D / (W * 0.35));
+        const sw = 18 + Rq(qc) * 1.5;
+        const a = (0.42 - 0.16 * lift) * sat(D / 6) * sat(Rq(qc) / Rc * 1.5);
+        cast.style.cssText = `width:${px(sw)};height:${px(hq)};z-index:5;` +
+          `transform:${place([c + Ra + Rb * qmin - 1, qmin, 0], [1, 0, 0], [Rb, 1, 0])};` +
+          `background:linear-gradient(to right, rgba(18,14,8,${a.toFixed(3)}), rgba(18,14,8,${(a * 0.35).toFixed(3)}) 35%, rgba(18,14,8,0))`;
+        cast.style.display = c < pmax ? "block" : "none";
+      }
+      // How far over the sheet has gone, 0 lying flat to 1 turned.
+      s.over = clamp((pG - pF) / (2 * Math.max(1, pG)), 0, 1);
+      s.reach = c + Rmax;                         // the curl's farthest point toward the free side
+    }
+
+    // ── Physics ──
+    function spring(x, v, target, w, z, dt) {
+      const a = w * w * (target - x) - 2 * z * w * v;
+      v += a * dt;
+      return [x + v * dt, v];
+    }
+    // The sheet stays fixed at the fold of the paper: its edge can go no
+    // farther from either end of the fold than it was to begin with.
+    function tether(p) {
+      const s = st;
+      // Mid-turn, room for the roll itself, so a page drawn steeply across
+      // keeps its curl; none at the end, where it lies down flat.
+      const m = s.mode === "fly" ? 0 : PI * s.R0 * 0.55 * (1 - sat((s.over - 0.5) / 0.3)) * sat(Math.hypot(s.G.x - p.x, s.G.y - p.y) / (2 * PI * s.R0));
+      for (const sy of [0, s.H]) {
+        const rr = Math.max(Math.abs(s.G.x) * 0.5, Math.hypot(s.G.x, s.G.y - sy) - m), d = Math.hypot(p.x, p.y - sy);
+        if (d > rr) { p.x = p.x * rr / d; p.y = sy + (p.y - sy) * rr / d; }
+      }
+      if (p.x > s.G.x) p.x = s.G.x;
+      return p;
+    }
+    function tick(now) {
+      raf = 0;
+      if (!st) return;
+      const s = st;
+      const dt = Math.min(1 / 30, Math.max(1 / 240, (now - (last || now)) / 1000 || 1 / 60));
+      last = now;
+      const steps = 4, h = dt / steps;
+      const fw = s.mode === "drag" ? 2 * PI * 11 : s.flyW, fz = s.mode === "drag" ? 0.92 : s.flyZ;
+      const T = tether({ x: s.T.x, y: s.T.y });
+      for (let i = 0; i < steps; i++) {
+        [s.F.x, s.Fv.x] = spring(s.F.x, s.Fv.x, T.x, fw, fz, h);
+        [s.F.y, s.Fv.y] = spring(s.F.y, s.Fv.y, T.y, fw, fz, h);
+        const tf = tether({ x: s.F.x, y: s.F.y });
+        if (tf.x !== s.F.x) { if (s.F.x > s.G.x) s.Fv.x = Math.min(0, s.Fv.x); }
+        s.F.x = tf.x; s.F.y = tf.y;
+        // The sheet against the air: pulled over fast it billows open, drawn
+        // back it tightens a little, shaken it breathes.
+        const vx = s.Fv.x, vy = s.Fv.y;
+        const Rt = s.R0 * (1 + 0.85 * sat(-vx / 1500) + 0.25 * sat(vx / 1500) + 0.3 * sat(Math.abs(vy) / 1300));
+        [s.R, s.Rv] = spring(s.R, s.Rv, Rt, 2 * PI * 2.9, 0.28, h);
+        s.R = clamp(s.R, s.R0 * 0.55, s.R0 * 2.8);
+        const lt = clamp(vy / 2400, -0.24, 0.24) * sat(s.over * 3);
+        [s.lag, s.lagv] = spring(s.lag, s.lagv, lt, 2 * PI * 2.3, 0.33, h);
+      }
+      draw();
+      feel(now);
+      if (s.mode === "fly") {
+        const speed = Math.hypot(s.Fv.x, s.Fv.y) + Math.abs(s.Rv) * 0.4;
+        const gone = s.over > 0.994;
+        const flat = Math.hypot(s.G.x - s.F.x, s.G.y - s.F.y) < 0.8 && speed < 60;
+        if ((s.goal === "over" && gone) || (s.goal === "flat" && flat)) return finish();
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    function kick() { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } }
+
+    // ── Feel ── (see haptic: what an iPhone plays only inside a touch, the
+    // rest plays as the sheet moves)
+    function feel(now) {
+      const s = st;
+      const half = s.over > 0.5;
+      if (half !== s.half) { s.half = half; if (s.mode === "drag") haptic("tick"); }
+      const sp = Math.hypot(s.Fv.x, s.Fv.y);
+      s.travel += sp / 60;
+      if (sp > 900 && s.travel - s.grain > 70) { s.grain = s.travel; haptic("texture"); }
+      if (s.resist && s.mode === "drag" && s.over > 0.06 && !s.strained) { s.strained = true; haptic("edge"); }
+    }
+
+    // ── Starting, holding, letting go ──
+    function start(leafIdx, underIdx, dir, gy) {
+      ensureLayer();
+      if (st) finish(true);
+      const host = pagesEl(), W = host.clientWidth, H = host.clientHeight;
+      const leaf = pages[leafIdx];
+      if (!leaf) return null;
+      const r = rig(leaf);
+      frame.querySelectorAll(".np-turn-w").forEach(w => w.remove());
+      frame.append(r.front.w, ...r.bands.map(b => b.w), r.back.w);
+      // Laid out (unseen), so the page turned back to has a size to copy.
+      leaf.classList.add("np-leaf");
+      // The copies as the page is now: its size, and how far its comics
+      // and strips have been scrolled.
+      const scrolled = [...leaf.querySelectorAll(".np-funnies, .np-reel")];
+      for (const piece of [r.front, ...r.bands, r.back]) {
+        piece.copy.style.width = `${leaf.offsetWidth}px`; piece.copy.style.height = `${leaf.offsetHeight}px`;
+        if (scrolled.length) piece.copy.querySelectorAll(".np-funnies, .np-reel").forEach((el, i) => {
+          if (scrolled[i]) { el.scrollTop = scrolled[i].scrollTop; el.scrollLeft = scrolled[i].scrollLeft; }
+        });
+      }
+      const under = underIdx != null ? pages[underIdx] : null;
+      if (under) under.classList.add("np-under");
+      leaf.classList.add("np-leaf");
+      layer.classList.add("on");
+      root().classList.remove("bar-on");
+      const corner = sat((Math.abs(gy - H / 2) / (H / 2) - 0.3) / 0.55);
+      st = {
+        W, H, leafIdx, underIdx, dir, rig: r, leaf, under,
+        offL: leaf.offsetLeft, offT: leaf.offsetTop,
+        G: { x: W, y: gy }, F: { x: W, y: gy }, Fv: { x: 0, y: 0 }, T: { x: W, y: gy },
+        R0: clamp(W * 0.17, 44, 110), R: 0, DZ: Math.max(W, H) * 2.1, Rv: 0, lag: 0, lagv: 0, taper: 0.55 * corner, corner,
+        mode: "drag", goal: null, over: 0, half: false, travel: 0, grain: 0, resist: false, strained: false,
+        samples: [],
+      };
+      st.R = st.R0;
+      if (dir < 0) { st.F.x = st.T.x = -W; st.over = 1; st.half = true; }
+      draw();
+      return st;
+    }
+    // Done: a page turned is the page now open; one let fall back is as it was.
+    function finish(now = false) {
+      const s = st;
+      if (!s) return;
+      cancelAnimationFrame(raf); raf = 0;
+      st = null;
+      const turned = !s.resist && s.mode === "fly" && s.goal === (s.dir > 0 ? "over" : "flat");
+      if (turned) {
+        go(s.dir > 0 ? s.underIdx : s.leafIdx, { quiet: true });
+        if (!now) haptic("land");
+      }
+      s.leaf.classList.remove("np-leaf");
+      s.under?.classList.remove("np-under");
+      layer.classList.remove("on");
+      frame.querySelectorAll(".np-turn-w").forEach(w => w.remove());
+      prepare();
+    }
+    function fly(goal, v = { x: 0, y: 0 }) {
+      const s = st;
+      s.mode = "fly"; s.goal = goal;
+      s.T = goal === "flat" ? { x: s.G.x, y: s.G.y } : { x: -s.G.x, y: s.G.y };
+      s.Fv.x = clamp(v.x, -5200, 5200); s.Fv.y = clamp(v.y, -2600, 2600);
+      // Thrown hard, the flight is quicker; laid down, it floats.
+      const sp = Math.min(1, Math.abs(v.x) / 2600);
+      s.flyW = 2 * PI * (2.5 + 1.3 * sp); s.flyZ = 0.84;
+      kick();
+    }
+
+    // Public: a finger takes the page (dir 1 the next one over, -1 the last
+    // one back), moves it, lets it go.
+    const g = { x0: 0, y0: 0, left: 0, top: 0, catchF: null };
+    function grab(dir, x, y, x0, y0) {
+      if (st && st.mode === "fly") {
+        // Caught in flight: it stops under the finger and goes on from there.
+        st.mode = "drag";
+        const hr = pagesEl().getBoundingClientRect();
+        g.catchF = { x: st.F.x, y: st.F.y }; g.left = hr.left; g.top = hr.top; g.x0 = x0 - hr.left; g.y0 = y0 - hr.top;
+        st.samples = [];
+        move(x, y, performance.now());
+        return true;
+      }
+      const host = pagesEl().getBoundingClientRect();
+      const lx = x0 - host.left, ly = y0 - host.top;
+      let leafIdx, underIdx;
+      if (dir > 0) { leafIdx = cur; underIdx = cur + 1 < pages.length ? cur + 1 : null; }
+      else { if (cur === 0) { haptic("edge"); return false; } leafIdx = cur - 1; underIdx = cur; }
+      if (reduce.matches) return false;
+      const s = start(leafIdx, underIdx, dir, clamp(ly, 0, host.height));
+      if (!s) return false;
+      s.resist = dir > 0 && underIdx == null;
+      g.catchF = null; g.x0 = lx; g.y0 = ly; g.left = host.left; g.top = host.top;
+      // The edge goes with the finger in proportion to where it took hold:
+      // taken at the edge, it is under the finger the whole way; taken
+      // further in, it still reaches the fold as the finger does.
+      haptic("light");
+      move(x, y, performance.now());
+      return true;
+    }
+    function move(x, y, t) {
+      const s = st;
+      if (!s || s.mode !== "drag") return;
+      const lx = x - g.left, ly = y - g.top;
+      let tx, ty = s.G.y + (ly - g.y0);
+      if (g.catchF) { tx = g.catchF.x + (lx - g.x0) * 1.25; ty = g.catchF.y + (ly - g.y0); }
+      else if (s.dir > 0) tx = lx * s.W / Math.max(40, g.x0);
+      // Turning back, the last page comes over with its roll leading,
+      // and the roll is where the finger is.
+      else tx = Math.max(-s.W, 2 * (lx - s.R0) - s.W + PI * s.R0);
+      if (s.resist) { tx = s.W + Math.min(0, tx - s.W) * 0.2; ty = s.G.y + (ty - s.G.y) * 0.3; }
+      s.T = { x: tx, y: ty };
+      s.samples.push({ x, y, t });
+      while (s.samples.length > 2 && t - s.samples[0].t > 100) s.samples.shift();
+      kick();
+    }
+    function release() {
+      const s = st;
+      if (!s || s.mode !== "drag") return;
+      const a = s.samples[0], b = s.samples[s.samples.length - 1];
+      const dt = a && b ? Math.max(16, b.t - a.t) / 1000 : 1;
+      const gain = g.catchF ? 1.25 : s.dir > 0 ? s.W / Math.max(40, g.x0) : 2;
+      const vx = a && b ? ((b.x - a.x) / dt) * gain : 0, vy = a && b ? (b.y - a.y) / dt : 0;
+      // Let go past a third of the way over, or flicked either way, it goes.
+      const proj = s.over + (-vx / (2 * s.W)) * 0.2;
+      let over = vx < -340 ? true : vx > 340 ? false : proj > 0.34;
+      if (s.resist) over = false;
+      const turns = s.dir > 0 ? over : !over;
+      if (turns) haptic("tick");
+      fly(over ? "over" : "flat", { x: vx, y: vy });
+    }
+    // A tap, a key or the contents: the page is turned by hand, just quicker.
+    function flip(to) {
+      if (st) finish(true);
+      if (to === cur || to < 0 || to >= pages.length) {
+        if (to >= pages.length && !reduce.matches) {
+          // The back page: it lifts, and there is nothing under it.
+          const s = start(cur, null, 1, pagesEl().clientHeight * 0.66);
+          if (!s) return;
+          s.resist = true; s.F.x = s.W - 2;
+          fly("flat", { x: -900, y: -60 });
+          haptic("edge");
+        } else haptic("edge");
+        return;
+      }
+      if (reduce.matches) { haptic("tick"); go(to, { quiet: true }); return; }
+      const dir = to > cur ? 1 : -1;
+      const H = pagesEl().clientHeight;
+      const s = dir > 0 ? start(cur, to, 1, H * 0.64) : start(to, cur, -1, H * 0.64);
+      if (!s) { go(to); return; }
+      haptic("tick");
+      if (dir > 0) fly("over", { x: -2.6 * s.W, y: -0.06 * H });
+      else fly("flat", { x: 2.6 * s.W, y: -0.06 * H });
+    }
+    return {
+      grab, move, release, flip, prepare,
+      busy: () => !!st,
+      flying: () => !!st && st.mode === "fly",
+      dragging: () => !!st && st.mode === "drag",
+      done: () => finish(true),
+      forget: (page) => rigs.delete(page),
+      debug: () => st && { F: { ...st.F }, T: { ...st.T }, G: { ...st.G }, c: st.c, th: st.th, R: st.R, R0: st.R0, lag: st.lag, taper: st.taper, over: st.over, mode: st.mode },
+    };
+  })();
+
   // ── Touch ──
   function wire() {
     const r = root();
     let x0 = 0, y0 = 0, t0 = 0, swiped = false, inReel = false, inScroll = null;
     let axis = null, dragY = 0, hold = 0, pinch = null, pan = null, lastTap = 0, zoomTap = 0;
     const lastTurn = { t: 0, dir: 0 };
-    const turn = (dir, at) => { lastTurn.t = at; lastTurn.dir = dir; go(cur + dir); };
+    const turn = (dir, at) => { lastTurn.t = at; lastTurn.dir = dir; if (TURN.busy()) TURN.done(); TURN.flip(cur + dir); };
+    const turnTo = (i) => { if (TURN.busy()) TURN.done(); TURN.flip(i); };
     const pull = document.getElementById("npPull");
     const pullSay = (text, ready) => { pull.textContent = text; pull.classList.toggle("ready", !!ready); };
     const busy = () => r.classList.contains("contents-on") || r.classList.contains("mini-on") || r.classList.contains("pressing");
@@ -11583,6 +12120,12 @@ const PAPER = (() => {
       x0 = t.clientX; y0 = t.clientY; t0 = e.timeStamp; swiped = false; axis = null; dragY = 0;
       inReel = !!e.target.closest?.(".np-reel");
       inScroll = e.target.closest?.(".np-funnies") || null;
+      if (TURN.flying() && !r.classList.contains("zoom-on")) {
+        // A page in the air is caught where it is.
+        TURN.grab(0, t.clientX, t.clientY, t.clientX, t.clientY);
+        axis = "turn"; swiped = true;
+        return;
+      }
       if (r.classList.contains("zoom-on")) { pan = { x: t.clientX - Z.tx, y: t.clientY - Z.ty }; return; }
       // Held still on a story: cut it out (see clip).
       if (!busy()) hold = setTimeout(() => { if (!axis) { axis = "held"; swiped = true; clip(e.target); } }, 480);
@@ -11604,13 +12147,18 @@ const PAPER = (() => {
       }
       if (!axis && Math.hypot(dx, dy) > 10) {
         clearTimeout(hold);
-        const vertical = Math.abs(dy) > Math.abs(dx) * 1.2;
+        // Taken near the side and pulled inward, a page can be drawn well
+        // up or down across itself, as a corner is.
+        const fromSide = !inScroll && ((dx < 0 && x0 > innerWidth * 0.72) || (dx > 0 && x0 < innerWidth * 0.28));
+        const vertical = Math.abs(dy) > Math.abs(dx) * (fromSide ? 2.2 : 1.2);
         axis = busy() ? "none"
           : vertical ? (dy > 0 && !(inScroll && inScroll.scrollTop > 0) ? "down" : "none")
           : inReel ? "none" : "side";
         if (vertical && inReel) inReel = false;
         if (axis === "down") { r.classList.remove("bar-on"); r.classList.add("dragging"); }
+        if (axis === "side") axis = TURN.grab(dx < 0 ? 1 : -1, t.clientX, t.clientY, x0, y0) ? "turn" : "none";
       }
+      if (axis === "turn") { swiped = true; TURN.move(t.clientX, t.clientY, performance.now()); return; }
       if (axis === "down") {
         // The paper follows the finger down, folding away from the app.
         dragY = Math.max(0, dy);
@@ -11643,29 +12191,46 @@ const PAPER = (() => {
         return;
       }
       if (axis === "held") { axis = null; return; }
+      if (axis === "turn") { axis = null; swiped = true; TURN.release(); return; }
       if (axis === "down") {
         axis = null; swiped = true;
         const t = e.changedTouches[0], v = (t.clientY - y0) / Math.max(1, e.timeStamp - t0);
-        if (dragY > innerHeight * 0.28 || (dragY > 60 && v > 0.9)) { foldAway(); return; }
+        if (dragY > innerHeight * 0.28 || (dragY > 60 && v > 0.9)) { haptic("firm"); foldAway(); return; }
         r.style.transition = "transform 0.24s ease"; r.style.transform = "";
         setTimeout(() => { r.style.transition = ""; }, 260);
         settle();
         return;
       }
-      if (inReel || busy() || axis === "none") { axis = null; return; }
-      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
       axis = null;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3 && e.timeStamp - t0 < 700) {
-        swiped = true;
-        r.classList.remove("bar-on");
-        go(cur + (dx < 0 ? 1 : -1));
-      }
     }, { passive: true });
     r.addEventListener("touchcancel", () => {
+      if (axis === "turn") TURN.release();
       clearTimeout(hold); axis = null; pinch = null; pan = null;
       r.style.transform = ""; if (pages[cur]) pages[cur].style.transform = "";
       settle();
     }, { passive: true });
+    // With a mouse: the page is taken and turned the same way.
+    let mouse = null;
+    r.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "mouse" || e.button !== 0 || busy() || r.classList.contains("zoom-on")) return;
+      if (e.target.closest(".np-bar, .np-reel, .np-funnies, #npMini, #npSheet")) return;
+      mouse = { x0: e.clientX, y0: e.clientY, on: false };
+      if (TURN.flying()) { TURN.grab(0, e.clientX, e.clientY, e.clientX, e.clientY); mouse.on = true; swiped = true; }
+    });
+    window.addEventListener("pointermove", e => {
+      if (!mouse || e.pointerType !== "mouse") return;
+      const dx = e.clientX - mouse.x0, dy = e.clientY - mouse.y0;
+      if (!mouse.on && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+        mouse.on = TURN.grab(dx < 0 ? 1 : -1, e.clientX, e.clientY, mouse.x0, mouse.y0);
+        if (!mouse.on) { mouse = null; return; }
+      }
+      if (mouse.on) { swiped = true; TURN.move(e.clientX, e.clientY, performance.now()); }
+    });
+    window.addEventListener("pointerup", e => {
+      if (!mouse || e.pointerType !== "mouse") return;
+      if (mouse.on) TURN.release();
+      mouse = null;
+    });
     // With a mouse: a right click (or a long press where the system shows a
     // menu) clips, as a long press does.
     r.addEventListener("contextmenu", e => {
@@ -11710,13 +12275,13 @@ const PAPER = (() => {
         // anything else (the page number again included) puts it away.
         const g = t.closest("#npMini [data-goto]");
         r.classList.remove("mini-on");
-        if (g) go(Number(g.dataset.goto));
+        if (g) turnTo(Number(g.dataset.goto));
         return;
       }
-      if (act === "mini") { showMini(); return; }
+      if (act === "mini") { haptic("light"); showMini(); return; }
       if (act === "chess") {
         const el = t.closest(".np-chess");
-        if (el && t.closest(".np-board")) { chessShow(el, (Number(el.dataset.step) + 1) % (ED.chess.steps.length + 1)); return; }
+        if (el && t.closest(".np-board")) { haptic("tick"); TURN.forget(el.closest(".np-page")); chessShow(el, (Number(el.dataset.step) + 1) % (ED.chess.steps.length + 1)); return; }
       }
       if (act === "close") { close(); return; }
       if (act === "contents") { r.classList.contains("contents-on") ? r.classList.remove("contents-on") : showContents(); return; }
@@ -11735,12 +12300,12 @@ const PAPER = (() => {
         if (paging && !r.classList.contains("pressing")) { turn(dir, e.timeStamp); return; }
       }
       const goto = t.closest("[data-goto]");
-      if (goto && goto.dataset.goto !== "") { r.classList.remove("contents-on", "bar-on"); go(Number(goto.dataset.goto)); return; }
+      if (goto && goto.dataset.goto !== "") { r.classList.remove("contents-on", "bar-on"); turnTo(Number(goto.dataset.goto)); return; }
       if (r.classList.contains("contents-on")) return;
       const read = t.closest("[data-read]");
       if (read) { readStory(read.dataset.read); return; }
       const z = t.closest("[data-zoom]");
-      if (z) { zoom(z); return; }
+      if (z) { haptic("light"); zoom(z); return; }
       if (r.classList.contains("pressing")) return;
       // Kindle's zones: the top for the menu, the left edge back, the rest forward.
       const rect = r.getBoundingClientRect();
@@ -11751,8 +12316,8 @@ const PAPER = (() => {
     });
     document.addEventListener("keydown", e => {
       if (r.hidden || r.classList.contains("pressing")) return;
-      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); go(cur + 1); }
-      else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(cur - 1); }
+      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); turn(1, e.timeStamp); }
+      else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); turn(-1, e.timeStamp); }
       else if (e.key === "Escape") {
         if (r.classList.contains("zoom-on")) unzoom();
         else if (r.classList.contains("mini-on")) r.classList.remove("mini-on");
@@ -11860,7 +12425,7 @@ const PAPER = (() => {
     document.getElementById("resetBtn").addEventListener("click", () => { if (returnTo && state.theme === "day") open(); });
   }
 
-  return { init, open, close, mountEntry, editionDate, get edition() { return ED; }, compose };
+  return { init, open, close, mountEntry, editionDate, get edition() { return ED; }, compose, _turn: TURN };
 })();
 PAPER.init();
 

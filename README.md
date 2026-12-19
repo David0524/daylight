@@ -291,6 +291,24 @@ same page. In the paper:
     pinching it small or a tap puts it down.
 - Taps work like a Kindle: right side forward, left side back, top for the
   bar (Close, type size, Sections). Swipes and arrow keys work too.
+- **Pages turn like paper.** Take the page by its edge (or by a corner, with
+  a finger or a mouse) and it lifts and rolls over under your hand, back
+  side up, the print showing faintly through. Hold it halfway, draw it back
+  and forth, shake it: it follows with a little lag. Fling it and it
+  billows; let it go and it springs over or falls back, and a page in the
+  air can be caught again. Turning back, the last page comes over with its
+  roll under your finger. Taps, keys and the contents turn pages the same
+  way, only quicker. How it's done: the sheet is cut into strips laid on a
+  roll (a cone when it's taken by a corner, as in the published page-curl
+  models), placed in 3-D and seen in perspective, lit from the upper left,
+  and driven by springs for the finger, the roll's size and the sheet's
+  lag. Reduced motion turns it off.
+- **Haptics.** Turning a page taps; a turn felt through the hand ticks as
+  the sheet passes halfway and again when it's let go to land, and on
+  Android it grains under a fast drag and settles when it lands. On an
+  iPhone (iOS 18 or later) the system tick plays on taps and releases; the
+  phone gives no way to play one during a drag. Clipping, saving, zooming,
+  pull-down and the rest tap too.
 - A daily strip runs across the page at about the size a paper prints it,
   off the page's edges, and slides along under your finger panel by panel
   (a bar beneath it shows how far you've read). It's never turned on its
