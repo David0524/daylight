@@ -569,21 +569,12 @@
   }
 
   /* ── Scroll edge effect ─────────────────────────────────────────────────
-     Content softens and fades as it passes under a bar, instead of a hard
-     divider line. */
+     Content softens and fades as it passes under the tab bar, instead of a
+     hard divider line. Not at the top: a blur there sat over the top bar's
+     buttons and, on iPhone, over the paper's running head. */
   .scroll-edge {
     position: absolute; left: 0; right: 0; z-index: 20; pointer-events: none;
     -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
-  }
-  /* Solid down to the bottom of the top bar (where the reading progress
-     line runs), so text has faded out completely before it reaches the
-     line, then a short fade below it. */
-  .scroll-edge-top {
-    --edge-fade: 24px;
-    top: 0; height: calc(var(--safe-top) + var(--top-h) + var(--edge-fade));
-    background: linear-gradient(to top, transparent, var(--bg) var(--edge-fade));
-    -webkit-mask-image: linear-gradient(to top, transparent, #000 var(--edge-fade));
-    mask-image: linear-gradient(to top, transparent, #000 var(--edge-fade));
   }
   .scroll-edge-bottom {
     bottom: 0; height: calc(var(--safe-bottom) + 96px);
@@ -591,14 +582,6 @@
     -webkit-mask-image: linear-gradient(transparent, #000 45%);
     mask-image: linear-gradient(transparent, #000 45%);
   }
-  /* No fade at the very top of any page: nothing is under the bar yet. */
-  .phone.at-top .scroll-edge-top,
-  .phone[data-view="reader"]:not(.scrolled) .scroll-edge-top,
-  .phone[data-view="idle"]:not(.scrolled) .scroll-edge-top { opacity: 0; visibility: hidden; }
-  /* visibility as well as opacity: Safari keeps drawing a backdrop blur on a
-     fully transparent element, which faded the top of the masthead. */
-  .scroll-edge-top { transition: opacity 0.25s, visibility 0s linear 0.25s; }
-  .phone.scrolled .scroll-edge-top { transition: opacity 0.25s, visibility 0s; }
 
   /* ── Top bar ────────────────────────────────────────────────────────── */
   .top-bar {
@@ -609,6 +592,14 @@
     pointer-events: none;
   }
   .top-bar > * { pointer-events: auto; }
+  /* What scrolls up under the bar fades into the page behind its title and
+     buttons: plain paper, no blur, drawn beneath them. */
+  .top-bar::before {
+    content: ""; position: absolute; inset: 0 0 -18px; z-index: -1; pointer-events: none;
+    background: linear-gradient(var(--bg) calc(100% - 26px), color-mix(in srgb, var(--bg) 0%, transparent));
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .phone.scrolled:not(.at-top) .top-bar::before { opacity: 1; }
   #homeBtn { grid-column: 1; justify-self: start; }
   .top-title {
     grid-column: 2; justify-self: center;
@@ -1906,7 +1897,6 @@
 <div class="phone at-top" id="phone" data-view="idle" data-tab="feed">
   <!-- Scroll edge effects: content fades and softens under the floating bars,
        the way iOS 26 treats content beneath Liquid Glass. -->
-  <div class="scroll-edge scroll-edge-top" aria-hidden="true"></div>
   <div class="scroll-edge scroll-edge-bottom" aria-hidden="true"></div>
 
   <!-- Top bar: floats over the content. Only controls sit on glass; the
@@ -2247,6 +2237,38 @@ const DB = {
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
+// Haptics: a tap felt under the finger. Safari on iPhone has no vibration
+// API, but plays the system's own tick when a switch is flipped by a tap,
+// so a hidden switch is flipped (iOS 18 and later); elsewhere the
+// vibration API plays a short pulse. Both answer only inside a touch or
+// a click, so this is called from those, never from a timer or a drag.
+const haptic = (() => {
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const PULSE = { tick: 8, light: 5, firm: 14, success: [10, 60, 16], edge: [4, 40, 4] };
+  let label = null;
+  const flip = () => {
+    if (!label) {
+      label = document.createElement("label");
+      label.setAttribute("aria-hidden", "true");
+      label.style.cssText = "position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none";
+      const input = document.createElement("input");
+      input.type = "checkbox"; input.setAttribute("switch", ""); input.tabIndex = -1;
+      label.appendChild(input);
+      // Its clicks are its own: nothing else on the page hears them.
+      for (const el of [label, input]) el.addEventListener("click", e => e.stopPropagation());
+      document.body.appendChild(label);
+    }
+    label.click();
+  };
+  return (kind = "tick") => {
+    if (DB.get("haptics", true) === false) return;
+    try {
+      if (ios) { if (kind !== "edge" && kind !== "light") flip(); }
+      else navigator.vibrate?.(PULSE[kind] ?? 8);
+    } catch {}
+  };
+})();
+
 // Cloudflare Worker that does our fetching server-side. Deploy worker/ and put
 // its URL here (see worker/README.md). Everything degrades to public CORS
 // proxies when this is blank, but those are unreliable — codetabs has been
@@ -2488,6 +2510,7 @@ function applyTheme(t) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg || "#F5EFE0");
 }
 darkToggle.addEventListener("click", () => {
+  haptic("tick");
   const cycle = { day: "light", light: "dim", dim: "dark", dark: "day" };
   state.theme = cycle[state.theme];
   applyTheme(state.theme);
@@ -3183,6 +3206,7 @@ function setTopTitle() {
 // `back`: returning from a story to the tab it was opened from, which keeps
 // its place and does not raise the keyboard.
 function switchTab(tab, { back = false } = {}) {
+  if (tab !== activeTab && !back) haptic("tick");
   activeTab = tab;
   ["feed","papers","search","panel","deep"].forEach(t => {
     const el = document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1));
@@ -3269,6 +3293,7 @@ homeBtn.addEventListener("click", () => {
     mode = null;
     const v = dx / Math.max(1, e.timeStamp - t0);
     const go = dx > innerWidth / 3 || (v > 0.5 && dx > 40);
+    if (go && e.type === "touchend") haptic("tick");
     const el = page;
     el.style.transition = "transform .24s cubic-bezier(.2,.8,.2,1), opacity .24s";
     el.style.transform = go ? `translateX(${innerWidth}px)` : "";
@@ -4690,6 +4715,7 @@ function syncMoreRow(cat, row) {
     pulling = false;
     const dy = e.changedTouches[0].clientY - startY;
     if (dy >= threshold) {
+      haptic("firm");
       label.textContent = "Refreshing…";
       spinner.classList.add("spinning");
       loadFeed().then(() => {
@@ -9035,6 +9061,7 @@ function isSaved(url) {
 function toggleSave() {
   const article = state.article;
   if (!article) return;
+  haptic("success");
   const url = article.url;
   const btn = document.getElementById("bookmarkBtn");
   if (isSaved(url)) {
@@ -10931,8 +10958,10 @@ const PAPER = (() => {
   // ── Reading ──────────────────────────────────────────────────────────────
   function go(i, { quiet = false } = {}) {
     if (!pages.length) return;
+    const want = i;
     i = Math.max(0, Math.min(pages.length - 1, i));
-    if (i === cur && pages[cur].classList.contains("on")) return;
+    if (i === cur && pages[cur].classList.contains("on")) { if (!quiet && want !== i) haptic("edge"); return; }
+    if (!quiet) haptic("tick");
     pages[cur]?.classList.remove("on");
     cur = i;
     pages[cur].classList.add("on");
@@ -11073,7 +11102,7 @@ const PAPER = (() => {
     }
     DB.set("saved", state.saved);
     try { renderPanel(); } catch {}
-    navigator.vibrate?.(12);
+    haptic("success");
     // The scissors' line around what was cut.
     const block = el;
     block.classList.remove("np-cut"); void block.offsetWidth; block.classList.add("np-cut");
@@ -11278,7 +11307,7 @@ const PAPER = (() => {
       if (axis === "down") {
         axis = null; swiped = true;
         const t = e.changedTouches[0], v = (t.clientY - y0) / Math.max(1, e.timeStamp - t0);
-        if (dragY > innerHeight * 0.28 || (dragY > 60 && v > 0.9)) { foldAway(); return; }
+        if (dragY > innerHeight * 0.28 || (dragY > 60 && v > 0.9)) { haptic("firm"); foldAway(); return; }
         r.style.transition = "transform 0.24s ease"; r.style.transform = "";
         setTimeout(() => { r.style.transition = ""; }, 260);
         settle();
@@ -11345,10 +11374,10 @@ const PAPER = (() => {
         if (g) go(Number(g.dataset.goto));
         return;
       }
-      if (act === "mini") { showMini(); return; }
+      if (act === "mini") { haptic("light"); showMini(); return; }
       if (act === "chess") {
         const el = t.closest(".np-chess");
-        if (el && t.closest(".np-board")) { chessShow(el, (Number(el.dataset.step) + 1) % (ED.chess.steps.length + 1)); return; }
+        if (el && t.closest(".np-board")) { haptic("tick"); chessShow(el, (Number(el.dataset.step) + 1) % (ED.chess.steps.length + 1)); return; }
       }
       if (act === "close") { close(); return; }
       if (act === "contents") { r.classList.contains("contents-on") ? r.classList.remove("contents-on") : showContents(); return; }
@@ -11372,7 +11401,7 @@ const PAPER = (() => {
       const read = t.closest("[data-read]");
       if (read) { readStory(read.dataset.read); return; }
       const z = t.closest("[data-zoom]");
-      if (z) { zoom(z); return; }
+      if (z) { haptic("light"); zoom(z); return; }
       if (r.classList.contains("pressing")) return;
       // Kindle's zones: the top for the menu, the left edge back, the rest forward.
       const rect = r.getBoundingClientRect();
