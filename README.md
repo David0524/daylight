@@ -230,7 +230,13 @@ leaves it for the live feed. Other themes don't show it.
   Ideas. Each one opens with a lead story in full, carried onto
   "Continued on Page …" jump pages, and its other stories run headline-only on
   "More in …" pages.
-- **D, the Daily Stoic.** The day's entry from *The Daily Stoic* (Ryan Holiday
+The features run among the news, as a paper runs them: the Daily Stoic closes
+the A section (where the op-ed pages would be), the Sky follows Science, and
+the Comics close the C section after Arts & Ideas; the Almanac and the back
+page end the paper. A feature with no section to follow that day falls in
+before the Almanac.
+
+- **The Daily Stoic.** The day's entry from *The Daily Stoic* (Ryan Holiday
   and Stephen Hanselman): its title, the ancient line it opens with, and the
   book's reading of it, on a page of its own (a long day runs on to a second).
   It's printed from the owner's copy, published sealed (below), and appears
@@ -242,7 +248,7 @@ leaves it for the live feed. Other themes don't show it.
 - **The Almanac's puzzle.** Lichess's chess puzzle of the day, as a diagram
   sized to the room on the page. Tap the board and the answer plays out a move
   at a time, written underneath; the last tap shows the puzzle's ideas.
-- **D, the Sky.** NASA's Astronomy Picture of the Day, printed like any
+- **The Sky.** NASA's Astronomy Picture of the Day, printed like any
   picture, with its explanation. Tap the picture for the real one: in
   colour, off the paper, at full resolution.
 - **Comics.**

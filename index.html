@@ -10390,10 +10390,10 @@ const PAPER = (() => {
   // Printed like any picture in the paper; a tap holds up the real one, in
   // colour and at full size (see zoom). The picture gives way a little
   // before its words run on to another page.
-  function setSky() {
+  function setSky(letter = "D") {
     const k = ED.sky;
     if (!k?.img || !k.w || !k.h) return null;
-    const page = makePage("sky", "D", { flag: "The Sky", tag: "NASA's Astronomy Picture of the Day." });
+    const page = makePage("sky", letter, { flag: "The Sky", tag: "NASA's Astronomy Picture of the Day." });
     const main = page.main, W = main.clientWidth;
     const credit = k.credit ? `<span class="np-credit">${esc(k.credit.slice(0, 90))}</span>` : "";
     let q = [];
@@ -10410,7 +10410,7 @@ const PAPER = (() => {
       if (!q.length) break;
     }
     while (q.length) {
-      const pg = makePage("sky", "D", { flag: "The Sky, continued", small: true });
+      const pg = makePage("sky", letter, { flag: "The Sky, continued", small: true });
       pg.main.innerHTML = `<div class="np-cols np-text np-flowbox" style="flex:1"></div>`;
       const before = q.length;
       pour(pg.main.querySelector(".np-flowbox"), q);
@@ -10505,12 +10505,12 @@ const PAPER = (() => {
   // A page of its own: the day's title, the ancient line it opens with and
   // where it's from, then the book's reading of it in two columns. A long
   // day is set a size smaller rather than run on to another page.
-  function setDailyStoic() {
+  function setDailyStoic(letter = "D") {
     const e = ED.almanac.daily;
     const title = e.title.toLowerCase().replace(/(^|[\s“"(—-])([a-z])/g, (m, a, c) => a + c.toUpperCase())
       .replace(/(?!^)\b(A|An|And|As|At|But|By|For|In|Of|On|Or|The|To|With|Is|Your)\b/g, w => w.toLowerCase());
     const month = new Date(2024, e.m - 1, 1).toLocaleString("en-US", { month: "long" });
-    const page = makePage("stoic", "D", { flag: "The Daily Stoic", tag: `${month} ${e.d}. A meditation for the day.` });
+    const page = makePage("stoic", letter, { flag: "The Daily Stoic", tag: `${month} ${e.d}. A meditation for the day.` });
     const body = e.body.map((p, i) => {
       const caps = !/[a-z]/.test(p);
       return `<p class="${i === 0 ? "np-first" : ""}${caps ? " np-sign" : ""}">${esc(hy ? hy(p) : p)}</p>`;
@@ -10536,7 +10536,7 @@ const PAPER = (() => {
     q.push({ t: "endnote", html: "From The Daily Stoic, by Ryan Holiday and Stephen Hanselman." });
     pour(flow, q);
     while (q.length) {
-      const pg = makePage("stoic", "D", { flag: "The Daily Stoic, continued", small: true });
+      const pg = makePage("stoic", letter, { flag: "The Daily Stoic, continued", small: true });
       pg.main.innerHTML = `<div class="np-ds flowing"><div class="np-cols np-text np-ds-body np-flowbox"></div></div>`;
       const before = q.length;
       pour(pg.main.querySelector(".np-flowbox"), q);
@@ -10546,7 +10546,7 @@ const PAPER = (() => {
   }
 
   // ── Comics ──
-  function setComics(width) {
+  function setComics(width, letter = "D") {
     if (!ED.comics.length) return null;
     const first = pages.length;
     // A strip's height as it would run in a paper on a phone's width:
@@ -10604,7 +10604,7 @@ const PAPER = (() => {
       el.innerHTML = `${head}<div class="np-art" style="width:${w.toFixed(0)}px;height:${h.toFixed(0)}px" data-zoom="${esc(c.img)}" data-ratio="${ratio.toFixed(3)}">${img}</div>${cap}`;
       return el;
     });
-    setBlocks("comics", "D", { flag: "Comics", tag: "A few laughs with your coffee." }, blocks);
+    setBlocks("comics", letter, { flag: "Comics", tag: "A few laughs with your coffee." }, blocks);
     return first;
   }
 
@@ -10662,7 +10662,27 @@ const PAPER = (() => {
     owner = [];
     if (leadJump) for (let i = leadJump.index; i < pages.length; i++) owner[i] = 0;
 
-    for (const sec of ED.sections) {
+    // The features run among the news as a paper runs them, not all at the
+    // back: the Daily Stoic closes the A section (where the op-ed pages
+    // sit), the Sky follows Science, and the Comics close the C section
+    // after the Arts. Whatever has nowhere to go that day falls in before
+    // the Almanac.
+    const done = new Set();
+    const feature = (name, fn) => { if (done.has(name)) return; done.add(name); fn(); };
+    const stoicPage = (letter) => feature("stoic", () => {
+      if (!ED.almanac.daily) return;
+      toc.push({ name: "The Daily Stoic", sub: ED.almanac.daily.title, page: setDailyStoic(letter) });
+    });
+    const skyPage = (letter) => feature("sky", () => {
+      const at = setSky(letter);
+      if (at != null) toc.push({ name: "The Sky", sub: ED.sky.title, page: at });
+    });
+    const comicsPage = (letter) => feature("comics", () => {
+      const at = setComics(width, letter);
+      if (at != null) toc.push({ name: "Comics", sub: ED.comics.map(c => c.name).join(", "), page: at });
+    });
+    if (ED.sections[0]?.letter !== "A") stoicPage("A");
+    for (const [i, sec] of ED.sections.entries()) {
       await breathe(); if (stale()) return false;
       const { page, q, rest } = setSection(sec, width);
       toc.push({ name: sec.name, sub: sec.lead?.title || sec.briefs[0]?.title || "", page: page.index });
@@ -10676,20 +10696,17 @@ const PAPER = (() => {
         const more = setMore(sec, sec.lead ? rest : sec.briefs);
         rest.forEach(b => where.set(b.id, more.index));
       }
+      const next = ED.sections[i + 1]?.letter;
+      if (sec.letter === "A" && next !== "A") { await breathe(); if (stale()) return false; stoicPage("A"); }
+      if (sec.key === "science") { await breathe(); if (stale()) return false; skyPage("C"); }
+      if (sec.letter === "C" && next !== "C") { await breathe(); if (stale()) return false; skyPage("C"); comicsPage("C"); }
     }
     await breathe(); if (stale()) return false;
-    if (ED.almanac.daily) {
-      const ds = setDailyStoic();
-      toc.push({ name: "The Daily Stoic", sub: ED.almanac.daily.title, page: ds });
-    }
+    stoicPage("D"); skyPage("D"); comicsPage("D");
     const alm = setAlmanac();
     toc.push({ name: "The Almanac", sub: [ED.almanac.word && `Word of the day: ${ED.almanac.word.word}`, ED.almanac.exercise?.kind === "experiment" ? "a thought experiment" : "today's prompt"].filter(Boolean).join(", "), page: alm });
-    const sky = setSky();
-    if (sky != null) toc.push({ name: "The Sky", sub: ED.sky.title, page: sky });
     const chessAt = pages.findIndex(pg => pg.querySelector(".np-chess"));
     if (chessAt >= 0) toc.push({ name: "Chess", sub: chessTask(ED.chess), page: chessAt });
-    const com = setComics(width);
-    if (com != null) toc.push({ name: "Comics", sub: ED.comics.map(c => c.name).join(", "), page: com });
 
     const full = [ED.lead, ...ED.sections.map(s => s.lead)].filter(s => s?.full);
     const words = full.reduce((n, s) => n + (s.words || 0), 0);
