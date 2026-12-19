@@ -61,7 +61,11 @@ async function networkFirst(req, cacheName, key = req, { fresh = false } = {}) {
 
 async function cacheFirst(req, cacheName, { refresh = false, trim = 0 } = {}) {
   const cache = await caches.open(cacheName);
-  const hit = await cache.match(req);
+  // An opaque copy (cached for a <link> or <img>, which ask without CORS)
+  // can't answer a fetch() that asks with CORS: the page can't read it, and
+  // the fetch fails. Such a request goes to the network instead.
+  let hit = await cache.match(req);
+  if (hit && hit.type === "opaque" && req.mode !== "no-cors") hit = null;
   const update = fetch(req).then(res => {
     if (res.ok || res.type === "opaque") {
       cache.put(req, res.clone());
