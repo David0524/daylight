@@ -124,10 +124,13 @@ The `data` branch is public. Text from Mint's subscriber-only copies is
 published encrypted (AES-GCM, key derived from a passphrase; `scripts/seal.mjs`),
 so only the app can open it. To turn this route on:
 
-1. Choose a passphrase and add it as the `SEAL_KEY` repository secret
-   (Settings → Secrets and variables → Actions).
-2. In the app, Saved → Reading sources → Unlock key: enter the same passphrase.
-   The app checks it against the feed before saving it.
+1. Set the `SEAL_KEY` repository secret (Settings → Secrets and variables →
+   Actions) to the app's password, the book key: one password opens the
+   book and the sealed stories.
+2. The app asks for that password once per device (the door, below), or it
+   can be changed under Saved → Reading sources → Password. A device that
+   still holds an older, separate unlock key tries it too, so nothing breaks
+   while the secret is changed.
 
 Without `SEAL_KEY` the route is off and nothing is published unsealed. Without
 the key in the app, sealed stories show their summary like any other miss.
@@ -248,7 +251,7 @@ sealed stories, which it also opens if it's their key), and kept on the device
 for good: in localStorage, mirrored to IndexedDB so either puts the other back,
 with the browser asked to persist the site's storage. The password field is a
 real one, so the phone's password manager can fill it on the next device. The
-key can still be changed or cleared under Saved › Reading sources.
+password can be changed or cleared under Saved › Reading sources › Password.
 - **D, the Almanac.** The Merriam-Webster word of the day, a writing prompt (a
   thought experiment on Wednesdays and Sundays), the Morning Meditation (Marcus
   Aurelius or Epictetus; left out when the Daily Stoic runs), On This Day
@@ -259,7 +262,8 @@ key can still be changed or cleared under Saved › Reading sources.
 - **The Sky.** NASA's Astronomy Picture of the Day, printed like any
   picture, with its explanation. Tap the picture for the real one: in
   colour, off the paper, at full resolution.
-- **Comics.**
+- **Comics.** All on one page, scrolled down like a paper's comics page; a
+  daily strip slides sideways on its own, at the size a paper prints it.
 - **The back page.**
 
 Tapping a headline opens the story in the reader, and Back returns you to the

@@ -1679,8 +1679,8 @@
      with that layer alone: the strip multiplied into nothing and kept its
      white, lit, while the still comics took the sheet's colour. So the
      sheet's colour is laid right behind the strip, to print into. */
-  .np-reel .np-art { background: var(--bg); isolation: isolate; }
-  body.matte .np-reel .np-art {
+  :is(.np-reel, .np-funnies) .np-art { background: var(--bg); isolation: isolate; }
+  body.matte :is(.np-reel, .np-funnies) .np-art {
     background: var(--paper-fibres, none) 0 0 / var(--paper-fibres-size, auto),
                 var(--paper-grain, none) 0 0 / var(--paper-grain-size, auto),
                 var(--paper-floc, none) 0 0 / var(--paper-floc-size, auto) var(--bg);
@@ -1800,6 +1800,17 @@
      text selection on a long press (that press clips the story). */
   .np-pages { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
   .np-reel { touch-action: pan-x; }
+  /* The comics page scrolls down; a strip on it slides along, and a
+     finger moving down a strip scrolls the page past it. */
+  .np-funnies { overflow-y: auto; overscroll-behavior-y: contain; touch-action: pan-y; scrollbar-width: none; }
+  .np-funnies::-webkit-scrollbar { display: none; }
+  .np-funnies .np-reel { touch-action: pan-x pan-y; }
+  .np-pg-comics .np-main { position: relative; }
+  .np-pg-comics .np-main::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 26px; pointer-events: none;
+    background: linear-gradient(transparent, var(--bg)); opacity: 0; transition: opacity 0.2s;
+  }
+  .np-pg-comics.np-more-below .np-main::after { opacity: 1; }
   .np.dragging { transition: none; box-shadow: 0 -12px 40px oklch(20% 0.01 60 / calc(var(--fold, 0) * 0.35)); }
   .np-pull {
     position: absolute; left: 50%; z-index: 6; transform: translateX(-50%); pointer-events: none;
@@ -2080,26 +2091,14 @@
             <div class="worker-status" id="jinaStatus"></div>
 
             <div class="worker-help" style="margin-top:16px">
-              Unlock key. Stories read from web archives or from partners'
-              subscriber copies are published encrypted; this is the passphrase
-              set as the build's <span class="mono">SEAL_KEY</span> secret.
-              Stored only in this browser.
-            </div>
-            <div class="worker-row">
-              <input id="sealInput" class="worker-input" type="password" spellcheck="false"
-                     placeholder="Passphrase" aria-label="Unlock key">
-              <button class="worker-save" onclick="saveSealKey()">Save</button>
-            </div>
-            <div class="worker-status" id="sealStatus"></div>
-
-            <div class="worker-help" style="margin-top:16px">
-              Book key. The morning paper's Daily Stoic is printed from your
-              own copy of the book, kept here encrypted; this is its key.
-              Stored only in this browser.
+              Password. The one the app asks for the first time it's opened:
+              it opens the Daily Stoic and the sealed stories (it's also the
+              build's <span class="mono">SEAL_KEY</span> secret). Stored only
+              on this device.
             </div>
             <div class="worker-row">
               <input id="bookInput" class="worker-input" type="password" spellcheck="false"
-                     placeholder="xxxxx-xxxxx-xxxxx-xxxxx" aria-label="Book key">
+                     placeholder="Password" aria-label="Password" autocomplete="current-password">
               <button class="worker-save" onclick="saveBookKey()">Save</button>
             </div>
             <div class="worker-status" id="bookStatus"></div>
@@ -8407,7 +8406,7 @@ async function fetchArticleOnce(url, _isRetry = false) {
     let entry = await loadPrebuiltArticle(url);
     if (entry?.sealed) {
       const open = await unsealEntry(entry);
-      logMethod("prefetched", open ? "ok" : "fail", open ? "Unsealed" : hasSealKey() ? "Unlock key doesn't open it" : "Sealed: no unlock key saved");
+      logMethod("prefetched", open ? "ok" : "fail", open ? "Unsealed" : hasSealKey() ? "The password doesn't open it" : "Sealed: no password saved");
       entry = open;
     }
     const article = entry && articleFromEntry(entry, url);
@@ -9111,8 +9110,8 @@ function renderPanel() {
   if (WORKER_BASE) setWorkerStatus("ok", `Using ${WORKER_BASE.replace(/^https?:\/\//, "")}`);
   const jinaEl = document.getElementById("jinaStatus");
   if (jinaEl && getJinaKey()) { jinaEl.className = "worker-status ok"; jinaEl.textContent = "Key configured."; }
-  const sealEl = document.getElementById("sealStatus");
-  if (sealEl && hasSealKey()) { sealEl.className = "worker-status ok"; sealEl.textContent = "Unlock key saved."; }
+  const bookEl = document.getElementById("bookStatus");
+  if (bookEl && DB.get("bookKey", "")) { bookEl.className = "worker-status ok"; bookEl.textContent = "Password saved on this device."; }
 }
 
 function setWorkerStatus(kind, msg) {
@@ -9168,7 +9167,11 @@ const SEAL_SALT = "daylight-seal-v1";
 const SEAL_ROUNDS = 150000;
 var SEAL_CHECK = null;                 // var: set by the feed loader, which may run first
 var SEAL_KEY_CACHE = new Map();       // passphrase -> CryptoKey
-function hasSealKey() { return !!DB.get("sealKey", ""); }
+// One password opens everything: the stories are tried with it, and with
+// an older unlock key the device may still hold from before the two were
+// one (until SEAL_KEY is set to the password, that is the one that works).
+const sealPasses = () => [...new Set([DB.get("bookKey", ""), DB.get("sealKey", "")].filter(Boolean))];
+function hasSealKey() { return sealPasses().length > 0; }
 function unb64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
 
 async function sealKeyFor(pass) {
@@ -9195,27 +9198,16 @@ async function openSealed(sealed, key) {
 
 /** A sealed entry with its paragraphs restored, or null. */
 async function unsealEntry(entry) {
-  const paragraphs = await openSealed(entry.sealed, await sealKeyFor(DB.get("sealKey", "")));
+  let paragraphs = null;
+  for (const pass of sealPasses()) {
+    paragraphs = await openSealed(entry.sealed, await sealKeyFor(pass));
+    if (Array.isArray(paragraphs)) break;
+  }
   if (!Array.isArray(paragraphs)) return null;
   const { sealed, ...rest } = entry;
   return { ...rest, paragraphs };
 }
 
-async function saveSealKey() {
-  const input = document.getElementById("sealInput");
-  const el = document.getElementById("sealStatus");
-  const set = (kind, msg) => { if (el) { el.className = "worker-status " + kind; el.textContent = msg; } };
-  const raw = (input?.value || "").trim();
-  if (!raw) { DB.set("sealKey", ""); KEEP.set("sealKey", ""); set("busy", "Cleared."); return; }
-  set("busy", "Checking…");
-  if (SEAL_CHECK && (await openSealed(SEAL_CHECK, await sealKeyFor(raw))) !== "ok") {
-    set("bad", "That passphrase doesn't match the build's SEAL_KEY.");
-    return;
-  }
-  DB.set("sealKey", raw); KEEP.set("sealKey", raw);
-  if (input) input.value = "";
-  set("ok", SEAL_CHECK ? "Saved. Sealed stories will open." : "Saved (not checked: the feed carries no sealed stories yet).");
-}
 
 // The Daily Stoic: the book, sealed (paper/daily-stoic.sealed.json), and
 // opened here with the book key. Kept open in memory for the session.
@@ -9235,14 +9227,15 @@ async function saveBookKey() {
   const el = document.getElementById("bookStatus");
   const set = (kind, msg) => { if (el) { el.className = "worker-status " + kind; el.textContent = msg; } };
   const raw = (input?.value || "").trim();
-  if (!raw) { DB.set("bookKey", ""); KEEP.set("bookKey", ""); BOOK = null; set("busy", "Cleared."); return; }
+  if (!raw) { for (const k of ["bookKey", "sealKey"]) { DB.set(k, ""); KEEP.set(k, ""); } BOOK = null; set("busy", "Cleared."); return; }
   set("busy", "Checking…");
   let days = null;
   try { days = await openBook(raw); } catch (e) { set("bad", `Couldn't fetch the book: ${e.message || e}`); return; }
-  if (!days) { set("bad", "That key doesn't open the book."); return; }
+  if (!days) { set("bad", "That's not the password."); return; }
   DB.set("bookKey", raw); KEEP.set("bookKey", raw);
   if (input) input.value = "";
-  set("ok", `Saved. ${days.length} days; today's is in the paper.`);
+  const sealed = SEAL_CHECK ? (await openSealed(SEAL_CHECK, await sealKeyFor(raw)).catch(() => null)) === "ok" : null;
+  set("ok", sealed === false ? "Saved. The Daily Stoic opens; sealed stories don't yet (SEAL_KEY isn't this password)." : "Saved. The Daily Stoic and sealed stories open.");
   window.dispatchEvent(new Event("daylight:book"));
 }
 
@@ -9272,7 +9265,12 @@ function unlockDoor() {
 }
 (async () => {
   const saved = DB.get("bookKey", "");
-  if (saved) { KEEP.set("bookKey", saved); const sk = DB.get("sealKey", ""); if (sk) KEEP.set("sealKey", sk); navigator.storage?.persist?.().catch(() => {}); return; }
+  if (saved) {
+    // One password now: a device that had the two kept separately uses the book's for both.
+    KEEP.set("bookKey", saved);
+    const sk = DB.get("sealKey", ""); if (sk) KEEP.set("sealKey", sk);
+    navigator.storage?.persist?.().catch(() => {}); return;
+  }
   // Lost from localStorage but kept in IndexedDB: put it back, no question.
   const kept = await KEEP.get("bookKey");
   if (kept) {
@@ -9296,13 +9294,8 @@ function unlockDoor() {
       form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
       input.select(); return;
     }
+    // One password: the book's key and the sealed stories' (SEAL_KEY).
     DB.set("bookKey", pass); KEEP.set("bookKey", pass);
-    // The same password opens the sealed stories if it is their key too.
-    try {
-      if (!DB.get("sealKey", "") && SEAL_CHECK && (await openSealed(SEAL_CHECK, await sealKeyFor(pass))) === "ok") {
-        DB.set("sealKey", pass); KEEP.set("sealKey", pass);
-      }
-    } catch {}
     input.value = ""; input.blur();
     unlockDoor();
   });
@@ -10693,6 +10686,7 @@ const PAPER = (() => {
         // holds as many as fit at a readable height, and they share the
         // page evenly, so it ends with a strip and not a hole.
         const rc = reelChrome(box);
+        if (box.dataset.scroll) box.dataset.reelH ||= reelH;
         if (!box.dataset.reelH) {
           const n = Math.max(1, Math.floor(box.clientHeight / (REEL_MIN + rc)));
           box.dataset.reelH = Math.min(REEL_MAX, Math.floor(box.clientHeight / n) - rc);
@@ -10707,7 +10701,7 @@ const PAPER = (() => {
       }
       // A panel, a square or a tall one: inset on the page, never more than
       // most of it, and larger with a tap.
-      const full = Math.min(width * c.h / c.w, box.clientHeight * 0.62);
+      const full = Math.min(width * c.h / c.w, box.clientHeight * (box.dataset.scroll ? 0.86 : 0.62));
       const maxH = Math.max(120, (alone ? box.clientHeight : left) - chrome);
       if (!alone && maxH < full * 0.75) return null;
       let h = full, w = h * ratio;
@@ -10716,7 +10710,18 @@ const PAPER = (() => {
       el.innerHTML = `${head}<div class="np-art" style="width:${w.toFixed(0)}px;height:${h.toFixed(0)}px" data-zoom="${esc(c.img)}" data-ratio="${ratio.toFixed(3)}">${img}</div>${cap}`;
       return el;
     });
-    setBlocks("comics", letter, { flag: "Comics", tag: "A few laughs with your coffee." }, blocks);
+    // All on one page, as a paper's comics are: the strips stacked down it
+    // and the page read by scrolling, each strip slid along on its own.
+    const page = makePage("comics", letter, { flag: "Comics", tag: "A few laughs with your coffee." });
+    page.main.innerHTML = `<div class="np-blocks np-funnies" data-scroll="1"></div>`;
+    const box = page.main.querySelector(".np-funnies");
+    for (const make of blocks) { const el = make(box, box.clientHeight, true); if (el) box.appendChild(el); }
+    if (box.scrollHeight > box.clientHeight + 1) {
+      page.el.classList.add("np-more-below");
+      box.addEventListener("scroll", () => {
+        page.el.classList.toggle("np-more-below", box.scrollTop + box.clientHeight < box.scrollHeight - 4);
+      }, { passive: true });
+    }
     return first;
   }
 
@@ -11102,7 +11107,7 @@ const PAPER = (() => {
   // ── Touch ──
   function wire() {
     const r = root();
-    let x0 = 0, y0 = 0, t0 = 0, swiped = false, inReel = false;
+    let x0 = 0, y0 = 0, t0 = 0, swiped = false, inReel = false, inScroll = null;
     let axis = null, dragY = 0, hold = 0, pinch = null, pan = null, lastTap = 0, zoomTap = 0;
     const lastTurn = { t: 0, dir: 0 };
     const turn = (dir, at) => { lastTurn.t = at; lastTurn.dir = dir; go(cur + dir); };
@@ -11136,6 +11141,7 @@ const PAPER = (() => {
       const t = e.touches[0];
       x0 = t.clientX; y0 = t.clientY; t0 = e.timeStamp; swiped = false; axis = null; dragY = 0;
       inReel = !!e.target.closest?.(".np-reel");
+      inScroll = e.target.closest?.(".np-funnies") || null;
       if (r.classList.contains("zoom-on")) { pan = { x: t.clientX - Z.tx, y: t.clientY - Z.ty }; return; }
       // Held still on a story: cut it out (see clip).
       if (!busy()) hold = setTimeout(() => { if (!axis) { axis = "held"; swiped = true; clip(e.target); } }, 480);
@@ -11157,7 +11163,11 @@ const PAPER = (() => {
       }
       if (!axis && Math.hypot(dx, dy) > 10) {
         clearTimeout(hold);
-        axis = inReel || busy() ? "none" : Math.abs(dy) > Math.abs(dx) * 1.2 ? (dy > 0 ? "down" : "none") : "side";
+        const vertical = Math.abs(dy) > Math.abs(dx) * 1.2;
+        axis = busy() ? "none"
+          : vertical ? (dy > 0 && !(inScroll && inScroll.scrollTop > 0) ? "down" : "none")
+          : inReel ? "none" : "side";
+        if (vertical && inReel) inReel = false;
         if (axis === "down") { r.classList.remove("bar-on"); r.classList.add("dragging"); }
       }
       if (axis === "down") {
