@@ -1511,6 +1511,24 @@
   .np-mkt-ch { font-weight: 700; text-align: right; min-width: 4.4em; }
   .np-mkt-ch.down { font-style: italic; }
 
+  /* On the Move: gainers and losers side by side, then the talkers. */
+  .np-mv { display: flex; flex-direction: column; gap: calc(12px * var(--s)); }
+  .np-mv-cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(14px * var(--s)); }
+  .np-mv-col + .np-mv-col { border-left: 1px solid color-mix(in srgb, var(--np-ink) 30%, transparent); padding-left: calc(14px * var(--s)); }
+  .np-mv-col .np-label, .np-mv-trend > .np-label { margin-bottom: calc(4px * var(--s)); }
+  .np-mv-row { padding: calc(4px * var(--s)) 0; border-top: 1px solid color-mix(in srgb, var(--np-ink) 22%, transparent); font-family: var(--np-sans); font-feature-settings: "lnum", "tnum"; }
+  .np-mv-co { font-size: calc(10.5px * var(--s)); line-height: 1.2; }
+  .np-mv-co b, .np-mv-talk-head b { font-weight: 700; }
+  .np-mv-co i, .np-mv-talk-head i { font-style: normal; font-weight: 600; font-size: 0.85em; letter-spacing: 0.05em; color: var(--np-grey); }
+  .np-mv-nums { display: flex; justify-content: space-between; font-size: calc(10px * var(--s)); margin-top: 1px; }
+  .np-mv-trend { border-top: 2px solid var(--np-ink); padding-top: calc(7px * var(--s)); }
+  .np-mv-talk { padding: calc(6px * var(--s)) 0; border-top: 1px solid color-mix(in srgb, var(--np-ink) 22%, transparent); }
+  .np-mv-talk:first-of-type { border-top: none; padding-top: 0; }
+  .np-mv-talk-head { font-family: var(--np-sans); font-size: calc(11px * var(--s)); font-feature-settings: "lnum", "tnum"; }
+  .np-mv-talk-head .np-mkt-ch { margin-left: 4px; font-size: 0.92em; }
+  .np-mv-talk p { font-family: var(--np-body); font-size: calc(12.5px * var(--s)); line-height: 1.32; margin-top: 2px; text-wrap: pretty; }
+  .np-mv-src { font-family: var(--np-body); font-style: italic; font-size: calc(9.5px * var(--s)); color: var(--np-grey); }
+
   /* Footer: the edition box and the page count. */
   .np-foot {
     display: flex; justify-content: space-between; align-items: center; flex: none;
@@ -5855,6 +5873,7 @@ const PREBUILT_MAX_AGE_MS = 36 * 60 * 60 * 1000;
 
 let PREBUILT_PAPERS = null;
 let PREBUILT_MARKETS = null;
+let PREBUILT_DESK = null;     // the paper's markets desk (build-feed.mjs marketsDesk)
 
 async function loadPrebuiltFeed() {
   try {
@@ -6002,6 +6021,7 @@ async function loadFeed() {
   if (prebuilt) {
     PREBUILT_PAPERS = prebuilt.papers || {};
     PREBUILT_MARKETS = prebuilt.markets || null;
+    PREBUILT_DESK = prebuilt.desk || null;
     if (prebuilt.deep?.length) PREBUILT_DEEP = prebuilt.deep;
     CAT_HALFLIFE = prebuilt.halfLife || {};
     SEAL_CHECK = prebuilt.sealCheck || null;
@@ -10046,7 +10066,7 @@ async function copyHeadlineLink() {
 //     fixed columns until the last word that fits, then the story jumps to
 //     an inside page, as a printed story does.
 const PAPER = (() => {
-  const VERSION = 2;   // 2: Markets, its own section, with the quotes table
+  const VERSION = 3;   // 2: Markets, its own section; 3: its markets desk
   const TURN_MIN = 7 * 60 + 30;          // the edition turns at 7:30 a.m.
   const FONT_CSS = "https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Libre+Franklin:wght@500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,700;1,800;1,900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,600&display=swap";
 
@@ -10404,6 +10424,7 @@ const PAPER = (() => {
       markets: (PREBUILT_MARKETS?.length ? PREBUILT_MARKETS : DB.get(MARKET_CACHE_KEY)?.tiles || [])
         .filter(m => Number.isFinite(m.price) && Number.isFinite(m.pct))
         .map(({ id, label, name, price, pct }) => ({ id, label, name: name || MARKET_NAMES[id] || label, price, pct })),
+      desk: PREBUILT_DESK && (PREBUILT_DESK.indexes?.length || PREBUILT_DESK.gainers?.length || PREBUILT_DESK.trending?.length) ? PREBUILT_DESK : null,
       sections: sections.map(s => ({
         key: s.key, name: s.name, tag: s.tag, letter: s.letter,
         lead: s.leadC ? withStory(s.leadC.rep) : null,
@@ -10789,18 +10810,18 @@ const PAPER = (() => {
 
   // What each quote stands for, where the feed (built before names were
   // published) gives only the ticker.
-  const MARKET_NAMES = { dji: "Dow", sp: "S&P 500", nq: "Nasdaq", rut: "Small caps", bond: "Treasuries", gold: "Gold", oil: "Oil", btc: "Bitcoin" };
+  const MARKET_NAMES = { dji: "Dow", sp: "S&P 500", nq: "Nasdaq" };
   // The markets table at the head of the Markets page: each quote, what
   // it stands for, and the day's move, as the agate on a business page.
   function marketTable(rows) {
     const el = document.createElement("div");
     el.className = "np-mkt";
-    const price = (v) => v >= 10000 ? v.toLocaleString("en-US", { maximumFractionDigits: 0 })
-      : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const price = (v, unit) => unit === "%" ? `${v.toFixed(2)}%` : (unit === "$" ? "$" : "") + (v >= 10000 ? v.toLocaleString("en-US", { maximumFractionDigits: 0 })
+      : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     el.innerHTML = `<div class="np-label">The Markets <span class="np-mkt-when">at press time</span></div>
       <div class="np-mkt-grid">${rows.map(m => `
         <div class="np-mkt-row"><span class="np-mkt-name">${esc(m.name)}${m.label && m.label.toLowerCase() !== m.name.toLowerCase() ? ` <i>${esc(m.label)}</i>` : ""}</span>
-        <span class="np-mkt-px">${price(m.price)}</span>
+        <span class="np-mkt-px">${price(m.price, m.unit)}</span>
         <span class="np-mkt-ch ${m.pct >= 0 ? "up" : "down"}">${m.pct >= 0 ? "▲" : "▼"}${Math.abs(m.pct).toFixed(2)}%</span></div>`).join("")}</div>`;
     return el;
   }
@@ -10808,7 +10829,11 @@ const PAPER = (() => {
   // ── A section front ──
   function setSection(sec, width) {
     const page = makePage("section", sec.letter, { flag: sec.name, tag: sec.tag });
-    if (sec.key === "markets" && ED.markets?.length) page.main.before(marketTable(ED.markets));
+    if (sec.key === "markets") {
+      const rows = ED.desk?.indexes?.length ? ED.desk.indexes.map(i => ({ name: i.name, price: i.value, pct: i.pct, unit: i.unit }))
+        : (ED.markets || []);
+      if (rows.length) page.main.before(marketTable(rows));
+    }
     const L = sec.lead;
     let briefsUsed = [];
     let box = null;
@@ -10834,6 +10859,31 @@ const PAPER = (() => {
     if (L?.full) pour(box, q);
     const rest = sec.briefs.filter(b => !briefsUsed.includes(b.link));
     return { page, q, rest };
+  }
+
+  // "On the Move": the markets desk's movers and talkers, on the page after
+  // the Markets front: the day's five biggest gainers and losers side by
+  // side, then the tickers traders are talking about and why.
+  function setMovers(letter) {
+    const D = ED.desk;
+    if (!D || !(D.gainers?.length || D.losers?.length || D.trending?.length)) return null;
+    const page = makePage("movers", letter, { flag: "On the Move", small: true, tag: "The biggest swings, and what traders are talking about." });
+    const pct = (v) => v == null ? "" : `<span class="np-mkt-ch ${v >= 0 ? "up" : "down"}">${v >= 0 ? "▲" : "▼"}${Math.abs(v).toFixed(1)}%</span>`;
+    const usd = (v) => "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const col = (title, list) => list?.length ? `<div class="np-mv-col"><div class="np-label">${title}</div>${list.map(q => `
+      <div class="np-mv-row"><div class="np-mv-co"><b>${esc(q.name)}</b> <i>${esc(q.sym)}</i></div><div class="np-mv-nums"><span class="np-mkt-px">${usd(q.price)}</span>${pct(q.pct)}</div></div>`).join("")}</div>` : "";
+    page.main.innerHTML = `<div class="np-mv">
+      <div class="np-mv-cols">${col("Biggest gainers", D.gainers)}${col("Biggest losers", D.losers)}</div>
+      ${D.trending?.length ? `<div class="np-mv-trend"><div class="np-label">Trending <span class="np-mkt-when">what traders are talking about</span></div>${D.trending.map(t => `
+        <div class="np-mv-talk"><div class="np-mv-talk-head"><b>${esc(t.name)}</b> <i>${esc(t.sym)}</i> ${pct(t.pct)}</div><p>${esc(t.why)}</p></div>`).join("")}</div>` : ""}
+      <div class="np-mv-src">Movers: companies worth $2 billion or more. Trending: Stocktwits. Prices at press time.</div>
+    </div>`;
+    // Whatever doesn't fit on the one page is left out, last talker first.
+    const box = page.main.querySelector(".np-mv");
+    const over = () => page.main.scrollHeight > page.main.clientHeight + 1;
+    while (over() && box.querySelector(".np-mv-talk")) [...box.querySelectorAll(".np-mv-talk")].pop().remove();
+    if (!box.querySelector(".np-mv-talk")) box.querySelector(".np-mv-trend")?.remove();
+    return page;
   }
 
   // "More in The World": the section's other stories, headline and deck.
@@ -11344,6 +11394,10 @@ const PAPER = (() => {
       finishJumpLine(page, jump);
       if (!sec.lead || rest.length >= 2) {
         await breathe(); if (stale()) return false;
+        if (sec.key === "markets") {
+          const mv = setMovers(sec.letter);
+          if (mv) toc.push({ name: "On the Move", sub: [ED.desk.gainers?.[0] && `${ED.desk.gainers[0].name} leads the gainers`, ED.desk.trending?.[0] && `${ED.desk.trending[0].name} is trending`].filter(Boolean).join("; "), page: mv.index });
+        }
         const more = setMore(sec, sec.lead ? rest : sec.briefs);
         rest.forEach(b => where.set(b.id, more.index));
       }
