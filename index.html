@@ -1653,6 +1653,28 @@
     background: var(--bg); overflow-y: auto; display: none;
   }
   .np.contents-on .np-sheet { display: block; }
+  /* The little contents: tap the page number and the edition's sections
+     come up over it, each with its pages, to jump anywhere in two taps. */
+  .np-pn { cursor: pointer; padding: 6px 0 6px 14px; margin: -6px 0; }
+  .np-minitoc {
+    position: absolute; z-index: 5; right: var(--np-m); bottom: calc(var(--safe-bottom) + 34px);
+    width: min(300px, calc(100vw - 2 * var(--np-m))); max-height: min(62vh, 520px); overflow-y: auto; overscroll-behavior: contain;
+    touch-action: pan-y; padding: 8px 12px 6px; display: none;
+    background: var(--bg); border: 1px solid var(--np-ink); box-shadow: 3px 3px 0 color-mix(in srgb, var(--np-ink) 18%, transparent);
+  }
+  .np.mini-on .np-minitoc { display: block; animation: npMini 0.16s ease-out; }
+  @keyframes npMini { from { opacity: 0; transform: translateY(6px); } }
+  .np-minitoc h4 { font-family: var(--np-sans); font-weight: 800; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--np-grey); padding-bottom: 5px; border-bottom: 1.5px solid var(--np-ink); }
+  .np-mt { padding: 7px 0 8px; border-bottom: 0.5px solid var(--np-hair); }
+  .np-mt:last-child { border-bottom: 0; }
+  .np-mt b { display: block; font-family: var(--np-head); font-weight: 700; font-size: 15px; line-height: 1.15; cursor: pointer; }
+  .np-mt.here b { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.25px; }
+  .np-mt div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .np-mt div span {
+    min-width: 34px; padding: 5px 4px; text-align: center; cursor: pointer;
+    font-family: var(--np-sans); font-weight: 700; font-size: 10.5px; letter-spacing: 0.06em; border: 1px solid var(--np-hair);
+  }
+  .np-mt div span.on { background: var(--np-ink); color: var(--bg); border-color: var(--np-ink); }
   .np-sheet h3 { font-family: var(--np-head); font-style: italic; font-weight: 900; font-size: 30px; border-bottom: 2px solid var(--np-ink); padding-bottom: 6px; margin-bottom: 4px; }
   .np-toc { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 11px 0; border-bottom: 0.5px solid var(--np-hair); cursor: pointer; }
   .np-toc b { font-family: var(--np-head); font-weight: 700; font-size: 19px; }
@@ -2003,6 +2025,7 @@
       <div class="np-progress"></div>
     </div>
     <div class="np-sheet" id="npSheet"></div>
+    <div class="np-minitoc" id="npMini" aria-label="Pages in this edition"></div>
     <div class="np-press" id="npPress">
       <div class="np-nameplate">The Daylight</div>
       <div class="np-press-line" id="npPressNo"></div>
@@ -9751,7 +9774,7 @@ const PAPER = (() => {
     const folio = chrome.noFolio ? "" : `<header class="np-folio"><span class="np-mini">The Daylight</span><span>${esc(longDate(ED.date).toUpperCase())} · <b>PAGE ${label}</b></span></header>`;
     const flag = chrome.flag ? `<div class="np-flag${chrome.small ? " small" : ""}"><h2>${esc(chrome.flag)}</h2>${chrome.tag ? `<p>${esc(chrome.tag)}</p>` : ""}</div>` : "";
     el.innerHTML = `${folio}${flag}<div class="np-main"></div>
-      <footer class="np-foot"><span class="np-ed">No. ${ED.no} · Morning Edition</span><span class="np-pn">${pages.length + 1} / <span class="np-total"></span> ›</span></footer>`;
+      <footer class="np-foot"><span class="np-ed">No. ${ED.no} · Morning Edition</span><span class="np-pn" data-act="mini" role="button" aria-label="Pages in this edition">${pages.length + 1} / <span class="np-total"></span> ›</span></footer>`;
     pagesEl().appendChild(el);
     pages.forEach(p => p.classList.remove("measuring"));
     pages.push(el);
@@ -10506,6 +10529,7 @@ const PAPER = (() => {
     const r = root();
     if (!r || r.hidden) return;
     r.hidden = true;
+    r.classList.remove("mini-on");
     phone.classList.remove("paper-open");
     if (mendPending) { setFor = ""; mendPending = false; }
   }
@@ -10609,14 +10633,30 @@ const PAPER = (() => {
     root().classList.add("contents-on");
   }
 
+  function showMini() {
+    const box = document.getElementById("npMini");
+    box.innerHTML = `<h4>In this edition · Page ${labels[cur]}</h4>` + toc.map((t, k) => {
+      const next = toc[k + 1]?.page ?? pages.length;
+      const here = owner[cur] != null ? owner[cur] === k : cur >= t.page && cur < next;
+      const chips = [];
+      for (let i = t.page; i < next; i++) chips.push(`<span data-goto="${i}"${i === cur ? ' class="on"' : ""}>${labels[i]}</span>`);
+      return `<section class="np-mt${here ? " here" : ""}"><b data-goto="${t.page}">${esc(t.name)}</b>${chips.length > 1 ? `<div>${chips.join("")}</div>` : ""}</section>`;
+    }).join("");
+    root().classList.remove("bar-on");
+    root().classList.add("mini-on");
+    box.querySelector(".here")?.scrollIntoView({ block: "nearest" });
+  }
+
   // ── Touch ──
   function wire() {
     const r = root();
     let x0 = 0, y0 = 0, t0 = 0, swiped = false, inReel = false;
     let axis = null, dragY = 0, hold = 0, pinch = null, pan = null, lastTap = 0, zoomTap = 0;
+    const lastTurn = { t: 0, dir: 0 };
+    const turn = (dir, at) => { lastTurn.t = at; lastTurn.dir = dir; go(cur + dir); };
     const pull = document.getElementById("npPull");
     const pullSay = (text, ready) => { pull.textContent = text; pull.classList.toggle("ready", !!ready); };
-    const busy = () => r.classList.contains("contents-on") || r.classList.contains("pressing");
+    const busy = () => r.classList.contains("contents-on") || r.classList.contains("mini-on") || r.classList.contains("pressing");
     const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
     const mid = (a, b) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
     const startPinch = (ts) => {
@@ -10762,11 +10802,31 @@ const PAPER = (() => {
         return;
       }
       const act = t.closest("[data-act]")?.dataset.act;
+      if (r.classList.contains("mini-on")) {
+        // The little contents is up: a page or section in it goes there;
+        // anything else (the page number again included) puts it away.
+        const g = t.closest("#npMini [data-goto]");
+        r.classList.remove("mini-on");
+        if (g) go(Number(g.dataset.goto));
+        return;
+      }
+      if (act === "mini") { showMini(); return; }
       if (act === "close") { close(); return; }
       if (act === "contents") { r.classList.contains("contents-on") ? r.classList.remove("contents-on") : showContents(); return; }
       if (act === "size") { cycleSize(); return; }
       if (t.closest(".np-bar")) return;
       if (t.closest(".np-reel")) return;
+      // Paging wins over a story when the tap is plainly a page turn: on
+      // the left edge, which only ever goes back, or hard on the heels of
+      // a turn the same way, so tapping back through the paper doesn't
+      // open whatever headline happens to pass under the thumb.
+      if (!r.classList.contains("contents-on")) {
+        const rect = r.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
+        const dir = x < rect.width * 0.33 ? -1 : 1;
+        const paging = !r.classList.contains("bar-on") && y >= rect.height * 0.11 &&
+          (x < Math.min(64, rect.width * 0.17) || (e.timeStamp - lastTurn.t < 1000 && lastTurn.dir === dir));
+        if (paging && !r.classList.contains("pressing")) { turn(dir, e.timeStamp); return; }
+      }
       const goto = t.closest("[data-goto]");
       if (goto && goto.dataset.goto !== "") { r.classList.remove("contents-on", "bar-on"); go(Number(goto.dataset.goto)); return; }
       if (r.classList.contains("contents-on")) return;
@@ -10780,7 +10840,7 @@ const PAPER = (() => {
       const x = e.clientX - rect.left, y = e.clientY - rect.top;
       if (r.classList.contains("bar-on")) { r.classList.remove("bar-on"); return; }
       if (y < rect.height * 0.11) { r.classList.add("bar-on"); return; }
-      go(cur + (x < rect.width * 0.33 ? -1 : 1));
+      turn(x < rect.width * 0.33 ? -1 : 1, e.timeStamp);
     });
     document.addEventListener("keydown", e => {
       if (r.hidden || r.classList.contains("pressing")) return;
@@ -10788,6 +10848,7 @@ const PAPER = (() => {
       else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(cur - 1); }
       else if (e.key === "Escape") {
         if (r.classList.contains("zoom-on")) unzoom();
+        else if (r.classList.contains("mini-on")) r.classList.remove("mini-on");
         else if (r.classList.contains("contents-on")) r.classList.remove("contents-on");
         else close();
       }
