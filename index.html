@@ -1554,6 +1554,38 @@
   .np-stoic .np-cols { height: auto; overflow: visible; column-fill: balance; }
   .np-stoic .np-src { font-family: var(--np-sans); font-weight: 700; font-size: calc(8.6px * var(--s)); letter-spacing: 0.12em; text-transform: uppercase; margin-top: calc(6px * var(--s)); }
   .np-stoic .np-src i { font-family: var(--np-body); text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 1.2em; color: var(--np-grey); }
+  /* The Sky. */
+  .np-skypage { display: flex; flex-direction: column; height: 100%; }
+  .np-skypage .np-flowbox { flex: 1 1 auto; min-height: 0; }
+  .np-skyfig { margin: calc(8px * var(--s)) 0 calc(4px * var(--s)); }
+  .np-sky-tap { margin-left: auto; font-family: var(--np-body); font-style: italic; font-size: calc(10.5px * var(--s)); color: var(--np-grey); }
+
+  /* Chess. */
+  .np-chess { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .np-chess .np-label { align-self: stretch; text-align: left; }
+  .np-chess-task { font-family: var(--np-head); font-weight: 700; font-size: calc(18px * var(--s)); margin: calc(2px * var(--s)) 0 calc(7px * var(--s)); }
+  .np-board {
+    width: var(--sz, 320px); height: var(--sz, 320px); flex: none; display: grid; grid-template-columns: repeat(8, 1fr);
+    border: 1.5px solid var(--np-ink); outline: 0.5px solid var(--np-ink); outline-offset: 2px; cursor: pointer;
+  }
+  .np-board i { position: relative; display: flex; align-items: center; justify-content: center; font-style: normal; }
+  .np-board i.dk { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--np-ink) 62%, transparent) 0 0.75px, transparent 0.75px 3.2px); }
+  .np-board i.hl::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--np-ink) 16%, transparent); }
+  .np-board b {
+    position: relative; z-index: 1; font-weight: 400; line-height: 1; font-size: calc(var(--sz) / 8 * 0.8);
+    font-family: "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2", serif; color: var(--np-ink);
+  }
+  /* A white piece is its outline over a solid one in the paper's colour, so
+     the hatching doesn't show through it. */
+  .np-board b.wt::before { content: attr(data-g); position: absolute; inset: 0; color: var(--bg); z-index: -1; }
+  .np-board sub, .np-board sup { position: absolute; font-family: var(--np-sans); font-weight: 700; font-size: 7.5px; line-height: 1; color: var(--np-grey); z-index: 2; }
+  .np-board sub { right: 2px; bottom: 1px; }
+  .np-board sup { left: 2px; top: 2px; }
+  .np-chess-moves { min-height: 1.4em; margin-top: calc(10px * var(--s)); font-family: var(--np-body); font-weight: 600; font-size: calc(15px * var(--s)); font-variant-numeric: lining-nums; }
+  .np-chess-moves .hid { visibility: hidden; }
+  .np-chess-how { font-family: var(--np-body); font-style: italic; font-size: calc(12px * var(--s)); color: var(--np-grey); margin-top: 3px; }
+  .np-chess-meta { padding-top: 5px; font-family: var(--np-sans); font-weight: 700; font-size: calc(8.4px * var(--s)); letter-spacing: 0.1em; text-transform: uppercase; color: var(--np-grey); }
+
   /* The Daily Stoic's page. */
   .np-ds { --ds: 1; }
   .np-ds-title { font-family: var(--np-head); font-weight: 900; font-size: calc(27px * var(--s) * var(--ds)); line-height: 1.04; letter-spacing: -0.005em; text-wrap: balance; }
@@ -1754,6 +1786,10 @@
   .np-zoom { overflow: hidden; touch-action: none; }
   .np-zoom img { will-change: transform; }
   .np-zoom.photo img { filter: grayscale(1) contrast(1.14) brightness(1.03); }
+  .np-zoom.real { background: #000; }
+  .np-zoom.real img { filter: none; mix-blend-mode: normal; max-width: 100%; max-height: 100%; }
+  .np-zoom.real small { background: none; color: #bbb; }
+  body.np-real-on :is(.matte-surface, .glare-lens, .glare-boost) { visibility: hidden; }
 
   /* The entry on Today: the folded paper on the doorstep. Day paper only. */
   .paper-entry { display: none; }
@@ -9734,6 +9770,13 @@ const PAPER = (() => {
       const it = (c.items || []).find(e => e.date <= date && dayNumber(e.date) > n - 4);
       if (it) comics.push({ id, name: c.name, by: it.by || c.by, shape: c.shape, ...it });
     }
+    // The sky picture and the chess puzzle of the edition's day, or of the
+    // day or two before if this one's hasn't come over yet.
+    const ofDay = (list) => (list || []).find(e => e.date === date)
+      || (list || []).filter(e => e.date < date && dayNumber(e.date) > n - 3).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+    // Lichess dates its puzzle by UTC, which can already be tomorrow here.
+    const sky = ofDay(extras?.apod), chess = ofDay(extras?.chess)
+      || (extras?.chess || []).filter(e => dayNumber(e.date) === n + 1)[0] || null;
     const words = extras?.words || [];
     const word = words.find(w => w.date === date) || words.filter(w => w.date < date).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
 
@@ -9774,6 +9817,7 @@ const PAPER = (() => {
         briefs: s.briefC.map(c => storyRef(c.rep)),
       })),
       almanac: { word, stoic: stoicPick, daily: await dailyStoic(date), exercise, otd, wx, moon: moon(date) },
+      sky, chess,
       comics: comics.filter(c => !c.drop),
     };
   }
@@ -10319,9 +10363,127 @@ const PAPER = (() => {
           <div>Daylight <span>${hm(w.daylight)}${w.gain ? ` (${w.gain > 0 ? "+" : "−"}${Math.abs(w.gain)}m)` : ""}</span></div></div>` : ""}`;
       return el;
     });
+    // The puzzle goes in before the shorter pieces (the sky, history) so
+    // they can fill in around it rather than leave it a page to itself.
+    if (ED.chess?.fen && ED.chess.steps?.length) blocks.splice(Math.min(blocks.length, A.word ? 2 : 1), 0, chessBlock);
     const first = pages.length;
-    setBlocks("almanac", "D", { flag: "The Almanac", tag: "A word, a thought, something to write, and the sky." }, blocks);
+    setBlocks("almanac", "D", { flag: "The Almanac", tag: "A word, a thought, something to write, the sky, and a puzzle." }, blocks);
     return first;
+  }
+
+  // ── The Sky: NASA's Astronomy Picture of the Day ──
+  // Printed like any picture in the paper; a tap holds up the real one, in
+  // colour and at full size (see zoom). The picture gives way a little
+  // before its words run on to another page.
+  function setSky() {
+    const k = ED.sky;
+    if (!k?.img || !k.w || !k.h) return null;
+    const page = makePage("sky", "D", { flag: "The Sky", tag: "NASA's Astronomy Picture of the Day." });
+    const main = page.main, W = main.clientWidth;
+    const credit = k.credit ? `<span class="np-credit">${esc(k.credit.slice(0, 90))}</span>` : "";
+    let q = [];
+    for (const share of [0.5, 0.42, 0.34]) {
+      const h = Math.round(Math.min(W * k.h / k.w, main.clientHeight * share)), w = Math.round(Math.min(W, h * k.w / k.h));
+      main.innerHTML = `<div class="np-skypage">
+          <h3 class="np-ds-title">${esc(k.title)}</h3>
+          <figure class="np-fig np-skyfig"><div class="np-photo" data-zoom="${esc(k.img)}" data-real="${esc(k.full || k.img)}" style="width:${w}px;height:${h}px"><img src="${esc(k.img)}" alt="" referrerpolicy="no-referrer" decoding="async"></div>
+            <figcaption class="np-byrow">${credit}<span class="np-sky-tap">Tap the picture for the real thing</span></figcaption></figure>
+          <div class="np-cols np-text np-flowbox"></div></div>`;
+      q = [{ t: "p", text: hy ? hy(k.text) : k.text, first: true },
+           { t: "endnote", html: `From NASA's Astronomy Picture of the Day. <span data-read="${esc(k.link)}">See it at NASA ›</span>` }];
+      pour(main.querySelector(".np-flowbox"), q);
+      if (!q.length) break;
+    }
+    while (q.length) {
+      const pg = makePage("sky", "D", { flag: "The Sky, continued", small: true });
+      pg.main.innerHTML = `<div class="np-cols np-text np-flowbox" style="flex:1"></div>`;
+      const before = q.length;
+      pour(pg.main.querySelector(".np-flowbox"), q);
+      if (q.length === before) q.shift();
+    }
+    return page.index;
+  }
+
+  // ── Chess: the Lichess puzzle of the day ──
+  // A diagram as papers print them (hatched dark squares, the board turned
+  // to the side to play), the task under it, and the answer a tap at a time:
+  // each tap plays the next move on the board and writes it out below.
+  const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+  const OPEN = { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" };
+  function chessTask(c) {
+    const side = c.toPlay === "black" ? "Black" : "White";
+    const mate = (c.themes || []).map(t => t.match(/^mateIn(\d)$/)).find(Boolean);
+    const goal = mate ? `mate in ${mate[1]}` : (c.themes || []).includes("mate") ? "mate"
+      : (c.themes || []).includes("equality") ? "hold the draw" : "win";
+    return `${side} to play and ${goal}`;
+  }
+  function boardHtml(fen, flip, move) {
+    const rows = fen.split(" ")[0].split("/");
+    const grid = rows.map(row => row.replace(/\d/g, d => ".".repeat(+d)).split(""));   // grid[0] is rank 8
+    const hl = move ? [move.slice(0, 2), move.slice(2, 4)] : [];
+    let html = "";
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const r = flip ? y : 7 - y, f = flip ? 7 - x : x;     // r: rank index 0..7 from white's side
+      const p = grid[7 - r][f], name = "abcdefgh"[f] + (r + 1);
+      const cls = [(r + f) % 2 ? "lt" : "dk", hl.includes(name) ? "hl" : ""].filter(Boolean).join(" ");
+      const label = (y === 7 ? `<sub>${"abcdefgh"[f]}</sub>` : "") + (x === 0 ? `<sup>${r + 1}</sup>` : "");
+      let piece = "";
+      if (p !== ".") {
+        const k = p.toLowerCase();
+        piece = p === k ? `<b class="bk">${GLYPH[k]}\uFE0E</b>` : `<b class="wt" data-g="${GLYPH[k]}\uFE0E">${OPEN[k]}\uFE0E</b>`;
+      }
+      html += `<i class="${cls}">${piece}${label}</i>`;
+    }
+    return html;
+  }
+  function chessMoves(c, upto) {
+    const white = c.toPlay !== "black";
+    let n = 1, out = "";
+    c.steps.forEach((st, i) => {
+      const byWhite = white ? i % 2 === 0 : i % 2 === 1;
+      const num = byWhite ? `${n}.\u2009` : (i === 0 ? `${n}…\u2009` : "");
+      if (!byWhite) n++;
+      out += `<span${i < upto ? "" : ' class="hid"'}>${num}${esc(st.san)}</span> `;
+    });
+    return out;
+  }
+  function chessShow(el, step) {
+    const c = ED.chess, flip = c.toPlay === "black";
+    const fen = step ? c.steps[step - 1].fen : c.fen, move = step ? c.steps[step - 1].uci : c.lastMove;
+    el.dataset.step = step;
+    el.querySelector(".np-board").innerHTML = boardHtml(fen, flip, move);
+    el.querySelector(".np-chess-moves").innerHTML = step ? chessMoves(c, step) : "";
+    const done = step === c.steps.length;
+    const themes = (c.themes || []).filter(t => !/^(opening|middlegame|endgame|short|long|veryLong|oneMove|advantage|crushing|equality|mate|mateIn\d|master|masterVsMaster|superGM)$/.test(t))
+      .map(t => t.replace(/([A-Z])/g, " $1").toLowerCase()).slice(0, 4);
+    el.querySelector(".np-chess-how").textContent = !step ? "Tap the board for the answer, a move at a time."
+      : done ? (themes.length ? `The ideas: ${themes.join(", ")}. Tap to start again.` : "Tap to start again.")
+      : "Tap for the next move.";
+  }
+  // The puzzle as an Almanac block: the board as large as the room left
+  // on the page allows (a full column's width at most), or the next page.
+  function chessBlock(box, left, alone) {
+    const c = ED.chess;
+    const el = document.createElement("div");
+    el.className = "np-blk np-chess";
+    el.dataset.act = "chess";
+    el.innerHTML = `<div class="np-label">Chess</div>
+      <div class="np-chess-task">${esc(chessTask(c))}</div>
+      <div class="np-board"></div>
+      <div class="np-chess-moves"></div>
+      <div class="np-chess-how"></div>
+      <div class="np-chess-meta">The Lichess puzzle of the day, rated ${c.rating}${c.white && c.black ? ` · from ${esc(c.white)} v. ${esc(c.black)}` : ""}</div>`;
+    el.style.setProperty("--sz", "0px");
+    box.appendChild(el);
+    chessShow(el, c.steps.length);          // measured with the whole answer written out
+    const chrome = el.getBoundingClientRect().height;
+    el.remove();
+    const room = (alone ? box.clientHeight : left) - chrome - 2;
+    const size = Math.floor(Math.min(box.clientWidth, room) / 8) * 8;
+    if (size < (alone ? 120 : 232)) return null;
+    el.style.setProperty("--sz", `${size}px`);
+    chessShow(el, 0);
+    return el;
   }
 
   // ── The Daily Stoic ──
@@ -10507,6 +10669,10 @@ const PAPER = (() => {
     }
     const alm = setAlmanac();
     toc.push({ name: "The Almanac", sub: [ED.almanac.word && `Word of the day: ${ED.almanac.word.word}`, ED.almanac.exercise?.kind === "experiment" ? "a thought experiment" : "today's prompt"].filter(Boolean).join(", "), page: alm });
+    const sky = setSky();
+    if (sky != null) toc.push({ name: "The Sky", sub: ED.sky.title, page: sky });
+    const chessAt = pages.findIndex(pg => pg.querySelector(".np-chess"));
+    if (chessAt >= 0) toc.push({ name: "Chess", sub: chessTask(ED.chess), page: chessAt });
     const com = setComics(width);
     if (com != null) toc.push({ name: "Comics", sub: ED.comics.map(c => c.name).join(", "), page: com });
 
@@ -10741,11 +10907,23 @@ const PAPER = (() => {
     const img = zoomImg();
     img.src = el.dataset.zoom;
     z.classList.toggle("photo", el.classList.contains("np-photo"));
+    // A picture marked real (the Astronomy Picture of the Day) is held up
+    // as itself: in colour, off the paper, and at NASA's full resolution
+    // once that has come down.
+    const real = el.dataset.real || "";
+    z.classList.toggle("real", !!real);
+    document.body.classList.toggle("np-real-on", !!real);
+    if (real) {
+      const hd = new Image();
+      hd.onload = () => { if (z.classList.contains("real") && img.src === el.dataset.zoom) img.src = real; };
+      hd.src = real;
+    }
     Z.s = 1; Z.tx = 0; Z.ty = 0; zoomApply();
     root().classList.add("zoom-on");
   }
   function unzoom() {
     root().classList.remove("zoom-on");
+    document.body.classList.remove("np-real-on");
     Z.s = 1; Z.tx = 0; Z.ty = 0; zoomApply();
   }
   // Keeps the picture's edges from leaving more than a little paper showing.
@@ -10941,6 +11119,10 @@ const PAPER = (() => {
         return;
       }
       if (act === "mini") { showMini(); return; }
+      if (act === "chess") {
+        const el = t.closest(".np-chess");
+        if (el && t.closest(".np-board")) { chessShow(el, (Number(el.dataset.step) + 1) % (ED.chess.steps.length + 1)); return; }
+      }
       if (act === "close") { close(); return; }
       if (act === "contents") { r.classList.contains("contents-on") ? r.classList.remove("contents-on") : showContents(); return; }
       if (act === "size") { cycleSize(); return; }

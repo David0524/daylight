@@ -239,6 +239,12 @@ leaves it for the live feed. Other themes don't show it.
   thought experiment on Wednesdays and Sundays), the Morning Meditation (Marcus
   Aurelius or Epictetus; left out when the Daily Stoic runs), On This Day
   (Wikipedia), and the weather, sun and moon.
+- **The Almanac's puzzle.** Lichess's chess puzzle of the day, as a diagram
+  sized to the room on the page. Tap the board and the answer plays out a move
+  at a time, written underneath; the last tap shows the puzzle's ideas.
+- **D, the Sky.** NASA's Astronomy Picture of the Day, printed like any
+  picture, with its explanation. Tap the picture for the real one: in
+  colour, off the paper, at full resolution.
 - **Comics.**
 - **The back page.**
 
@@ -283,6 +289,8 @@ shows them clean.
 |---|---|
 | Stories | the published feed and its article text (`a/<id>.json`) |
 | Comics, word of the day | `paper.json` on the `data` branch, written by `scripts/paper.mjs` during the feed build: xkcd (JSON API), SMBC, Cyanide & Happiness, Poorly Drawn Lines and PBF (their feeds), GoComics strips (Calvin and Hobbes, Peanuts, Garfield, Pearls Before Swine; their pages answer only link previewers, so the build asks as one, for the `og:image`) and The New Yorker's daily cartoon when it answers, and Merriam-Webster's word-of-the-day feed. Each is carried over from the last build when it fails. |
+| The Sky | NASA's Astronomy Picture of the Day, from its feed (`science.nasa.gov/feed/apod-basic/`), read into `paper.json` by the build: title, explanation, credit, a print-size copy from NASA's resizer and the full-size file for the zoom. A video day has no image and no page. |
+| Chess | The Lichess puzzle of the day (`lichess.org/api/puzzle/daily`), into `paper.json`; `scripts/chess.mjs` writes its answer in standard notation with the board after each move. Dated by UTC, so the paper takes tomorrow's if today's isn't there. |
 | The Daily Stoic | `paper/daily-stoic.sealed.json`: the book's 366 days as JSON, gzipped, then AES-GCM under a key derived from the book key (the same PBKDF2 as sealed text). The plain text is never committed; only the app, with the key, opens it |
 | Meditation | `paper/stoic.json`: 415 passages from George Long's public-domain translations of the *Meditations* and the *Enchiridion* (Project Gutenberg #15877 and #10661), cut by `research/stoic-extract.mjs` |
 | Prompts | `paper/prompts.json`: 60 writing prompts and 39 thought experiments, each credited |

@@ -1,5 +1,6 @@
 /**
- * The morning paper's back pages: the comics and the word of the day.
+ * The morning paper's back pages: the comics, the word of the day, NASA's
+ * Astronomy Picture of the Day and the Lichess puzzle of the day.
  *
  * Both live on sites a browser cannot read cross-origin, so the build reads
  * them and publishes paper.json beside feed.json. Each source keeps its last
@@ -17,6 +18,7 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { puzzleLine } from "./chess.mjs";
 
 // GoComics refuses scripts and browsers alike from a build runner, but
 // answers link previewers, whose job is the og:image this reads.
@@ -213,6 +215,44 @@ export function parseWords(xml) {
   }).filter(w => w.word && w.date && w.def);
 }
 
+// ── Astronomy Picture of the Day ───────────────────────────────────────────
+// NASA's own feed of the last month's pictures. A day whose picture is a
+// video (no image file) is left out; the paper simply has no sky page then.
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+export function parseApod(xml) {
+  return items(xml).map(it => {
+    const link = text(strip(tag(it, "link")));
+    const m = link.match(/apod-(\d{4})-([a-z]+)-(\d{1,2})/);
+    const hd = text(strip(tag(it, "apod:hdurl")));
+    if (!m || !/\.(jpe?g|png|gif|webp)$/i.test(hd)) return null;
+    const date = `${m[1]}-${String(MONTHS.indexOf(m[2]) + 1).padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+    // NASA's resizer serves the print size; the full file is for the zoom.
+    const print = hd.replace("/content/dam/", "/dynamicimage/assets/") + "?w=1200&h=1200&fit=clip";
+    return {
+      date, title: text(strip(tag(it, "title"))), link,
+      text: text(strip(tag(it, "apod:explanation"))).replace(/^Explanation:\s*/i, "")
+        .replace(/\s*Tomorrow's picture:.*$/is, "").replace(/\s+--\s+/g, "\u2009—\u2009").replace(/--/g, "—"),
+      credit: text(strip(tag(it, "apod:credit"))).replace(/\s*;?\s*h\/t:.*$/i, ""),
+      img: print, full: hd,
+    };
+  }).filter(Boolean);
+}
+
+// ── The Lichess puzzle of the day ────────────────────────────────────────────
+// The position to solve and its answer, worked out move by move (scripts/
+// chess.mjs) so the page can show the board after each.
+async function readPuzzle() {
+  const d = JSON.parse(await get("https://lichess.org/api/puzzle/daily", { accept: "application/json" }));
+  const p = d.puzzle, mate = (p.themes || []).some(t => /^mate/.test(t));
+  const line = puzzleLine(p.fen, p.solution, { mate });
+  const players = d.game?.players || [];
+  return {
+    date: isoDay(Date.now()), id: p.id, rating: p.rating, themes: p.themes || [],
+    fen: p.fen, lastMove: p.lastMove, toPlay: line.toPlay, steps: line.steps,
+    game: d.game?.id, white: players.find(x => x.color === "white")?.name, black: players.find(x => x.color === "black")?.name,
+  };
+}
+
 async function published() {
   try {
     const r = await withTimeout(fetch(`${DATA_BASE}/paper.json`, { headers: { "Cache-Control": "no-cache" } }), 20000, "paper.json");
@@ -241,9 +281,27 @@ export async function buildPaper(log = console.log) {
   if (!words.length) words = prev?.words || [];
   log(`    word of the day: ${words[0]?.word || "none"}`);
 
+  // Kept a week, by date, like the comics.
+  const cutoff = isoDay(Date.now() - KEEP_DAYS * 864e5);
+  const keep = (got, old, same) => [...got, ...(old || []).filter(o => o.date >= cutoff && !got.some(g => same(g, o)))]
+    .filter(e => e.date >= cutoff).sort((a, b) => b.date.localeCompare(a.date)).slice(0, KEEP_DAYS);
+
+  let apod = [];
+  try {
+    const got = await Promise.all(parseApod(await get("https://science.nasa.gov/feed/apod-basic/", { accept: "application/rss+xml, */*", ua: UA_PREVIEW })).slice(0, 3).map(sized));
+    apod = got.filter(Boolean);
+  } catch (e) { log(`    astronomy picture: ${e.message}`); }
+  apod = keep(apod, prev?.apod, (a, b) => a.date === b.date);
+  log(`    astronomy picture: ${apod[0] ? `${apod[0].date} ${apod[0].title}` : "none"}`);
+
+  let chess = [];
+  try { chess = [await readPuzzle()]; } catch (e) { log(`    chess puzzle: ${e.message}`); }
+  chess = keep(chess, prev?.chess, (a, b) => a.date === b.date || a.id === b.id);
+  log(`    chess puzzle: ${chess[0] ? `${chess[0].date} #${chess[0].id}` : "none"}`);
+
   // Kept in the order the page should print them.
   const ordered = Object.fromEntries(COMICS.filter(c => comics[c.id]).map(c => [c.id, comics[c.id]]));
-  return { generatedAt: new Date().toISOString(), comics: ordered, words };
+  return { generatedAt: new Date().toISOString(), comics: ordered, words, apod, chess };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
