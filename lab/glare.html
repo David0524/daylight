@@ -19,7 +19,7 @@
   canvas { display: block; width: 100%; }
   #room { aspect-ratio: 4 / 3; touch-action: none; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  #eye { aspect-ratio: 9 / 16; background: #000; }
+  #eye, #eye2 { aspect-ratio: 9 / 16; background: #000; }
   #spot { image-rendering: pixelated; aspect-ratio: 3 / 4; background: #000; }
   .cap { padding: 8px 14px 12px; color: var(--mute); font-size: 12.5px; }
   .controls { padding: 4px 14px 14px; display: grid; gap: 10px; }
@@ -69,18 +69,23 @@
     <div class="panel"><h2>The room</h2><canvas id="room"></canvas>
       <div class="cap">Yellow: the light's real path, lamp to glass to eye. Blue ring: where the app's camera guess puts it. Green cone: what the front camera sees.</div></div>
     <div class="pair">
-      <div class="panel"><h2>What your eye sees</h2><canvas id="eye"></canvas>
+      <div class="panel"><h2>Left eye</h2><canvas id="eye"></canvas>
         <div class="legend" id="legend" hidden>
           <span><i style="background:#3f9f4f"></i>7:1 and up</span><span><i style="background:#c9c23c"></i>4.5–7</span><span><i style="background:#e08a3a"></i>3–4.5</span><span><i style="background:#c43a2a"></i>under 3</span></div>
       </div>
-      <div class="panel"><h2>What the guard sees</h2><canvas id="spot" width="36" height="48"></canvas>
-        <div class="cap">The camera as the app reads it: 36 by 48 cells of brightness, no colour, no picture kept. Red: the lamp it found.</div></div>
+      <div class="panel"><h2>Right eye</h2><canvas id="eye2"></canvas></div>
     </div>
+    <div class="panel"><h2>What the guard sees</h2><canvas id="spot" width="36" height="48" style="max-width:180px;margin:0 auto"></canvas>
+      <div class="cap">The camera as the app reads it: 36 by 48 cells of brightness, no colour, no picture kept. Red: the lamp it found.</div></div>
   </div>
 
   <div class="views">
     <div class="panel"><h2>Set the scene</h2>
       <div class="controls">
+        <div class="seg" id="place">
+          <button data-p="room" aria-pressed="true">Room, lamp</button>
+          <button data-p="sun" aria-pressed="false">Outdoors, bright day</button>
+        </div>
         <label>Phone tilt <input type="range" id="pitch" min="5" max="85" value="38"><output></output></label>
         <label>Phone turn <input type="range" id="yaw" min="-40" max="40" value="0"><output></output></label>
         <label>Lamp across <input type="range" id="lx" min="-200" max="200" value="0"><output></output></label>
@@ -100,6 +105,8 @@
             <button data-s="none" aria-pressed="false">Nothing</button>
             <button data-s="lens" aria-pressed="true">Contrast lens</button>
             <button data-s="hdr" aria-pressed="false">Lens + HDR white</button>
+            <button data-s="cancelA" aria-pressed="false">Cancel (left eye)</button>
+            <button data-s="cancelAB" aria-pressed="false">Cancel (both eyes)</button>
           </div>
         </div>
         <div>
@@ -163,7 +170,8 @@ for (const id of Object.keys(fmt)) {
   el.addEventListener("input", () => { read(); update(); });
   read();
 }
-let strategy = "lens", mode = 0;
+let strategy = "lens", mode = 0, place = "room";
+for (const b of $("place").children) b.onclick = () => { place = b.dataset.p; for (const c of $("place").children) c.setAttribute("aria-pressed", c === b); update(); };
 for (const b of $("strategy").children) b.onclick = () => { strategy = b.dataset.s; for (const c of $("strategy").children) c.setAttribute("aria-pressed", c === b); update(); };
 for (const b of $("mode").children) b.onclick = () => { mode = +b.dataset.m; for (const c of $("mode").children) c.setAttribute("aria-pressed", c === b); $("legend").hidden = mode !== 1; update(); };
 
@@ -208,6 +216,8 @@ const screenMat = new THREE.ShaderMaterial({
     uHaze: { value: 0 }, uHazeL: { value: 0 }, uImg: { value: new THREE.Vector3() }, uImgOn: { value: 0 },
     uVeilE: { value: 0 }, uLens: { value: new THREE.Vector3() }, uLensOn: { value: 0 }, uLensR: { value: 2.5 },
     uBoost: { value: 1 }, uMode: { value: 0 }, uExpose: { value: 1 },
+    uHead: { value: new THREE.Vector3() }, uHeadL: { value: 20 }, uSky: { value: 0 },
+    uCancel: { value: 0 }, uEyeA: { value: new THREE.Vector3() }, uEyeB: { value: new THREE.Vector3() }, uCancelMix: { value: 0 },
   },
   vertexShader: `
     varying vec2 vUv; varying vec3 vW;
@@ -215,6 +225,28 @@ const screenMat = new THREE.ShaderMaterial({
   fragmentShader: `
     uniform sampler2D uPage; uniform vec3 uEye, uN, uLamp, uImg, uLens;
     uniform float uLampR, uLampL, uCeilL, uWallL, uF0, uNits, uHaze, uHazeL, uImgOn, uVeilE, uLensOn, uLensR, uBoost, uMode, uExpose;
+    uniform vec3 uHead, uEyeA, uEyeB; uniform float uHeadL, uSky, uCancel, uCancelMix;
+    // What the glass reflects, at point p, to an eye at e: the lamp, the
+    // reader's own head, or the room (outdoors: a sky brightest overhead,
+    // the ground below).
+    float reflected(vec3 e, vec3 p) {
+      vec3 v = normalize(p - e);
+      float c = max(dot(-v, uN), 0.);
+      float F = uF0 + (1. - uF0) * pow(1. - c, 5.);
+      vec3 rd = reflect(v, uN);
+      vec3 oc = p - uLamp;
+      float b = dot(oc, rd), h = b * b - (dot(oc, oc) - uLampR * uLampR);
+      float lampHit = step(0., h) * step(0., -b - sqrt(max(h, 0.)));
+      vec3 oh = p - uHead;
+      float bh = dot(oh, rd), hh = bh * bh - (dot(oh, oh) - 81.);
+      float headHit = step(0., hh) * step(0., -bh - sqrt(max(hh, 0.)));
+      float env = uSky > .5
+        ? mix(uWallL, uCeilL, smoothstep(-.05, .6, rd.y))
+        : (rd.y > 0. ? uCeilL : uWallL);
+      env = mix(env, uHeadL, headHit);
+      env = mix(env, uLampL, lampHit);
+      return F * env;
+    }
     varying vec2 vUv; varying vec3 vW;
     vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
     void main() {
@@ -227,18 +259,23 @@ const screenMat = new THREE.ShaderMaterial({
       float w = uLensOn * (1. - smoothstep(uLensR * .45, uLensR, r));
       paper = mix(paper, uNits * uBoost, w);
       ink = mix(ink, 0., w);
+      // Active cancellation: the screen gives out less light where the
+      // glass reflects more, as reckoned for one eye (A), the other (B),
+      // or both halfway.
+      if (uCancel > .5) {
+        float rc = mix(reflected(uEyeA, vW), .5 * (reflected(uEyeA, vW) + reflected(uEyeB, vW)), uCancelMix);
+        // Keep the page's own light at least the room's even reflection
+        // below paper, so a uniform veil is left alone and only its shape
+        // is taken away.
+        float floorR = uF0 * (uSky > .5 ? uWallL : uCeilL);
+        float cut = max(rc - floorR, 0.);
+        paper = max(paper - cut, 0.); ink = max(ink - cut, 0.);
+      }
       float emit = mix(ink, paper, t);
-      // The glass reflects as glass does: about 4% face on, more at a
-      // slant (Schlick's Fresnel).
       vec3 v = normalize(vW - uEye);
-      float c = max(dot(-v, uN), 0.);
-      float F = uF0 + (1. - uF0) * pow(1. - c, 5.);
-      vec3 rd = reflect(v, uN), oc = vW - uLamp;
-      float b = dot(oc, rd), h = b * b - (dot(oc, oc) - uLampR * uLampR);
-      float hit = step(0., h) * step(0., -b - sqrt(max(h, 0.)));
-      float env = mix(rd.y > 0. ? uCeilL : uWallL, uLampL, hit);
-      // A hazed (matte) glass spreads the lamp's sharp image into a glow.
-      float refl = F * mix(env, mix(rd.y > 0. ? uCeilL : uWallL, uHazeL, 1.) , uHaze);
+      float refl = reflected(uEye, vW);
+      // A hazed (matte) glass spreads the sharp images into a glow.
+      refl = mix(refl, uF0 * mix(uSky > .5 ? .5 * (uCeilL + uWallL) : uCeilL, uHazeL, .5), uHaze);
       // The veil: light from a bright reflection scattered in the eye
       // (Stiles-Holladay), falling off as the square of the angle from it.
       float veil = 0.;
@@ -293,11 +330,13 @@ scene.add(cone);
 
 const roomR = new THREE.WebGLRenderer({ canvas: $("room"), antialias: true });
 const eyeR = new THREE.WebGLRenderer({ canvas: $("eye"), antialias: true });
+const eyeR2 = new THREE.WebGLRenderer({ canvas: $("eye2"), antialias: true });
 const roomCam = new THREE.PerspectiveCamera(45, 4 / 3, 1, 3000);
 roomCam.position.set(150, 190, 140);
 const orbit = new OrbitControls(roomCam, $("room"));
 orbit.target.set(0, 140, -30); orbit.enableDamping = true;
 const eyeCam = new THREE.PerspectiveCamera(32, 9 / 16, 1, 3000);
+const eyeCam2 = new THREE.PerspectiveCamera(32, 9 / 16, 1, 3000);
 // The front camera's view, rendered small and read back as the app reads
 // its camera.
 const SPOT_W = 36, SPOT_H = 48;
@@ -307,7 +346,7 @@ const spotPx = new Uint8Array(SPOT_W * SPOT_H * 4);
 const spotG = $("spot").getContext("2d");
 
 function resize() {
-  for (const [r, c, cam] of [[roomR, $("room"), roomCam], [eyeR, $("eye"), eyeCam]]) {
+  for (const [r, c, cam] of [[roomR, $("room"), roomCam], [eyeR, $("eye"), eyeCam], [eyeR2, $("eye2"), eyeCam2]]) {
     const w = c.clientWidth, h = c.clientHeight;
     r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(w, h, false);
     cam.aspect = w / h; cam.updateProjectionMatrix();
@@ -444,6 +483,20 @@ function update() {
   U.uLensR.value = SCREEN_W * 0.72 / 2;
   U.uBoost.value = strategy === "hdr" ? 2.5 : 1;
   U.uMode.value = mode; U.uExpose.value = strategy === "hdr" ? 2.5 : 1;
+  // Outdoors: a sky of about 8000 nits overhead, ground and trees about
+  // 1500, the reader's face in the sun about 3000 (or its shadow side
+  // towards the glass, about 600); no lamp.
+  const sun = place === "sun";
+  U.uSky.value = sun ? 1 : 0;
+  U.uCeilL.value = sun ? 8000 : 60; U.uWallL.value = sun ? 1500 : 25; U.uHeadL.value = sun ? 600 : 20;
+  if (sun) U.uLampL.value = 0;
+  lamp.visible = !sun; cord.visible = !sun;
+  U.uHead.value.copy(F.eye).add(new THREE.Vector3(0, 2, 8));
+  const eL = F.eye.clone().addScaledVector(F.r, -3.15), eR = F.eye.clone().addScaledVector(F.r, 3.15);
+  U.uEyeA.value.copy(eL); U.uEyeB.value.copy(eR);
+  U.uCancel.value = strategy.startsWith("cancel") ? 1 : 0; U.uCancelMix.value = strategy === "cancelAB" ? 1 : 0;
+  if (strategy.startsWith("cancel")) U.uLensOn.value = 0;
+  window.EYES = { eL, eR };
 
   // Read out.
   const err = g && F.trueLocal ? Math.hypot(g.x - F.trueLocal.x, g.y - F.trueLocal.y) : null;
@@ -472,12 +525,20 @@ function update() {
   $("readout").innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("");
 
   // The eye's view.
-  eyeCam.position.copy(F.eye); eyeCam.up.copy(F.u); eyeCam.lookAt(F.O);
+  eyeCam.position.copy(window.EYES.eL); eyeCam.up.copy(F.u); eyeCam.lookAt(F.O);
+  eyeCam2.position.copy(window.EYES.eR); eyeCam2.up.copy(F.u); eyeCam2.lookAt(F.O);
   render();
+}
+// Each eye's view is rendered with the glass's light worked out for that eye.
+function renderEyes() {
+  const U = screenMat.uniforms, keep = U.uEye.value.clone();
+  U.uEye.value.copy(window.EYES.eL); eyeR.render(scene, eyeCam);
+  U.uEye.value.copy(window.EYES.eR); eyeR2.render(scene, eyeCam2);
+  U.uEye.value.copy(keep);
 }
 function render() {
   roomR.render(scene, roomCam);
-  eyeR.render(scene, eyeCam);
+  renderEyes();
 }
 function loop() { orbit.update(); roomR.render(scene, roomCam); requestAnimationFrame(loop); }
 
@@ -578,7 +639,7 @@ document.getElementById("hdrStart").onclick = () => {
 };
 resize(); update(); loop();
 // The eye's view only changes with the scene.
-setInterval(() => eyeR.render(scene, eyeCam), 500);
+setInterval(renderEyes, 500);
 window.LAB = { P, update, frame };
 </script>
 </body>
