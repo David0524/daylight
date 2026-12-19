@@ -243,6 +243,10 @@ same page. In the paper:
 - Gestures stand in where a phone can be more like a paper than a static
   page can:
   - **Pull down** puts the paper down: it slides away over Today.
+  - **Tap the page number** (bottom right) for a little contents: one line
+    per section with the page it starts on; tap anywhere else to put it away.
+  - **Tapping back** never opens a story by accident: the left edge only
+    ever turns back, and a tap right after a turn the same way turns again.
   - **Press and hold** a story (its text, headline or brief) to clip it
     into Saved, with a dashed cut line around it; hold again to take it out.
     A right click does the same with a mouse.
