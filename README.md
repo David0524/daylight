@@ -297,13 +297,15 @@ same page. In the paper:
   and forth, shake it: it follows with a little lag. Fling it and it
   billows; let it go and it springs over or falls back, and a page in the
   air can be caught again. Turning back, the last page comes over with its
-  roll under your finger. Taps, keys and the contents turn pages the same
-  way, only quicker. How it's done: the sheet is cut into strips laid on a
-  roll (a cone when it's taken by a corner, as in the published page-curl
-  models), placed in 3-D and seen in perspective, lit from the upper left.
-  Each strip is a copy of the page drawn once into a layer of its own and
-  only moved after, so a turn costs the phone almost nothing but moving
-  pictures. Reduced motion turns it off.
+  roll under your finger. Taps, keys and the contents skip the show and go
+  straight to the page. How it's done: the sheet is cut, once, into 24
+  narrow upright strips, each a copy of the page seen through a slot, and
+  every frame each is laid on the chord of its own stretch of the sheet
+  (flat, round the roll, or lying back over), placed in 3-D and seen in
+  perspective, lit from the upper left. Nothing is drawn again during a
+  turn and the strips are never restacked, so a turn costs the phone only
+  moving pictures. The fold runs up and down the page, as on a newspaper
+  held at its fold. Reduced motion turns it off.
 
   **Newsprint physics.** Let go of, the page is a real broadsheet page in
   SI units: 45 g/m² newsprint, 75 µm thick, about 3 GPa stiff, 30 cm wide.
@@ -317,12 +319,11 @@ same page. In the paper:
   paper does. Moving fast, the air's push opens the roll; the roll rings at
   the sheet's first bending mode (about 4.6 Hz); it lands on a cushion of
   air that gives back 15% of its speed, and the haptic tick is as hard as
-  the landing. A turn asked for by a tap or a key is a hand lifting the
-  page past upright and letting it fall.
+  the landing.
 
   **It keeps up with the phone.** Each turn times its own frames. A phone
   that draws two turns in a row slower than about 40 frames a second is
-  stepped down to a roll cut half as finely, and then to a plain change of
+  stepped down to a roll cut half as finely (12 strips), and then to a plain change of
   page, for a week. Add `#turnstats` to the address to see how each turn
   drew.
 
