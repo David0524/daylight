@@ -280,11 +280,6 @@
          off towards every edge and into the corners, a little warmer, as a
          light guide's does. Until it is drawn, a small etched tile stands
          in;
-       · the anti-glare sparkle: one-pixel glints that come and go with the
-         tilt, as on etched glass;
-       · the room light: a broad soft light on the matte surface, shifted
-         as the phone tilts, as a diffuse sheet brightens and dims with its
-         angle to the lamp;
        · the warm light: amber over the whole screen, rising in the evening
          and falling by morning, as a Kindle's warmth schedule does. */
   .matte-surface { display: none; }
@@ -319,26 +314,6 @@
       var(--paper-grain, none) 0 0 / var(--paper-grain-size, auto),
       var(--paper-floc, none) 0 0 / var(--paper-floc-size, auto);
   }
-  /* The tilt's light and sparkle are there only while the phone reports
-     its tilt: held still they would add nothing the etch has not got. */
-  .eink-light, .eink-glint { display: none; }
-  .matte-surface.tilting .eink-light, .matte-surface.tilting .eink-glint { display: block; }
-  .eink-light {
-    /* A little larger than the screen, so the tilt never shows its edge,
-       and no larger: a layer of twice the screen each way held four
-       screens' worth of pixels to blend. */
-    position: absolute; left: -15%; top: -15%; width: 130%; height: 130%;
-    background:
-      radial-gradient(ellipse 58% 46% at 34.6% 31.5%, oklch(99% 0.01 85 / 0.075), oklch(99% 0.01 85 / 0) 100%),
-      radial-gradient(ellipse 92% 85% at 50% 50%, oklch(0% 0 0 / 0) 55%, oklch(25% 0.02 60 / 0.07) 100%);
-    transform: translate3d(var(--tilt-x, 0px), var(--tilt-y, 0px), 0);
-    will-change: transform;
-  }
-  /* The anti-glare sparkle: an etched surface scatters light into tiny
-     glints that come and go as the phone tilts. One set of one-pixel
-     glints is drawn into the etch and always there; a second set fades in
-     and out with the tilt. */
-  .eink-glint { position: absolute; inset: 0; opacity: var(--glint-a, 0.5); background-size: var(--glint-size, 170px) var(--glint-size, 170px); }
   /* Ink that sits in the page: a hair heavier, its edge a little spread,
      as type on e-paper is. */
   body.matte .phone {
@@ -2236,7 +2211,7 @@
     <div class="np-hint" id="npHint" hidden>Tap the right side to turn the page, the left to go back, the top for sections.<br>Pull down to put the paper down · hold a story to clip it</div>
   </div>
 
-  <div class="matte-surface" id="matteSurface" aria-hidden="true"><div class="eink-light" id="einkLight"></div><div class="eink-glint"></div></div>
+  <div class="matte-surface" id="matteSurface" aria-hidden="true"></div>
 </div>
 
 <script>
@@ -2636,7 +2611,6 @@ document.addEventListener("copy", (e) => {
 // and light guide never change. The work is done off the main thread.
 const eink = (() => {
   const surface = document.getElementById("matteSurface");
-  const light = document.getElementById("einkLight");
   if (!surface) return { wake() {} };
 
   // W, H in device pixels; d is device pixels to the CSS pixel. Tone is the
@@ -2776,28 +2750,6 @@ const eink = (() => {
     } catch { setTimeout(here, 0); }
   }
 
-  // The glint tile: 512 device pixels square, sparse one-pixel glints of
-  // warm white, a few with a fainter neighbour, so that it reads as
-  // sparkle rather than a pattern.
-  function glints() {
-    const d = window.devicePixelRatio || 1, N = 512;
-    let s = 0x1b873593;
-    const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
-    const urls = [0].map(() => {
-      const c = document.createElement("canvas"); c.width = c.height = N;
-      const g = c.getContext("2d"), img = g.createImageData(N, N), px = img.data;
-      for (let i = 0; i < N * N * 0.0035; i++) {
-        const x = (rnd() * N) | 0, y = (rnd() * N) | 0, a = 40 + rnd() ** 2 * 150;
-        const put = (xx, yy, aa) => { const o = (((yy + N) % N) * N + ((xx + N) % N)) * 4; px[o] = 255; px[o + 1] = 253; px[o + 2] = 246; px[o + 3] = Math.max(px[o + 3], aa); };
-        put(x, y, a);
-        if (rnd() < 0.3) put(x + (rnd() < 0.5 ? 1 : 0), y + (rnd() < 0.5 ? 1 : -1), a * 0.45);
-      }
-      g.putImageData(img, 0, 0);
-      return c.toDataURL("image/png");
-    });
-    surface.style.setProperty("--glint-size", `${N / d}px`);
-    surface.querySelectorAll(".eink-glint").forEach((el, i) => { el.style.backgroundImage = `url(${urls[i]})`; });
-  }
   // ── The paper: three tiles drawn on the device, in a worker where it
   // can draw, laid under the words (see .paper-sheet), in the ink of each
   // paper that has a grain: the Day sheet's and the night's (Dim, Dark).
@@ -2969,7 +2921,7 @@ const eink = (() => {
     for (const c of scrollArea.children) if (c !== sheet) ro.observe(c);
   }
 
-  let glintsDrawn = false;
+  let screenDrawn = false;
 
   // The print screen: a 45-degree lattice of dots, one every two CSS
   // pixels across and down, a dot at each corner and one in the middle,
@@ -3021,56 +2973,6 @@ const eink = (() => {
   let resizeTimer = 0;
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(etch, 350); });
 
-  // ── Room light, following the phone's tilt. Held back to a few percent
-  // of the screen and eased, so it is felt more than seen.
-  let tiltOn = false, tx = 0, ty = 0, gx = 0, gy = 0, base = null, raf = 0;
-  function onTilt(e) {
-    if (e.beta == null || e.gamma == null || document.hidden || !document.body.classList.contains("matte")) return;
-    // Turned on its side, the phone's tilts swap over.
-    const turn = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
-    let b = e.beta, g = e.gamma;
-    if (turn === 90) [b, g] = [-g, b];
-    else if (turn === -90 || turn === 270) [b, g] = [g, -b];
-    if (!base || base.turn !== turn) base = { b, g, turn };
-    // Drift the rest position towards however the phone is being held.
-    base.b += (b - base.b) * 0.004; base.g += (g - base.g) * 0.004;
-    const clamp = (v) => Math.max(-25, Math.min(25, v));
-    gx = clamp(g - base.g) / 25; gy = clamp(b - base.b) / 25;
-    surface.classList.add("tilting");
-    if (!raf) raf = requestAnimationFrame(step);
-  }
-  function step() {
-    raf = 0;
-    tx += (gx - tx) * 0.12; ty += (gy - ty) * 0.12;
-    const w = surface.clientWidth, h = surface.clientHeight;
-    light.style.setProperty("--tilt-x", `${(-tx * w * 0.09).toFixed(1)}px`);
-    light.style.setProperty("--tilt-y", `${(-ty * h * 0.06).toFixed(1)}px`);
-    // Glints swap well within a few degrees of tilt, as real sparkle does.
-    surface.style.setProperty("--glint-a", (0.5 + 0.5 * Math.sin((tx * 3.1 + ty * 2.3) * Math.PI)).toFixed(3));
-    if (Math.abs(gx - tx) > 0.002 || Math.abs(gy - ty) > 0.002) raf = requestAnimationFrame(step);
-  }
-  function startTilt() {
-    if (tiltOn || typeof DeviceOrientationEvent === "undefined") return;
-    tiltOn = true;
-    window.addEventListener("deviceorientation", onTilt, { passive: true });
-  }
-  // iOS asks once, and only from a tap: when Day is chosen, or, if it was
-  // allowed before, the first tap of a later visit.
-  function askTilt() {
-    if (typeof DeviceOrientationEvent === "undefined") return;
-    if (typeof DeviceOrientationEvent.requestPermission !== "function") return startTilt();
-    DeviceOrientationEvent.requestPermission()
-      .then(r => { DB.set("tilt", r); if (r === "granted") startTilt(); })
-      .catch(() => {});
-  }
-  if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission !== "function") startTilt();
-  else if (DB.get("tilt", "") === "granted") {
-    document.addEventListener("pointerup", function once() {
-      document.removeEventListener("pointerup", once);
-      if (document.body.classList.contains("matte")) askTilt();
-    });
-  }
-
   // ── Warm light: none through the day, rising from late afternoon to its
   // fullest by ten at night, falling away again from five to eight.
   function warmth() {
@@ -3101,9 +3003,8 @@ const eink = (() => {
       paper(); sizeSheet();
       if (!document.body.classList.contains("matte")) return;
       hyphenateReader(document.getElementById("viewReader"));
-      if (!glintsDrawn) { glintsDrawn = true; setTimeout(() => { glints(); printScreen(); }, 30); }
+      if (!screenDrawn) { screenDrawn = true; setTimeout(printScreen, 30); }
       requestAnimationFrame(() => setTimeout(etch, 60));
-      if (fromTap) askTilt();
     },
   };
 })();
@@ -11384,7 +11285,11 @@ const PAPER = (() => {
     // stepped down (see judge); a step down is forgotten after a week, in
     // case it was the battery saver and not the phone.
     const LEVELS = [1, 0];
-    let level = (() => { const v = DB.get("turnLevel3", null); return v && Date.now() - v.t < 7 * 864e5 ? Math.min(LEVELS.length - 1, Math.max(0, v.l | 0)) : 0; })();
+    // Stepped down only for the visit, never remembered: a slow spell (the
+    // phone busy, hot, saving power) is not the phone, and a curl turned off
+    // for good on its account was a curl gone for a week.
+    let level = 0;
+    try { localStorage.removeItem("turnLevel3"); } catch {}
     let strikes = 0, stats = null;
     const plain = () => reduce.matches || LEVELS[level] === 0 || glDead;
     const PI = Math.PI;
@@ -11868,7 +11773,7 @@ const PAPER = (() => {
     };
     const loadMirror = () => mirrorP ||= fetch(`${FEED_DATA_BASE}/mirror.json`, { cache: "no-cache" })
       .then(r => (r.ok ? r.json() : {})).then(m => { mirror = m || {}; }).catch(() => { mirror = {}; });
-    let watching = false, scrollT = 0;
+    let watching = false, scrollT = 0, snapping = false;
     let idle = 0;
     function prepare() {
       clearTimeout(idle);
@@ -11902,7 +11807,9 @@ const PAPER = (() => {
         if (!pg) return;
         const k = Math.min(devicePixelRatio || 1, 2, g.max / Math.max(1, pg.offsetHeight));
         let shot = null;
+        snapping = true;
         try { shot = await SNAP.take(pg, k, mirrorOf); } catch (e) { console.warn("page turn: no picture", e); }
+        finally { snapping = false; }
         if (!shot || !G || st || pagesEl().classList.contains("setting")) { idle = setTimeout(step, 400); return; }
         if (!pages.includes(pg)) return;
         const gl = G.gl;
@@ -12066,6 +11973,7 @@ const PAPER = (() => {
       if (!st) return;
       const s = st;
       if (last && !document.hidden) s.dts.push(now - last);
+      if (snapping) s.snapped = true;
       const dt = Math.min(1 / 30, Math.max(1 / 240, (now - (last || now)) / 1000 || 1 / 60));
       last = now;
       const steps = 8, h = dt / steps, px = s.W / NEWS.L;    // pixels to the metre, at the page's real size
@@ -12189,18 +12097,19 @@ const PAPER = (() => {
       prepare();
     }
     // How the turn drew: its frames, less the first few (the sheet being
-    // taken up). Two turns running slower than about 40 frames a second
-    // step the device down a level, for good (see LEVELS).
+    // taken up). Three slow turns running (slower than about 35 frames a
+    // second) put the curl away for the rest of the visit (see LEVELS).
     function judge(s) {
       const d = s.dts.slice(3).sort((a, b) => a - b);
-      if (d.length < 8) return;
+      // A turn drawn while a page's picture was being taken is the picture's
+      // slowness, not the turn's: not counted.
+      if (d.length < 8 || s.snapped) return;
       const med = d[d.length >> 1], p90 = d[Math.floor(d.length * 0.9)];
       const slow = med > 28 || p90 > 60;
       strikes = slow ? strikes + 1 : 0;
       stats = { med: Math.round(med * 10) / 10, p90: Math.round(p90 * 10) / 10, frames: d.length, level };
       if (strikes >= 3 && level < LEVELS.length - 1) {
         level++; strikes = 0;
-        DB.set("turnLevel3", { l: level, t: Date.now() });
         for (const r of rigs.values()) drop(r);
         rigs.clear();
       }

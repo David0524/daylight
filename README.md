@@ -328,7 +328,9 @@ same page. In the paper:
 
   **It keeps up with the phone.** Each turn times its own frames. A phone
   that draws three turns in a row slower than about 35 frames a second is
-  stepped down to a plain change of page, for a week. Add `#turnstats` to the address to see how each turn
+  stepped down to a plain change of page for the rest of that visit (never
+  remembered, and turns drawn while a page's picture was being taken don't
+  count). Add `#turnstats` to the address to see how each turn
   drew.
 
   References: Liesaputra & Witten's survey of page-turning models
