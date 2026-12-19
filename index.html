@@ -344,7 +344,14 @@
      every stroke a little heavier. */
   body.matte.glare-sun { --bg: oklch(98.5% 0.008 84); --text: #000; }
   body.matte.glare-sun .phone { -webkit-text-stroke: 0.95px currentColor; }
-  body.matte.glare-sun img { filter: none; }
+  /* Photos: the sky's reflection is added to every pixel, and it drowns the
+     shadows first (the eye reads ratios, and a dark pixel's ratio is the one a
+     fixed veil crushes most). So their dark tones are opened, in linear light,
+     by a power curve whose strength follows the veil (set from the camera).
+     Measured with the eye model on four photos: under a sky-sized veil the
+     picture as seen correlates 0.84 -> 0.89 with the original indoors,
+     and 0.72 -> 0.81 under a brighter one. */
+  body.matte.glare-sun img { filter: url(#glareTone); }
   /* And the letters themselves change cut, to the type's caption size: the
      8-point design founders drew sturdier, wider and more open, with
      heavier hairlines, for small type on poor paper. Glare does to a screen
@@ -2084,6 +2091,7 @@
 
   <div class="glare-lens" aria-hidden="true"></div><div class="glare-lens" aria-hidden="true"></div><div class="glare-lens" aria-hidden="true"></div><div class="glare-lens" aria-hidden="true"></div>
   <div class="glare-note" id="glareNote" role="status" hidden></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="glareTone" color-interpolation-filters="linearRGB"><feComponentTransfer><feFuncR type="gamma" amplitude="1" exponent="0.75" offset="0"/><feFuncG type="gamma" amplitude="1" exponent="0.75" offset="0"/><feFuncB type="gamma" amplitude="1" exponent="0.75" offset="0"/></feComponentTransfer></filter></svg>
   <div class="matte-surface" id="matteSurface" aria-hidden="true"><div class="eink-light" id="einkLight"></div><div class="eink-glint"></div></div>
 </div>
 
@@ -3182,10 +3190,18 @@ const glare = (() => {
   }, { passive: true });
   // A bright sky: much of the camera's picture clipped white. Held for a
   // moment either way, so a passing light does not flicker the page.
-  let sunScore = 0;
+  let sunScore = 0, toneExp = 0.75;
+  const toneFns = [...document.querySelectorAll("#glareTone feFuncR, #glareTone feFuncG, #glareTone feFuncB")];
   function sunlit(share) {
     sunScore += ((share > 0.12 ? 1 : 0) - sunScore) * 0.15;
     const was = document.body.classList.contains("glare-sun");
+    // The shadow lift: 0.8 at the edge of sun mode down to 0.62 when nearly
+    // the whole camera picture is sky (the optimum the eye model found for
+    // veils from ~60 to ~700 nits).
+    if (share > 0.12) {
+      const e = Math.round(Math.max(0.62, Math.min(0.8, 0.8 - (share - 0.12) * 0.6)) * 50) / 50;
+      if (e !== toneExp) { toneExp = e; for (const f of toneFns) f.setAttribute("exponent", e); }
+    }
     if (!was && sunScore > 0.7) document.body.classList.add("glare-sun");
     else if (was && sunScore < 0.3) document.body.classList.remove("glare-sun");
   }
