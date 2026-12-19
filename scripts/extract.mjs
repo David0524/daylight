@@ -76,6 +76,10 @@ export const SITES = {
            /^[A-Z][\w.'’ -]{2,60} contributed reporting\b/, /^(Produced|Graphics|Photographs|Video) by\b/,
            /^(Read by|Narration produced by|Engineered by|Audio produced by|Original music by)\b/],
   },
+  // Each essay opens with a one-sentence note on its author.
+  "noemamag.com": {
+    skip: [/^[A-Z][\w.'’ -]{2,60} (is|was) (a|an|the) [^.]{0,220}\.$/],
+  },
   // Every other user agent times out from a runner; Bing's crawler is answered.
   "washingtonpost.com": {
     routes: ["direct", "jina"],
@@ -286,6 +290,26 @@ const JUNK = [
   /^[A-Z]{2,6}(\/[A-Z]{2,6})+$/,                              // wire credits: "CBS/AFP"
   /^[A-Z][a-z]+ \d{1,2}, \d{4}\s*\d{1,2}:\d{2}\s*[AP]M( [A-Z]{2,4})?$/,   // "October 4, 20268:29 AM ET"
   /^\d{1,2}:\d{2} [AP]M [A-Z]{2,4} · /,                       // "1:31 PM PDT · October 4, 2026"
+  /^save this (article|story) to read it later\.?$/i,            // New York magazine's save button
+  /^find this story in your account.s .saved for later. section\.?$/i,
+  /^•?\s*looking for more\? sign up for\b/i,
+  /^if you like this article, please (subscribe|donate|leave)\b/i,  // n+1's tip jar
+  /^this article was (reprinted|republished) (on|in) [\w.]{3,40}\.?$/i,
+  /^this article appears in the [a-z]+ issue\. subscribe now\.?$/i,
+  /^\d{1,3} min(ute)? read$/i,                                   // Esquire's reading time
+  /^read more of the greatest esquire stories\b/i,
+  /^propublica is a nonprofit newsroom that investigates abuses of power\b/i,
+  /\bsubmit a letter to the editor at\b/i,
+  /^\[?also available as (a )?podcast\b/i,
+  /^this material remains under copyright\b/i,
+  /^introduction$/i,                                             // Quanta's first heading, as a line
+  /\bwe(’|')re on spotify too\.?$/i,                             // a podcast's sign-off
+  /^if you liked this essay, you(’|')ll love reading\b/i,          // The Point's print pitch
+  /^more: [\w ,&-]{1,60}$/i,                                     // Asterisk's topic tags
+  /^[A-Z][\w.'’ -]{2,40} \| [A-Z][\w ]{2,40}$/,                   // "Jane Doe | Editorial intern"
+  /"(buttonText|signalUsername)":/,                               // a widget's settings as text
+  // A one-line author bio: "Joe Zadeh is a contributing writer for Noema based in Newcastle."
+  /^[A-Z][\w.'’-]+( [A-Z][\w.'’-]+){1,3} is an? (contributing |staff |senior )?(writer|editor|columnist)\b[^.]{0,80}\.$/,
 ];
 
 // Headings of the page's own boxes of other stories. Skipped, never taken as
@@ -296,6 +320,9 @@ const SECTION_HEADS = [
 
 // Everything from one of these on is after the article.
 const TERMINATORS = [
+  /^more great wired stories$/i,                                // Wired's list of other stories
+  /^the story you just read was made possible by our readers\b/i,  // ProPublica's appeal
+  /^listen to this story and more features from\b/i,            // New York magazine's Audm pitch
   /^citation: .{10,300}\bretrieved \d{1,2} [a-z]+ \d{4}/i,      // phys.org's footer
   /^this document is subject to copyright\b/i,
   /^who'?s behind this story\??$/i,

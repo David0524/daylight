@@ -1203,6 +1203,7 @@
   .deep-card-desc { font-family: var(--text-serif); font-size: 15px; color: var(--sub); line-height: 1.45; }
   .deep-card-meta { margin-top: 2px; }
   .deep-card-readtime { font-family: var(--mono); font-size: 10.5px; color: var(--sub); }
+  .deep-section-note { font-size: 13px; color: var(--sub); margin: 4px 20px 6px; }
 
   #offlineBadge {
     position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 60px);
@@ -2985,6 +2986,7 @@ async function renderDeep() {
   DEEP_LIST.forEach(section => {
     html += `
       <h2 class="section-head">${escHtml(section.section)}</h2>`;
+    if (section.fresh) html += `<p class="deep-section-note">The past three weeks' longest pieces, refreshed every half hour.</p>`;
 
     section.items.forEach(item => {
       const isFeatured = item === featured;
@@ -2997,7 +2999,7 @@ async function renderDeep() {
             <div class="deep-card-title">${escHtml(item.title)}</div>
             <div class="deep-card-desc">${escHtml(item.desc)}</div>
             <div class="deep-card-meta">
-              <span class="deep-card-readtime">${item.mins} min read</span>
+              <span class="deep-card-readtime">${item.mins} min read${item.date ? ` · ${escHtml(new Date(item.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }))}` : ""}</span>
               <span class="deep-card-arrow">→</span>
             </div>
           </div>
