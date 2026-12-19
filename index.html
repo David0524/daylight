@@ -1646,7 +1646,17 @@
   .np-reel {
     display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
     margin: 0 calc(-1 * var(--np-m)); padding: 0 var(--np-m); scroll-padding: 0 var(--np-m);
-    scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x;
+    scrollbar-width: none; touch-action: pan-x;
+  }
+  /* A sliding row is its own layer on iOS, and Safari blends what is in it
+     with that layer alone: the strip multiplied into nothing and kept its
+     white, lit, while the still comics took the sheet's colour. So the
+     sheet's colour is laid right behind the strip, to print into. */
+  .np-reel .np-art { background: var(--bg); isolation: isolate; }
+  body.matte .np-reel .np-art {
+    background: var(--paper-fibres, none) 0 0 / var(--paper-fibres-size, auto),
+                var(--paper-grain, none) 0 0 / var(--paper-grain-size, auto),
+                var(--paper-floc, none) 0 0 / var(--paper-floc-size, auto) var(--bg);
   }
   .np-reel::-webkit-scrollbar { display: none; }
   .np-reel .np-art { margin: 0; }
