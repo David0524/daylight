@@ -12368,8 +12368,13 @@ const PAPER = (() => {
           : inReel ? "none" : "side";
         if (vertical && inReel) inReel = false;
         if (axis === "down") { r.classList.remove("bar-on"); r.classList.add("dragging"); }
-        // With no curl to draw (see LEVELS), a sideways swipe just changes the page.
-        if (axis === "side") axis = TURN.grab(dx < 0 ? 1 : -1, t.clientX, t.clientY, x0, y0) ? "turn" : TURN.plain() || TURN.unready() ? "swipe" : "none";
+        // With no curl to draw (see LEVELS), a sideways swipe just changes the
+        // page. A page whose curl isn't ready yet (just landed on) stays put
+        // under a swipe, and isn't read as a tap either: a tap always turns.
+        if (axis === "side") {
+          axis = TURN.grab(dx < 0 ? 1 : -1, t.clientX, t.clientY, x0, y0) ? "turn" : TURN.plain() ? "swipe" : "none";
+          if (axis === "none") swiped = true;
+        }
       }
       if (axis === "turn") { swiped = true; TURN.move(t.clientX, t.clientY, performance.now()); return; }
       if (axis === "down") {
