@@ -11328,11 +11328,18 @@ const PAPER = (() => {
   // half a second on a phone, all of it forced layout). A newer setting,
   // from a resize or a change of type size, retires an older one mid-way.
   let setGen = 0;
+  let setCount = 0;        // pages in the last finished setting (0 while one is under way)
+  function setKey() {
+    const host = pagesEl();
+    return `${ED.date}|${host.clientWidth}x${host.clientHeight}|${(Math.max(0.9, Math.min(1.16, (Math.min(host.clientWidth, 720) / 390))) * (DB.get("paperScale", 1) || 1)).toFixed(3)}`;
+  }
   const breathe = () => globalThis.scheduler?.yield ? scheduler.yield() : new Promise(r => setTimeout(r, 0));
   async function setEdition() {
     const gen = ++setGen;
     const stale = () => gen !== setGen;
     const host = pagesEl();
+    TURN.reset();
+    setCount = 0;
     host.innerHTML = "";
     host.classList.add("setting");
     pages = []; labels = []; toc = [];
@@ -11444,7 +11451,10 @@ const PAPER = (() => {
     if (inside) inside.innerHTML = insideList(toc.slice(2));
     pages.forEach(p => p.classList.remove("measuring"));
     host.classList.remove("setting");
-    setFor = `${ED.date}|${host.clientWidth}x${host.clientHeight}|${s}`;
+    // The same key open() makes, so opening the paper again doesn't set
+    // every page over again (it never matched: "1" against "1.000").
+    setFor = setKey();
+    setCount = pages.length;
     return true;
   }
 
@@ -11465,7 +11475,7 @@ const PAPER = (() => {
     pages[cur]?.classList.remove("on");
     cur = i;
     pages[cur].classList.add("on");
-    DB.set("paperPage", { date: ED.date, i: cur });
+    DB.set("paperPage", { date: ED.date, i: cur, n: pages.length });
     const r = root();
     r.style.setProperty("--np-p", `${((cur + 1) / pages.length * 100).toFixed(1)}%`);
     const pn = document.getElementById("npBarPage");
@@ -11540,9 +11550,7 @@ const PAPER = (() => {
       return;
     }
     document.getElementById("npPressNo").textContent = `No. ${ED.no}`;
-    const host = pagesEl();
-    const key = `${ED.date}|${host.clientWidth}x${host.clientHeight}|${(Math.max(0.9, Math.min(1.16, (Math.min(host.clientWidth, 720) / 390))) * (DB.get("paperScale", 1) || 1)).toFixed(3)}`;
-    if (setFor !== key) {
+    if (setFor !== setKey()) {
       pressing(true, "Setting the pages", 0.98);
       await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
       if (!await setEdition()) return;
@@ -11551,7 +11559,11 @@ const PAPER = (() => {
     const saved = DB.get("paperPage", null);
     cur = 0;
     pages.forEach(p => p.classList.remove("on"));
-    go(auto || returnTo ? (returnTo ? cur0 : 0) : (saved?.date === ED.date ? saved.i : 0), { quiet: true });
+    // The page kept, moved by as much as the paper has grown or shrunk if it
+    // was set again at another size; the back page only if it was the back.
+    const back = pages.length - 1;
+    const kept = (i, n) => !n || n === pages.length ? Math.min(i, back) : i >= n - 1 ? back : Math.min(back - 1, Math.round(i * pages.length / n));
+    go(auto ? 0 : returnTo ? kept(cur0, cur0n) : saved?.date === ED.date ? kept(saved.i, saved.n) : 0, { quiet: true });
     returnTo = false;
     DB.set("paperOpened", ED.date);
     if (!DB.get("paperHinted", false)) {
@@ -11562,13 +11574,14 @@ const PAPER = (() => {
       setTimeout(() => { h.hidden = true; }, 5000);
     }
   }
-  let cur0 = 0;
+  let cur0 = 0, cur0n = 0;
 
   function close() {
     const r = root();
     if (!r || r.hidden) return;
+    if (TURN.busy()) TURN.done();
     r.hidden = true;
-    r.classList.remove("mini-on");
+    r.classList.remove("mini-on", "bar-on", "contents-on");
     phone.classList.remove("paper-open");
     if (mendPending) { setFor = ""; mendPending = false; }
   }
@@ -11576,8 +11589,9 @@ const PAPER = (() => {
   // A story from the paper opens in the reader; leaving the reader comes
   // back to the same page.
   function readStory(url) {
-    cur0 = cur;
+    cur0 = cur; cur0n = pages.length;
     returnTo = true;
+    if (TURN.busy()) TURN.done();
     root().hidden = true;
     phone.classList.remove("paper-open");
     urlInput.value = url;
@@ -11791,8 +11805,21 @@ const PAPER = (() => {
       const cic = window.cancelIdleCallback || clearTimeout;
       cic(idle);
       idle = ric(() => {
+        // Never while the pages are being set: a copy cut then is of a
+        // half-set page, and is kept, so every later turn of it showed the
+        // wrong page (comics and all) going over.
+        if (pagesEl().classList.contains("setting") || root().hidden) return;
         for (const i of [cur, cur - 1, cur + 1]) if (pages[i]) rig(pages[i]);
       });
+    }
+    // Put down a turn without landing it: the paper is being closed or set
+    // again, so the page it was turning to may no longer be that page.
+    function reset() {
+      (window.cancelIdleCallback || clearTimeout)(idle);
+      cancelAnimationFrame(raf); raf = 0;
+      if (st) { st.leaf.classList.remove("np-leaf"); st.under?.classList.remove("np-under"); }
+      st = null;
+      if (layer) { layer.classList.remove("on"); frame.querySelectorAll(".np-turn-w").forEach(w => w.remove()); }
     }
 
     // ── Light ──
@@ -12176,7 +12203,7 @@ const PAPER = (() => {
       else fly("flat", { x: 2.6 * s.W, y: -0.06 * H });
     }
     return {
-      grab, move, release, flip, prepare,
+      grab, move, release, flip, prepare, reset,
       busy: () => !!st,
       flying: () => !!st && st.mode === "fly",
       dragging: () => !!st && st.mode === "drag",
@@ -12352,9 +12379,24 @@ const PAPER = (() => {
       const seen = (reel.scrollLeft + reel.clientWidth) / reel.scrollWidth;
       reel.parentElement.querySelector(".np-reel-bar")?.style.setProperty("--seen", `${Math.min(100, seen * 100).toFixed(1)}%`);
     }, { capture: true, passive: true });
+    // A tap that changes what is under the finger (the bar or the contents
+    // put up, another page jumped to, a story opened): a second tap close
+    // behind it is the same tap again, not a tap on what appeared, which is
+    // how a double tap at the top closed the paper (the bar's Close came up
+    // under the second tap) or opened a story on the page jumped to. Right
+    // behind a page turn, it is another turn.
+    let lastAct = { t: -1e9, kind: "" };
+    const acted = (kind, at) => { lastAct = { t: at, kind }; };
     r.addEventListener("click", e => {
       if (swiped) { swiped = false; return; }
       const t = e.target;
+      if (!r.classList.contains("zoom-on") && e.timeStamp - lastAct.t < 450) {
+        if (lastAct.kind !== "turn" || r.classList.contains("pressing")) return;
+        if (!t.closest(".np-bar, .np-reel") && !r.classList.contains("contents-on") && !r.classList.contains("mini-on")) {
+          const rc = r.getBoundingClientRect();
+          turn(e.clientX - rc.left < rc.width * 0.33 ? -1 : 1, e.timeStamp); acted("turn", e.timeStamp); return;
+        }
+      }
       if (r.classList.contains("zoom-on")) {
         // A double tap brings the picture in (or back); a single one, held
         // at its own size, puts it down.
@@ -12383,13 +12425,13 @@ const PAPER = (() => {
         if (g) turnTo(Number(g.dataset.goto));
         return;
       }
-      if (act === "mini") { haptic("light"); showMini(); return; }
+      if (act === "mini") { haptic("light"); showMini(); acted("menu", e.timeStamp); return; }
       if (act === "chess") {
         const el = t.closest(".np-chess");
         if (el && t.closest(".np-board")) { haptic("tick"); TURN.forget(el.closest(".np-page")); chessShow(el, (Number(el.dataset.step) + 1) % (ED.chess.steps.length + 1)); return; }
       }
       if (act === "close") { close(); return; }
-      if (act === "contents") { r.classList.contains("contents-on") ? r.classList.remove("contents-on") : showContents(); return; }
+      if (act === "contents") { r.classList.contains("contents-on") ? r.classList.remove("contents-on") : showContents(); acted("menu", e.timeStamp); return; }
       if (act === "size") { cycleSize(); return; }
       if (t.closest(".np-bar")) return;
       if (t.closest(".np-reel")) return;
@@ -12402,22 +12444,23 @@ const PAPER = (() => {
         const dir = x < rect.width * 0.33 ? -1 : 1;
         const paging = !r.classList.contains("bar-on") && y >= rect.height * 0.11 &&
           (x < Math.min(64, rect.width * 0.17) || (e.timeStamp - lastTurn.t < 1000 && lastTurn.dir === dir));
-        if (paging && !r.classList.contains("pressing")) { turn(dir, e.timeStamp); return; }
+        if (paging && !r.classList.contains("pressing")) { turn(dir, e.timeStamp); acted("turn", e.timeStamp); return; }
       }
       const goto = t.closest("[data-goto]");
-      if (goto && goto.dataset.goto !== "") { r.classList.remove("contents-on", "bar-on"); turnTo(Number(goto.dataset.goto)); return; }
+      if (goto && goto.dataset.goto !== "") { r.classList.remove("contents-on", "bar-on"); turnTo(Number(goto.dataset.goto)); acted("jump", e.timeStamp); return; }
       if (r.classList.contains("contents-on")) return;
       const read = t.closest("[data-read]");
       if (read) { readStory(read.dataset.read); return; }
       const z = t.closest("[data-zoom]");
-      if (z) { haptic("light"); zoom(z); return; }
+      if (z) { haptic("light"); zoom(z); acted("zoom", e.timeStamp); return; }
       if (r.classList.contains("pressing")) return;
       // Kindle's zones: the top for the menu, the left edge back, the rest forward.
       const rect = r.getBoundingClientRect();
       const x = e.clientX - rect.left, y = e.clientY - rect.top;
-      if (r.classList.contains("bar-on")) { r.classList.remove("bar-on"); return; }
-      if (y < rect.height * 0.11) { r.classList.add("bar-on"); return; }
+      if (r.classList.contains("bar-on")) { r.classList.remove("bar-on"); acted("menu", e.timeStamp); return; }
+      if (y < rect.height * 0.11) { r.classList.add("bar-on"); acted("menu", e.timeStamp); return; }
       turn(x < rect.width * 0.33 ? -1 : 1, e.timeStamp);
+      acted("turn", e.timeStamp);
     });
     document.addEventListener("keydown", e => {
       if (r.hidden || r.classList.contains("pressing")) return;
@@ -12435,7 +12478,10 @@ const PAPER = (() => {
       if (r.hidden || !ED) return;
       clearTimeout(rt);
       rt = setTimeout(async () => {
-        const frac = pages.length ? cur / pages.length : 0;
+        // Where the reader was, in the last paper finished: a setting still
+        // under way has only some of its pages, which sent this to the end.
+        if (!setCount) return;
+        const frac = cur / setCount;
         pressing(true, "Setting the pages", 0.98);
     const done = await setEdition();
     if (!done) return;
@@ -12452,7 +12498,8 @@ const PAPER = (() => {
     const now = DB.get("paperScale", 1);
     const next = sizes[(sizes.indexOf(now) + 1) % sizes.length] || 1;
     DB.set("paperScale", next);
-    const frac = cur / Math.max(1, pages.length);
+    if (!setCount) return;
+    const frac = cur / setCount;
     pressing(true, "Setting the pages", 0.98);
     const done = await setEdition();
     if (!done) return;
