@@ -234,7 +234,8 @@ leaves it for the live feed. Other themes don't show it.
   "Continued on Page …" jump pages, and its other stories run headline-only on
   "More in …" pages.
 The features run among the news, as a paper runs them: the Daily Stoic closes
-the A section (where the op-ed pages would be), the Sky follows Science, and
+the A section (where the op-ed pages would be), 100 Years Ago closes the B
+section, the Sky follows Science, and
 the Comics close the C section after Arts & Ideas; the Almanac and the back
 page end the paper. A feature with no section to follow that day falls in
 before the Almanac.
@@ -259,6 +260,12 @@ password can be changed or cleared under Saved › Reading sources › Password.
 - **The Almanac's puzzle.** Lichess's chess puzzle of the day, as a diagram
   sized to the room on the page. Tap the board and the answer plays out a move
   at a time, written underneath; the last tap shows the puzzle's ideas.
+- **100 Years Ago Today.** The front page printed on this day a century
+  back (the Evening Star of Washington when it has one, else another daily),
+  from the Library of Congress: its headlines and decks set again as text,
+  read from the scan's OCR by the size of their type, with the page itself
+  beside them. Tap a headline and the story is held up as it was printed, cut
+  from the scan at full resolution and read down by dragging.
 - **The Sky.** NASA's Astronomy Picture of the Day, printed like any
   picture, with its explanation. Tap the picture for the real one: in
   colour, off the paper, at full resolution.
@@ -307,6 +314,7 @@ shows them clean.
 |---|---|
 | Stories | the published feed and its article text (`a/<id>.json`) |
 | Comics, word of the day | `paper.json` on the `data` branch, written by `scripts/paper.mjs` during the feed build: xkcd (JSON API), SMBC, Cyanide & Happiness, Poorly Drawn Lines and PBF (their feeds), GoComics strips (Calvin and Hobbes, Peanuts, Garfield, Pearls Before Swine; their pages answer only link previewers, so the build asks as one, for the `og:image`) and The New Yorker's daily cartoon when it answers, and Merriam-Webster's word-of-the-day feed. Each is carried over from the last build when it fails. |
+| 100 Years Ago Today | Chronicling America (Library of Congress), read by `scripts/century.mjs` during the build for today's and tomorrow's date a century back: the day's front pages from the loc.gov search API, a preferred paper's OCR (ALTO XML, with each line's height and each word's confidence) and its IIIF image service, which also cuts out each story. Headlines are runs of tall lines, decks the smaller lines under them; OCR's usual slips in headline type are tidied. Kept a week in `paper.json`. |
 | The Sky | NASA's Astronomy Picture of the Day, from its feed (`science.nasa.gov/feed/apod-basic/`), read into `paper.json` by the build: title, explanation, credit, a print-size copy from NASA's resizer and the full-size file for the zoom. A video day has no image and no page. |
 | Chess | The Lichess puzzle of the day (`lichess.org/api/puzzle/daily`), into `paper.json`; `scripts/chess.mjs` writes its answer in standard notation with the board after each move. Dated by UTC, so the paper takes tomorrow's if today's isn't there. |
 | The Daily Stoic | `paper/daily-stoic.sealed.json`: the book's 366 days as JSON, gzipped, then AES-GCM under a key derived from the book key (the same PBKDF2 as sealed text). The plain text is never committed; only the app, with the key, opens it |
@@ -423,6 +431,7 @@ endpoints answer 200 with a full payload whose newest item is from January 2025.
 | `sources.json` | every feed URL and the Deep reading list, shared by the builder and the page |
 | `scripts/build-feed.mjs` | the build that runs in Actions |
 | `scripts/paper.mjs` | the paper's extras for the build: comics and the word of the day (`paper.json`) |
+| `scripts/century.mjs` | 100 Years Ago Today: finds the day's front page a century back and reads its headlines from the OCR |
 | `paper/` | the paper's Stoic passages and prompts, read by the page |
 | `scripts/resolve.mjs` | reads one story: feed, licensed copy, then the site's routes |
 | `scripts/extract.mjs` | per-site routes and cleanup; HTML to paragraphs |

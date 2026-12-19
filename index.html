@@ -1624,6 +1624,22 @@
   .np-stoic .np-src { font-family: var(--np-sans); font-weight: 700; font-size: calc(8.6px * var(--s)); letter-spacing: 0.12em; text-transform: uppercase; margin-top: calc(6px * var(--s)); }
   .np-stoic .np-src i { font-family: var(--np-body); text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 1.2em; color: var(--np-grey); }
   /* The Sky. */
+  /* 100 Years Ago Today */
+  .np-cen { display: flex; flex-direction: column; height: 100%; }
+  .np-cen-top { display: flex; gap: calc(12px * var(--s)); align-items: flex-start; padding-bottom: calc(8px * var(--s)); border-bottom: 1px solid var(--np-ink); }
+  .np-cen-front { flex: none; margin: 0; }
+  .np-cen-front .np-photo { background: none; }
+  .np-cen-front .np-photo img { object-fit: contain; }
+  .np-cen-dateline { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-family: var(--np-sans); font-weight: 700; font-size: calc(8px * var(--s)); letter-spacing: 0.1em; text-transform: uppercase; padding-bottom: calc(7px * var(--s)); }
+  .np-cen-front figcaption { font-family: var(--np-sans); font-weight: 700; font-size: calc(7.6px * var(--s)); letter-spacing: 0.1em; text-transform: uppercase; margin-top: calc(4px * var(--s)); color: var(--np-grey); max-width: 100%; }
+  .np-cen-item h3 { font-family: var(--np-head); font-weight: 800; text-transform: uppercase; font-size: calc(13.6px * var(--s)); line-height: 1.08; letter-spacing: 0.01em; text-wrap: balance; }
+  .np-cen-item p { font-family: var(--np-body); font-style: italic; font-size: calc(11.4px * var(--s)); line-height: 1.26; margin-top: calc(3px * var(--s)); }
+  .np-cen-item.lead { flex: 1; min-width: 0; }
+  .np-cen-item.lead h3 { font-size: calc(19px * var(--s)); line-height: 1.02; }
+  .np-cen-item.lead p { font-size: calc(12.4px * var(--s)); margin-top: calc(6px * var(--s)); }
+  .np-cen-list { flex: none; }
+  .np-cen-list .np-cen-item { padding: calc(7px * var(--s)) 0; border-bottom: 1px solid color-mix(in srgb, var(--np-ink) 30%, transparent); }
+  .np-cen .np-endnote { margin-top: auto; padding-top: calc(6px * var(--s)); }
   .np-skypage { display: flex; flex-direction: column; height: 100%; }
   .np-skypage .np-flowbox { flex: 1 1 auto; min-height: 0; }
   .np-skyfig { margin: calc(8px * var(--s)) 0 calc(4px * var(--s)); }
@@ -1875,6 +1891,7 @@
   .np-photo[data-zoom] { cursor: zoom-in; }
   .np-zoom { overflow: hidden; touch-action: none; }
   .np-zoom img { will-change: transform; }
+  .np-zoom.fitw img { width: 96%; height: auto; max-width: none; max-height: none; flex: none; }
   .np-zoom.photo img { filter: grayscale(1) contrast(1.14) brightness(1.03); }
   .np-zoom.real { background: #000; }
   .np-zoom.real img { filter: none; mix-blend-mode: normal; max-width: 100%; max-height: 100%; }
@@ -10244,6 +10261,8 @@ const PAPER = (() => {
     // Lichess dates its puzzle by UTC, which can already be tomorrow here.
     const sky = ofDay(extras?.apod), chess = ofDay(extras?.chess)
       || (extras?.chess || []).filter(e => dayNumber(e.date) === n + 1)[0] || null;
+    // 100 Years Ago Today is of this very day or not at all.
+    const century = (extras?.century || []).find(e => e.date === date && e.heads?.length) || null;
     const words = extras?.words || [];
     const word = words.find(w => w.date === date) || words.filter(w => w.date < date).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
 
@@ -10284,7 +10303,7 @@ const PAPER = (() => {
         briefs: s.briefC.map(c => storyRef(c.rep)),
       })),
       almanac: { word, stoic: stoicPick, daily: await dailyStoic(date), exercise, otd, wx, moon: moon(date) },
-      sky, chess,
+      sky, chess, century,
       comics: comics.filter(c => !c.drop),
     };
   }
@@ -10871,6 +10890,44 @@ const PAPER = (() => {
     return page.index;
   }
 
+  // ── 100 Years Ago Today ──
+  // The front page printed on this day a century back: its headlines set
+  // again as text, the page itself beside them, and each story a tap away
+  // as it was printed, cut from the Library of Congress's scan.
+  function setCentury(letter = "B") {
+    const c = ED.century;
+    if (!c?.heads?.length || !c.iiif) return null;
+    const when = dateOf(c.printed);
+    const day = when.toLocaleDateString("en-US", { weekday: "long" });
+    const long = when.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+    const page = makePage("century", letter, { flag: "100 Years Ago Today" });
+    const main = page.main, W = main.clientWidth;
+    const cut = (b, px) => `${c.iiif}/pct:${(b[0] * 100).toFixed(2)},${(b[1] * 100).toFixed(2)},${(b[2] * 100).toFixed(2)},${(b[3] * 100).toFixed(2)}/${px}/0/default.jpg`;
+    const ratio = c.h / c.w;
+    const tw = Math.round(Math.min(W * 0.4, 170)), th = Math.round(tw * ratio);
+    const [lead, ...more] = c.heads;
+    const item = (h, cls) => `<div class="np-cen-item ${cls}" data-zoom="${esc(cut(h.box, "full"))}" data-fit="width">
+        <h3>${esc(h.head)}</h3>${h.deck ? `<p>${esc(h.deck)}</p>` : ""}</div>`;
+    main.innerHTML = `<div class="np-cen">
+        <div class="np-cen-dateline"><span>${esc(c.paper)}${c.place ? ` · ${esc(c.place)}` : ""}</span><span>${esc(day)}, ${esc(long)}</span></div>
+        <div class="np-cen-top">
+          <figure class="np-cen-front"><div class="np-photo" data-zoom="${esc(`${c.iiif}/full/1600,/0/default.jpg`)}" data-fit="width" style="width:${tw}px;height:${th}px">
+            <img src="${esc(`${c.iiif}/full/${Math.round(tw * 2.5)},/0/default.jpg`)}" alt="The front page" referrerpolicy="no-referrer" decoding="async"></div>
+            </figure>
+          ${item(lead, "lead")}
+        </div>
+        <div class="np-cen-list"></div>
+        <p class="np-endnote">From the Library of Congress's Chronicling America. Tap a headline to read it as it was printed. <span data-read="${esc(c.url)}">The whole paper ›</span></p>
+      </div>`;
+    const list = main.querySelector(".np-cen-list");
+    const box = main.querySelector(".np-cen");
+    for (const h of more) {
+      list.insertAdjacentHTML("beforeend", item(h, ""));
+      if (box.scrollHeight > box.clientHeight + 1) { list.lastElementChild.remove(); break; }
+    }
+    return page.index;
+  }
+
   // ── Chess: the Lichess puzzle of the day ──
   // A diagram as papers print them (hatched dark squares, the board turned
   // to the side to play), the task under it, and the answer a tap at a time:
@@ -11141,6 +11198,10 @@ const PAPER = (() => {
       const at = setSky(letter);
       if (at != null) toc.push({ name: "The Sky", sub: ED.sky.title, page: at });
     });
+    const centuryPage = (letter) => feature("century", () => {
+      const at = setCentury(letter);
+      if (at != null) toc.push({ name: "100 Years Ago", sub: ED.century.heads[0].head, page: at });
+    });
     const comicsPage = (letter) => feature("comics", () => {
       const at = setComics(width, letter);
       if (at != null) toc.push({ name: "Comics", sub: ED.comics.map(c => c.name).join(", "), page: at });
@@ -11162,11 +11223,12 @@ const PAPER = (() => {
       }
       const next = ED.sections[i + 1]?.letter;
       if (sec.letter === "A" && next !== "A") { await breathe(); if (stale()) return false; stoicPage("A"); }
+      if (sec.letter === "B" && next !== "B") { await breathe(); if (stale()) return false; centuryPage("B"); }
       if (sec.key === "science") { await breathe(); if (stale()) return false; skyPage("C"); }
       if (sec.letter === "C" && next !== "C") { await breathe(); if (stale()) return false; skyPage("C"); comicsPage("C"); }
     }
     await breathe(); if (stale()) return false;
-    stoicPage("D"); skyPage("D"); comicsPage("D");
+    stoicPage("D"); centuryPage("D"); skyPage("D"); comicsPage("D");
     const alm = setAlmanac();
     toc.push({ name: "The Almanac", sub: [ED.almanac.word && `Word of the day: ${ED.almanac.word.word}`, ED.almanac.exercise?.kind === "experiment" ? "a thought experiment" : "today's prompt"].filter(Boolean).join(", "), page: alm });
     const chessAt = pages.findIndex(pg => pg.querySelector(".np-chess"));
@@ -11416,6 +11478,17 @@ const PAPER = (() => {
     }
     Z.s = 1; Z.tx = 0; Z.ty = 0; zoomApply();
     root().classList.add("zoom-on");
+    // A column cut from an old page is held up across the screen, its
+    // headline at the top, and read down by dragging.
+    z.classList.toggle("fitw", el.dataset.fit === "width");
+    if (el.dataset.fit === "width") {
+      const fit = () => {
+        if (!root().classList.contains("zoom-on") || !img.offsetWidth) return;
+        Z.s = 1; Z.tx = 0; Z.ty = Math.max(0, (img.offsetHeight - innerHeight) / 2 + 40);
+        zoomClamp(); zoomApply();
+      };
+      if (img.complete && img.naturalWidth) fit(); else img.addEventListener("load", fit, { once: true });
+    }
   }
   function unzoom() {
     root().classList.remove("zoom-on");
@@ -11505,7 +11578,7 @@ const PAPER = (() => {
       if (e.touches.length !== 1) return;
       const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
       if (r.classList.contains("zoom-on")) {
-        if (pan && Z.s > 1.01) { Z.tx = t.clientX - pan.x; Z.ty = t.clientY - pan.y; zoomApply(); axis = "pan"; }
+        if (pan && (Z.s > 1.01 || zoomImg().offsetHeight * Z.s > innerHeight)) { Z.tx = t.clientX - pan.x; Z.ty = t.clientY - pan.y; zoomApply(); axis = "pan"; }
         return;
       }
       if (!axis && Math.hypot(dx, dy) > 10) {

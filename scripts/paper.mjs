@@ -19,6 +19,7 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { puzzleLine } from "./chess.mjs";
+import { readCentury } from "./century.mjs";
 
 // GoComics refuses scripts and browsers alike from a build runner, but
 // answers link previewers, whose job is the og:image this reads.
@@ -299,9 +300,26 @@ export async function buildPaper(log = console.log) {
   chess = keep(chess, prev?.chess, (a, b) => a.date === b.date || a.id === b.id);
   log(`    chess puzzle: ${chess[0] ? `${chess[0].date} #${chess[0].id}` : "none"}`);
 
+  // 100 Years Ago Today: the front page printed on this day in the year
+  // a century back, for today's edition and tomorrow's (the paper's day
+  // runs on Eastern time, and a build can come before or after midnight).
+  let century = [];
+  const etNow = Date.now() - 5 * 3600e3;
+  for (const ahead of [0, 1]) {
+    const date = isoDay(etNow + ahead * 864e5);
+    if ((prev?.century || []).some(c => c.date === date)) continue;
+    const printed = `${+date.slice(0, 4) - 100}${date.slice(4)}`;
+    try {
+      const got = await readCentury(printed, get);
+      if (got) century.push({ date, ...got });
+      log(`    100 years ago: ${printed} ${got ? `${got.paper}, ${got.heads.length} headlines` : "no paper"}`);
+    } catch (e) { log(`    100 years ago ${printed}: ${e.message}`); }
+  }
+  century = keep(century, prev?.century, (a, b) => a.date === b.date);
+
   // Kept in the order the page should print them.
   const ordered = Object.fromEntries(COMICS.filter(c => comics[c.id]).map(c => [c.id, comics[c.id]]));
-  return { generatedAt: new Date().toISOString(), comics: ordered, words, apod, chess };
+  return { generatedAt: new Date().toISOString(), comics: ordered, words, apod, chess, century };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
