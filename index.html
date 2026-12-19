@@ -11592,11 +11592,25 @@ const PAPER = (() => {
         // Drawn again as what is inside it comes in: Safari decodes the
         // pictures in an image only once it is first drawn. (Other browsers,
         // and a page with no pictures, are drawn once.)
-        const lazy = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent) && /<img/.test(body);
-        for (const ms of lazy ? [0, 150, 350] : [0]) {
-          if (ms) await new Promise(r => setTimeout(r, ms));
+        // On an iPhone how long that takes varies with the phone and the
+        // page (a fixed wait was too short there: a masthead in a plain
+        // face, a picture left grey), so it is drawn until two drawings in
+        // a row come out the same, and for at least half a second.
+        const lazy = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
+        const fp = document.createElement("canvas"); fp.width = 120; fp.height = Math.max(1, Math.round(120 * H / W));
+        const fx = fp.getContext("2d", { willReadFrequently: true });
+        const print = () => { fx.clearRect(0, 0, fp.width, fp.height); fx.drawImage(c, 0, 0, fp.width, fp.height); return fx.getImageData(0, 0, fp.width, fp.height).data; };
+        const t0 = performance.now();
+        let prev = null;
+        for (let n = 0; ; n++) {
           x.clearRect(0, 0, c.width, c.height);
           x.drawImage(img, 0, 0, c.width, c.height);
+          if (!lazy) break;
+          const now = print(), el = performance.now() - t0;
+          const same = prev && now.every((v, i) => v === prev[i]);
+          if ((same && el > 500) || el > 4000) break;
+          prev = now;
+          await new Promise(r => setTimeout(r, 150));
         }
         // The picture must reach its far corner: a browser that drew the
         // page smaller than asked (Safari, scaling an SVG's viewBox) has
