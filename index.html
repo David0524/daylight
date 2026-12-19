@@ -9809,6 +9809,10 @@ const PAPER = (() => {
     const last = DB.get("paperWhere", null);
     return new Promise(res => {
       if (!navigator.geolocation) return res(last);
+      // The phone's own timeout starts only once leave is given, so a
+      // prompt left unanswered would hold up the paper; it never waits
+      // more than ten seconds for a place.
+      setTimeout(() => res(last), 10000);
       navigator.geolocation.getCurrentPosition(p => {
         const c = { latitude: p.coords.latitude, longitude: p.coords.longitude };
         DB.set("paperWhere", { latitude: +c.latitude.toFixed(2), longitude: +c.longitude.toFixed(2) });
@@ -11514,7 +11518,8 @@ const PAPER = (() => {
         const wd = pmax - pmin + 4, x0 = c - wd;
         const f = r.front;
         set(f.w, "display", c > pmin ? "block" : "none");
-        set(f.w, "clipPath", `polygon(0 0,${px(wd)} 0,${px(wd)} ${px(hq)},0 ${px(hq)})`); set(f.w, "zIndex", "1");
+        // Past the fold by a hair, under the roll, so no seam opens there.
+        set(f.w, "clip", `rect(0px,${px(wd + 2)},${px(hq)},0px)`); set(f.w, "zIndex", "1");
         set(f.w, "transform", place([x0, qmin, 0], [1, 0, 0], [0, 1, 0]));
         set(f.copy, "transform", `translate(${px(-x0)},${px(-qmin)}) ${rot}`);
       }
@@ -11557,7 +11562,19 @@ const PAPER = (() => {
         set(b.shade, "width", px(wd)); set(b.shade, "height", px(hq));
         set(b.w, "zIndex", String(10 + Math.round((1 - Math.cos(tm)) * 100)));
         set(b.w, "transform", place(O, ax, bx));
-        set(b.w, "clipPath", `polygon(${poly.map(([x, y]) => `${px(x - pb)} ${px(y - qmin)}`).join(",")})`);
+        // A band is cut out by a plain rectangle when it is one (the roll a
+        // cylinder, the sheet's edge clear of it): the cheapest cut there
+        // is, a layer's own bounds. Only a wedge of a cone, or a band the
+        // sheet's edge crosses, needs its outline traced.
+        const square = poly.length === 4 && Math.abs(poly[0][0] - poly[3][0]) < 0.5 && Math.abs(poly[1][0] - poly[2][0]) < 0.5
+          && poly[0][1] === qmin && poly[2][1] === qmax;
+        if (square) {
+          set(b.w, "clipPath", "none");
+          set(b.w, "clip", `rect(0px,${px(wd)},${px(hq)},0px)`);
+        } else {
+          set(b.w, "clip", "auto");
+          set(b.w, "clipPath", `polygon(${poly.map(([x, y]) => `${px(x - pb)} ${px(y - qmin)}`).join(",")})`);
+        }
         set(b.copy, "transform", `translate(${px(-pb)},${px(-qmin)}) ${rot}`);
         const back = tm > PI / 2;
         set(b.paper, "opacity", back ? "0.87" : "0");
@@ -11585,7 +11602,9 @@ const PAPER = (() => {
           set(f.w, "display", "block");
           set(f.shade, "width", px(wd)); set(f.shade, "height", px(hq)); set(f.w, "zIndex", "300");
           set(f.w, "transform", place([2 * c + PI * Ra + PI * Rb * qmin - pb, qmin, 2 * (Ra + Rb * qmin)], [-1, 0, -slope], [PI * Rb, 1, 2 * Rb]));
-          set(f.w, "clipPath", `polygon(0 0,${px(Math.max(0, E0 - pb + 30))} 0,${px(Math.max(0, E1 - pb + 30))} ${px(hq)},0 ${px(hq)})`);
+          // Cut only where it leaves the roll: past its free edge the copy
+          // is clear of itself, but for its shadow.
+          set(f.w, "clip", "rect(-200px,100000px,100000px,0px)");
           set(f.copy, "transform", `translate(${px(-pb)},${px(-qmin)}) ${rot}`);
           // Darker deep in the curl, where little light gets in.
           const span = Math.max(1, Math.min(Rq(qc) * 2.4 + 6, Math.min(E0, E1) - pb));
