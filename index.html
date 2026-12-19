@@ -11623,7 +11623,7 @@ const PAPER = (() => {
   // light from the upper left, and the curl casts a shadow on the page
   // beneath, the flap a shadow on the page it lies over.
   const TURN = (() => {
-    const N = 16;                                  // bands across the half turn of the curl
+    const N = 20;                                  // bands across the half turn of the curl
     const PI = Math.PI;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     let layer = null, frame = null, cast = null;
@@ -11701,9 +11701,24 @@ const PAPER = (() => {
       if (nz < 0) { nx = -nx; nz = -nz; }
       const diff = Math.max(0, nx * LX + nz * LZ) / LZ;              // 1 where it faces the light as a flat page does
       const dark = sat(1 - diff);
-      const spec = Math.pow(Math.max(0, (nx * HX + nz * HZ) / HN), 40) * 0.2 * (1 - dark);
-      const a = 0.66 * Math.pow(dark, 1.1) * k;
-      return spec > a * 0.6 ? `rgba(255,252,244,${(spec - a * 0.3).toFixed(3)})` : `rgba(18,14,8,${a.toFixed(3)})`;
+      // One smooth quantity, sheen less shadow, so the light runs on
+      // unbroken round the roll however finely it is cut.
+      const spec = Math.pow(Math.max(0, (nx * HX + nz * HZ) / HN), 22) * 0.24 * (1 - dark);
+      const v = spec - 0.66 * Math.pow(dark, 1.1) * k;
+      return v >= 0 ? `rgba(255,252,244,${v.toFixed(3)})` : `rgba(18,14,8,${(-v).toFixed(3)})`;
+    }
+
+    // A band's outline (points [p, q]) kept to the sheet's side of its free
+    // edge, the line from (E0, qmin) to (E1, qmax).
+    function clipToEdge(pts, E0, E1, qmin, qmax) {
+      const side = ([x, y]) => E0 + (E1 - E0) * (y - qmin) / (qmax - qmin) - x;
+      const out = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length], sa = side(a), sb = side(b);
+        if (sa >= 0) out.push(a);
+        if ((sa >= 0) !== (sb >= 0)) { const k = sa / (sa - sb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
+      }
+      return out;
     }
 
     // ── The sheet's shape ──
@@ -11797,36 +11812,64 @@ const PAPER = (() => {
         const b = r.bands[i];
         const t0 = (i * PI) / N, t1 = ((i + 1) * PI) / N, tm = (t0 + t1) / 2;
         const lastBand = i === N - 1;
-        const pL0 = c + t0 * R0, pL1 = c + t0 * R1;
-        const pR0 = Math.min(E0, lastBand ? c + PI * Rmax + 1 : c + t1 * R0 + 0.9), pR1 = Math.min(E1, lastBand ? c + PI * Rmax + 1 : c + t1 * R1 + 0.9);
-        const pb = Math.min(pL0, pL1), pe = Math.max(pR0, pR1);
-        if (pb > pmax || c >= pmax || (pR0 <= pL0 && pR1 <= pL1)) { b.w.style.display = "none"; continue; }
-        // The facet through three of its corners on the roll.
-        const X00 = at(t0, qmin), X10 = at(t1, qmin), X01 = at(t0, qmax);
-        const d1 = (t1 - t0) * R0, d2x = t0 * (R1 - R0), d2y = qmax - qmin;
-        const ax = X10.map((v, j) => (v - X00[j]) / d1);
-        const bx = X01.map((v, j) => (v - X00[j] - d2x * ax[j]) / d2y);
-        const O = X00.map((v, j) => v + ax[j] * (pb - pL0));
+        // Each band overlaps its neighbours a little on both sides, under the
+        // one after it, so no hairline of what is beneath shows between them.
+        const pL0 = c + t0 * R0 - (i ? 1.3 : 0), pL1 = c + t0 * R1 - (i ? 1.3 : 0);
+        const pR0 = lastBand ? c + PI * Rmax + 1 : c + t1 * R0 + 1.3, pR1 = lastBand ? c + PI * Rmax + 1 : c + t1 * R1 + 1.3;
+        // The band, cut off where the sheet ends: its free edge may cross it
+        // on a slant, so the band is clipped to that line, not squared off.
+        const poly = clipToEdge([[pL0, qmin], [pR0, qmin], [pR1, qmax], [pL1, qmax]], E0, E1, qmin, qmax);
+        if (c >= pmax || poly.length < 3) { b.w.style.display = "none"; continue; }
+        const pb = Math.min(...poly.map(v => v[0])), pe = Math.max(...poly.map(v => v[0]));
+        if (pb > pmax || pe - pb < 0.05) { b.w.style.display = "none"; continue; }
+        let ax, bx, O;
+        const qa = Math.abs(Rb) > 1e-6 ? -Ra / Rb : Infinity;
+        if (Math.abs(qa) < 30 * H) {
+          // A cone: every facet is a wedge from its apex, and the sheet maps
+          // onto it exactly along both its edges, so no two facets part.
+          const D = (t) => [Rb * Math.sin(t), 1, Rb * (1 - Math.cos(t))];
+          const D0 = D(t0), D1 = D(t1), a0 = t0 * Rb, a1 = t1 * Rb;
+          ax = D0.map((v, j) => (v - D1[j]) / (a0 - a1));
+          bx = D0.map((v, j) => v - a0 * ax[j]);
+          O = [c, qa, 0].map((v, j) => v + ax[j] * (pb - c) + bx[j] * (qmin - qa));
+        } else {
+          // A cylinder, or near enough: the facet through three of its corners.
+          const X00 = at(t0, qmin), X10 = at(t1, qmin), X01 = at(t0, qmax);
+          const d1 = (t1 - t0) * R0, d2x = t0 * (R1 - R0), d2y = qmax - qmin;
+          ax = X10.map((v, j) => (v - X00[j]) / d1);
+          bx = X01.map((v, j) => (v - X00[j] - d2x * ax[j]) / d2y);
+          O = X00.map((v, j) => v + ax[j] * (pb - (c + t0 * R0)));
+        }
         const wd = Math.max(1, pe - pb);
         b.w.style.cssText = `display:block;width:${px(wd)};height:${px(hq)};z-index:${10 + Math.round((1 - Math.cos(tm)) * 100)};` +
           `transform:${place(O, ax, bx)};` +
-          `clip-path:polygon(${px(pL0 - pb)} 0,${px(pR0 - pb)} 0,${px(pR1 - pb)} ${px(hq)},${px(pL1 - pb)} ${px(hq)})`;
+          `clip-path:polygon(${poly.map(([x, y]) => `${px(x - pb)} ${px(y - qmin)}`).join(",")})`;
         b.copy.style.transform = `translate(${px(-pb)},${px(-qmin)}) ${rot}`;
         const back = tm > PI / 2;
         b.paper.style.display = back ? "block" : "none";
         // The light across it, from one edge of the band to the other.
-        const u0 = ((c + t0 * Rq(qc) - pb) / wd) * 100, u1 = ((c + t1 * Rq(qc) - pb) / wd) * 100;
-        b.shade.style.background = `linear-gradient(to right, ${shadeAt(t0)} ${u0.toFixed(1)}%, ${shadeAt(tm)} ${((u0 + u1) / 2).toFixed(1)}%, ${shadeAt(Math.min(t1, PI))} ${u1.toFixed(1)}%)`;
+        // On a cone the lines of equal light run slanted, along the roll's
+        // generators, so the light is laid along the band's own slant.
+        const sg = tm * Rb, nn = Math.hypot(1, sg), L = (wd + hq * Math.abs(sg)) / nn;
+        const at_ = (t) => (50 + ((c + t * Rq(qc) - pb - wd / 2) / nn / L) * 100).toFixed(2);
+        const ang = (Math.atan2(1, sg) * 180 / PI).toFixed(2);
+        let stops = "";
+        for (let k = 0; k <= 4; k++) { const t = t0 + (t1 - t0) * k / 4; stops += `,${shadeAt(Math.min(t, PI))} ${at_(t)}%`; }
+        b.shade.style.background = `linear-gradient(${ang}deg${stops})`;
       }
       // The flap: the sheet lying back over itself, its other side up.
       {
         const f = r.back;
         const pb = c + PI * Rmax + 1;
         const wd = pmax - pb + 80;
+        // Past the roll the sheet settles: it comes down toward the page it
+        // lies over, its free edge almost resting there, rather than hanging
+        // a roll's height above it.
+        const slope = (2 * Rq(qc) * 0.7) / Math.max(40, Math.min(E0, E1) - pb);
         if (wd <= 2 || pb >= pmax) f.w.style.display = "none";
         else {
           f.w.style.cssText = `display:block;width:${px(wd)};height:${px(hq)};z-index:300;` +
-            `transform:${place([2 * c + PI * Ra + PI * Rb * qmin - pb, qmin, 2 * (Ra + Rb * qmin)], [-1, 0, 0], [PI * Rb, 1, 2 * Rb])};` +
+            `transform:${place([2 * c + PI * Ra + PI * Rb * qmin - pb, qmin, 2 * (Ra + Rb * qmin)], [-1, 0, -slope], [PI * Rb, 1, 2 * Rb])};` +
             `clip-path:polygon(0 0,${px(Math.max(0, E0 - pb + 30))} 0,${px(Math.max(0, E1 - pb + 30))} ${px(hq)},0 ${px(hq)})`;
           f.copy.style.transform = `translate(${px(-pb)},${px(-qmin)}) ${rot}`;
           // Darker deep in the curl, where little light gets in.
@@ -11838,11 +11881,14 @@ const PAPER = (() => {
       // The curl's shadow on the page beneath, beyond its outermost reach.
       {
         const lift = sat(D / (W * 0.35));
-        const sw = 18 + Rq(qc) * 1.5;
-        const a = (0.42 - 0.16 * lift) * sat(D / 6) * sat(Rq(qc) / Rc * 1.5);
+        // Dark where the roll all but touches the page, then a long soft
+        // penumbra, wider the higher the sheet stands.
+        const Rn = Rq(qc), sw = 26 + Rn * (1.6 + 1.2 * lift);
+        const a = (0.5 - 0.14 * lift) * sat(D / 6) * sat(Rn / Rc * 1.5);
+        const x0 = c + (Ra + Rb * qmin) * 0.55;
         cast.style.cssText = `width:${px(sw)};height:${px(hq)};z-index:5;` +
-          `transform:${place([c + Ra + Rb * qmin - 1, qmin, 0], [1, 0, 0], [Rb, 1, 0])};` +
-          `background:linear-gradient(to right, rgba(18,14,8,${a.toFixed(3)}), rgba(18,14,8,${(a * 0.35).toFixed(3)}) 35%, rgba(18,14,8,0))`;
+          `transform:${place([x0, qmin, 0], [1, 0, 0], [Rb * 0.55, 1, 0])};` +
+          `background:linear-gradient(to right, rgba(18,14,8,${a.toFixed(3)}), rgba(18,14,8,${(a * 0.62).toFixed(3)}) 22%, rgba(18,14,8,${(a * 0.24).toFixed(3)}) 50%, rgba(18,14,8,${(a * 0.07).toFixed(3)}) 78%, rgba(18,14,8,0))`;
         cast.style.display = c < pmax ? "block" : "none";
       }
       // How far over the sheet has gone, 0 lying flat to 1 turned.
@@ -12327,6 +12373,8 @@ const PAPER = (() => {
     });
     let rt = 0;
     window.addEventListener("resize", () => {
+      // A sheet in the hand or the air is set down before the pages are reset.
+      if (TURN.busy()) TURN.done();
       if (r.hidden || !ED) return;
       clearTimeout(rt);
       rt = setTimeout(async () => {
