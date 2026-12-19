@@ -319,43 +319,25 @@
       var(--paper-grain, none) 0 0 / var(--paper-grain-size, auto),
       var(--paper-floc, none) 0 0 / var(--paper-floc-size, auto);
   }
-  /* Glare guard (see "Glare guard" in the script). Where a lamp's
-     reflection lies on the glass, the page under it is pushed apart:
-     paper to full white, ink to full black. A reflection adds its light
-     to both; what reads is the difference between them, and here that is
-     made as wide as the screen can make it. The disc is soft-edged and a
-     little larger than the reflection, because where the eye is can only
-     be guessed. */
+  /* Glare guard (see "Glare guard" in the script). Around each lamp's
+     reflection, a pool of lamplight on the paper: brighter, warmer, the
+     ink a touch darker, soft-edged as lamplight on paper is. */
   .glare-lens { display: none; }
   body.matte.glare-on .glare-lens {
     display: block; position: absolute; left: 0; top: 0; z-index: 2147482999; pointer-events: none;
-    width: var(--lens-d, 300px); height: var(--lens-d, 300px); border-radius: 50%;
-    -webkit-backdrop-filter: contrast(1.32) brightness(1.05) saturate(0.85);
-    backdrop-filter: contrast(1.32) brightness(1.05) saturate(0.85);
-    -webkit-mask-image: radial-gradient(closest-side, #000 45%, rgba(0,0,0,0.55) 72%, transparent 100%);
-    mask-image: radial-gradient(closest-side, #000 45%, rgba(0,0,0,0.55) 72%, transparent 100%);
+    width: 300px; height: 300px; border-radius: 50%;
+    -webkit-backdrop-filter: brightness(1.07) contrast(1.12) sepia(0.14) saturate(1.15);
+    backdrop-filter: brightness(1.07) contrast(1.12) sepia(0.14) saturate(1.15);
+    -webkit-mask-image: radial-gradient(closest-side, #000 18%, rgba(0,0,0,0.6) 45%, rgba(0,0,0,0.2) 72%, transparent 100%);
+    mask-image: radial-gradient(closest-side, #000 18%, rgba(0,0,0,0.6) 45%, rgba(0,0,0,0.2) 72%, transparent 100%);
     opacity: 0; transform: translate3d(-999px, -999px, 0);
-    transition: opacity 0.35s ease;
+    transition: opacity 0.5s ease;
     will-change: transform, opacity;
   }
-  /* And, where the screen can show light past its own white (HDR), the
-     paper there is lifted past it: a white brighter than white, laid over
-     the page by multiplying, so paper brightens and ink, near black, stays
-     black. On a screen without HDR the white is plain white and the
-     multiply changes nothing. */
-  .glare-boost { display: none; }
-  /* Off until the HDR test in lab/glare.html shows a phone lifts this
-     white past the page's white: where it can't, the white is tone-mapped
-     down to a grey, and multiplying by grey would darken the paper. */
-  body.matte.glare-on.hdr-ok .glare-boost {
-    display: block; position: absolute; left: 0; top: 0; z-index: 2147482998; pointer-events: none;
-    width: var(--lens-d, 300px); height: var(--lens-d, 300px); border-radius: 50%; overflow: hidden;
-    mix-blend-mode: multiply;
-    -webkit-mask-image: radial-gradient(closest-side, #000 40%, rgba(0,0,0,0.5) 70%, transparent 100%);
-    mask-image: radial-gradient(closest-side, #000 40%, rgba(0,0,0,0.5) 70%, transparent 100%);
-    opacity: 0; transform: translate3d(-999px, -999px, 0); transition: opacity 0.35s ease;
-  }
-  .glare-boost video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* The words step aside: a round, empty float the lines wrap around. */
+  .glare-stone { display: block; pointer-events: none; shape-margin: 6px; }
+  #viewReader .reader-p { transition: opacity 0.22s ease; }
+  #viewReader .reader-p.glare-shift { opacity: 0.25; transition-duration: 0.14s; }
   .glare-note {
     position: absolute; left: 50%; bottom: calc(var(--safe-bottom, 0px) + 96px); z-index: 2147483001;
     transform: translateX(-50%); max-width: 80%; padding: 9px 14px; border-radius: 14px;
@@ -2086,8 +2068,7 @@
     <div class="np-hint" id="npHint" hidden>Tap the right side to turn the page, the left to go back, the top for sections.<br>Pull down to put the paper down · hold a story to clip it</div>
   </div>
 
-  <div class="glare-lens" aria-hidden="true"></div><div class="glare-lens" aria-hidden="true"></div>
-  <div class="glare-boost" aria-hidden="true"><video muted playsinline loop preload="none" src="textures/hdr-white.mp4"></video></div><div class="glare-boost" aria-hidden="true"><video muted playsinline loop preload="none" src="textures/hdr-white.mp4"></video></div>
+  <div class="glare-lens" aria-hidden="true"></div><div class="glare-lens" aria-hidden="true"></div><div class="glare-lens" aria-hidden="true"></div><div class="glare-lens" aria-hidden="true"></div>
   <div class="glare-note" id="glareNote" role="status" hidden></div>
   <div class="matte-surface" id="matteSurface" aria-hidden="true"><div class="eink-light" id="einkLight"></div><div class="eink-glint"></div></div>
 </div>
@@ -2928,50 +2909,85 @@ eink.wake(false);
 
 // ── Glare guard ──────────────────────────────────────────────────────────────
 // A lamp's reflection is light added on top of the glass; nothing drawn
-// underneath can take it away. What can be done is to find where it lies
-// and make the page there as legible as a screen can make it.
+// under it can take it away, and inside a bare bulb's image no words can
+// be read at all (lab/glare.html measures it: 1.2 to 1). So the page stops
+// fighting the light and does two things a page of paper would:
+//   · The words step aside. Once the reader settles, the article's text
+//     flows around each reflection, as a stream round a stone, and nothing
+//     is set where it could not be read. It closes up when the light goes.
+//   · Paper, not glass. Around each reflection the page is lit as paper is
+//     under a lamp: a soft warm pool, the paper brighter, the ink darker.
+//     A sharp highlight that agrees with the light on the surface around it
+//     reads as light on the surface, not as a mirror in the glass.
 //
-// The front camera looks out of the screen, so it sees the very lamps that
-// can reflect in it. A lamp seen at a given angle from the screen's normal
-// reflects, to an eye in front of the screen, at a point displaced from
-// the eye's foot by eye height times the tangent of that angle (mirror
-// law). The camera gives the angle; the eye is taken to be about 30 cm
-// over the middle of the screen, which is how a phone is held. Under that
-// point a soft lens (.glare-lens) pushes paper to white and ink to black.
+// Where: the front camera looks out of the screen and sees the lamps that
+// can reflect in it, and the reader's eyes. Each lamp's direction comes from
+// the camera; its distance from which way is up (the tilt sensor) and a lamp
+// about 1.25 m above the phone; each eye's place from a face detector, its
+// distance from the eyes' spacing. Then the mirror law places, for each eye,
+// where each lamp's reflection lies. lab/glare.html sweeps this against
+// thousands of ways of holding a phone: about 30 px off, against 125 px for
+// the camera's direction alone. Each eye sees its own reflection, some 300 px
+// from the other's, so there are two.
 //
-// Opt-in: hold the theme button on the Day paper. The camera's pictures
-// are 48 pixels across, read a few times a second for their brightest
-// spots, and never kept, drawn on screen or sent anywhere. The camera runs
-// only while the Day paper is showing and the app is in front.
+// Opt-in: hold the theme button on the Day paper. The camera's pictures are
+// read for their brightest spots (as a map 48 cells across, brightness only)
+// and for where two eyes are, on the phone, and never kept, shown or sent.
+// The camera runs only while the Day paper is showing and the app is in front.
 const glare = (() => {
-  const lenses = [...document.querySelectorAll(".glare-lens")];
-  const boosts = [...document.querySelectorAll(".glare-boost")];
+  const pools = [...document.querySelectorAll(".glare-lens")];
   const note = document.getElementById("glareNote");
-  if (!lenses.length || !navigator.mediaDevices?.getUserMedia) return { sync() {} };
+  const viewReader = document.getElementById("viewReader");
+  if (!pools.length || !navigator.mediaDevices?.getUserMedia) return { sync() {} };
   let on = DB.get("glare", "") === "on", stream = null, video = null, timer = 0, starting = false;
   const cv = document.createElement("canvas"), ctx = cv.getContext("2d", { willReadFrequently: true });
-  // Where each lens is, eased, so it glides as the reflection does.
-  const lens = lenses.map(() => ({ x: 0, y: 0, a: 0, seen: false }));
   let noteT = 0;
-  function say(text) {
+  function say(text, ms = 2600) {
     note.textContent = text; note.hidden = false; note.classList.remove("gone");
     clearTimeout(noteT);
-    noteT = setTimeout(() => { note.classList.add("gone"); noteT = setTimeout(() => { note.hidden = true; }, 450); }, 2600);
+    noteT = setTimeout(() => { note.classList.add("gone"); noteT = setTimeout(() => { note.hidden = true; }, 450); }, ms);
   }
   const wanted = () => on && document.body.classList.contains("matte") && !document.hidden;
+
+  // ── Which way is up, in the phone's own frame: x to its right, y to its
+  // top, z out of the glass towards the reader.
+  let up = null;
+  window.addEventListener("deviceorientation", (e) => {
+    if (e.beta == null || e.gamma == null) return;
+    const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180;
+    up = [-Math.cos(b) * Math.sin(g), Math.sin(b), Math.cos(b) * Math.cos(g)];
+  }, { passive: true });
+
+  // ── The eyes: a face detector run on the phone (MediaPipe's BlazeFace),
+  // fetched only once the guard is turned on.
+  let detector = null, detecting = false, eyes = null, eyesAt = 0;
+  async function loadDetector() {
+    if (detector || detecting) return;
+    detecting = true;
+    try {
+      const { FilesetResolver, FaceDetector } = await import("./vendor/mediapipe/vision_bundle.mjs");
+      const files = await FilesetResolver.forVisionTasks(new URL("vendor/mediapipe", location.href).href);
+      detector = await FaceDetector.createFromOptions(files, {
+        baseOptions: { modelAssetPath: new URL("vendor/mediapipe/blaze_face_short_range.tflite", location.href).href, delegate: "CPU" },
+        runningMode: "VIDEO", minDetectionConfidence: 0.5,
+      });
+    } catch { detector = null; }
+    detecting = false;
+  }
+
   async function start() {
     if (stream || starting || !wanted()) return;
     starting = true;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 30 } } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 640 }, frameRate: { ideal: 15, max: 30 } } });
       if (!wanted()) { stop(); return; }
       video = Object.assign(document.createElement("video"), { muted: true, playsInline: true, autoplay: true });
       video.setAttribute("playsinline", "");
       video.srcObject = stream;
       await video.play().catch(() => {});
       document.body.classList.add("glare-on");
-      boosts.forEach(b => b.firstElementChild.play().catch(() => {}));
-      timer = setInterval(look, 110);
+      timer = setInterval(look, 100);
+      loadDetector();
     } catch (err) {
       stream = null;
       if (err && err.name === "NotAllowedError") { on = false; DB.set("glare", "off"); say("Glare guard needs the camera. It's off."); }
@@ -2983,18 +2999,51 @@ const glare = (() => {
     stream = null;
     if (video) { video.srcObject = null; video = null; }
     document.body.classList.remove("glare-on");
-    boosts.forEach(b => b.firstElementChild.pause());
-    lens.forEach((l, i) => { l.a = 0; l.seen = false; lenses[i].style.opacity = "0"; if (boosts[i]) boosts[i].style.opacity = "0"; });
+    seen.forEach((p) => { p.a = 0; });
+    pools.forEach((el) => { el.style.opacity = "0"; });
+    clearStones(true);
   }
-  // The front camera's field: about 80 degrees across its diagonal, as
-  // phones' front cameras are. Its half-angles' tangents across and down.
-  const TAN_DIAG = Math.tan(40 * Math.PI / 180);
-  // CSS pixels to the centimetre on a phone (about 155 to the inch), and
-  // how far the eye is taken to be from the glass.
-  const PX_CM = 61, EYE_CM = 30;
+
+  // The front camera's field: about 80 degrees across its diagonal. CSS
+  // pixels to the centimetre: about 60 on a three-times screen, 64 on two.
+  const TAN_DIAG = Math.tan(40 * Math.PI / 180), IPD = 6.3;
+  const pxcm = () => ((window.devicePixelRatio || 2) >= 2.5 ? 60 : 64);
+
+  // Where each reflection is, eased: one per lamp (two at most) per eye.
+  const seen = pools.map(() => ({ x: 0, y: 0, r: 40, a: 0, live: false }));
+  let tick = 0;
   function look() {
     if (!video || video.readyState < 2 || !video.videoWidth) return;
     const vw = video.videoWidth, vh = video.videoHeight;
+    const sw = phone.clientWidth, sh = phone.clientHeight;
+    // Upright only: turned on its side, the camera's frame and the page's
+    // no longer agree, and the guard rests.
+    if ((vw > vh) !== (sw > sh) || sw > sh) { seen.forEach(p => { p.live = false; }); paint(sw, sh); return; }
+    const PX = pxcm(), f = Math.hypot(vw, vh) / 2 / TAN_DIAG;
+    const yC = sh / 2 / PX - 0.8;    // the camera, cm above the glass's middle
+
+    // The eyes, every other look.
+    if (detector && (tick++ & 1) === 0) {
+      try {
+        const r = detector.detectForVideo(video, performance.now());
+        const d = r.detections && r.detections[0];
+        if (d && d.keypoints && d.keypoints.length >= 2) {
+          const [a, b] = d.keypoints, ax = a.x * vw, ay = a.y * vh, bx = b.x * vw, by = b.y * vh;
+          const z = Math.max(15, Math.min(70, f * IPD / Math.max(1, Math.hypot(ax - bx, ay - by))));
+          // Picture to phone: the camera faces the reader, so its right is
+          // the phone's left, and its down the phone's down.
+          const at = (x, y) => [-(x - vw / 2) / f * z, yC - (y - vh / 2) / f * z, z];
+          const next = [at(ax, ay), at(bx, by)];
+          eyes = eyes ? eyes.map((e, i) => e.map((v, k) => v + (next[i][k] - v) * 0.4)) : next;
+          eyesAt = performance.now();
+        }
+      } catch {}
+    }
+    // No face for a while: the eyes are taken to be where a phone is
+    // usually held from, 30 cm over the middle of the glass.
+    const E = eyes && performance.now() - eyesAt < 1500 ? eyes : [[-3.15, 0, 30], [3.15, 0, 30]];
+
+    // The lamps: the camera's picture as a map of brightness 48 cells across.
     const k = 48 / Math.max(vw, vh), W = Math.max(8, Math.round(vw * k)), H = Math.max(8, Math.round(vh * k));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     ctx.drawImage(video, 0, 0, W, H);
@@ -3002,58 +3051,162 @@ const glare = (() => {
     let sum = 0;
     for (let i = 0; i < W * H; i++) { const y = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2]; Y[i] = y; sum += y; }
     const mean = sum / (W * H);
-    // The frame as the screen is held: the camera's picture comes upright
-    // for the way the phone is turned, but a sideways picture on an
-    // upright screen is turned back.
-    const sw = phone.clientWidth, sh = phone.clientHeight;
-    const sideways = (vw > vh) !== (sw > sh);
-    const diag = Math.hypot(W, H);
-    const tx = TAN_DIAG * W / diag, ty = TAN_DIAG * H / diag;
-    const reach = EYE_CM * PX_CM;
-    const found = [];
-    for (let n = 0; n < lenses.length; n++) {
+    const lamps = [];
+    for (let n = 0; n < 2; n++) {
       let best = -1, max = 0;
       for (let i = 0; i < Y.length; i++) if (Y[i] > max) { max = Y[i]; best = i; }
-      // A lamp clips the camera, which is exposed for the face in front of
-      // it, and stands well clear of the rest of the picture.
+      // A lamp clips the camera, which is exposed for the face before it,
+      // and stands well clear of the rest of the picture.
       if (best < 0 || max < 238 || max - mean < 55) break;
       const bx = best % W, by = (best / W) | 0;
-      let cx = 0, cy = 0, wsum = 0, area = 0;
+      let cx = 0, cy = 0, ws = 0, area = 0;
       for (let y = Math.max(0, by - 6); y <= Math.min(H - 1, by + 6); y++)
         for (let x = Math.max(0, bx - 6); x <= Math.min(W - 1, bx + 6); x++) {
           const v = Y[y * W + x];
-          if (v >= max - 18) { const w = v - (max - 18) + 1; cx += x * w; cy += y * w; wsum += w; area++; }
-          if (v > mean) Y[y * W + x] = 0;  // so the next lamp is another
+          if (v >= max - 18) { const w = v - (max - 18) + 1; cx += x * w; cy += y * w; ws += w; area++; }
+          if (v > mean) Y[y * W + x] = 0;
         }
-      cx /= wsum; cy /= wsum;
-      // Picture to angles: u across, v down, each -1 to 1.
-      let u = ((cx + 0.5) / W) * 2 - 1, v = ((cy + 0.5) / H) * 2 - 1, tu = tx, tv = ty;
-      if (sideways) { [u, v] = [-v, u]; [tu, tv] = [tv, tu]; }
-      // The camera faces the reader: its picture's right is the screen's
-      // left. A lamp at the picture's top lies behind the reader's head,
-      // and reflects near the screen's top.
-      const px = sw / 2 - reach * u * tu, py = sh / 2 + reach * v * tv;
-      const strength = Math.min(1, (max - 238) / 14 * 0.5 + 0.5) * Math.min(1, (max - mean - 55) / 60 + 0.4) * Math.min(1, 0.55 + area / 10);
-      found.push({ px, py, strength, area });
+      const strength = Math.min(1, (max - 238) / 14 * 0.5 + 0.5) * Math.min(1, (max - mean - 55) / 60 + 0.4);
+      lamps.push({ x: (cx / ws + 0.5) / W * vw, y: (cy / ws + 0.5) / H * vh, rad: Math.sqrt(area / Math.PI) / W * vw / f, strength });
     }
-    const D = Math.round(Math.min(sw, sh) * 0.72);
-    phone.style.setProperty("--lens-d", `${D}px`);
-    lens.forEach((l, i) => {
-      const f = found[i];
-      const onScreen = f && f.px > -D * 0.3 && f.px < sw + D * 0.3 && f.py > -D * 0.3 && f.py < sh + D * 0.3;
-      if (onScreen) {
-        if (!l.seen) { l.x = f.px; l.y = f.py; }
-        l.x += (f.px - l.x) * 0.45; l.y += (f.py - l.y) * 0.45; l.seen = true;
-        l.a += (f.strength - l.a) * 0.5;
-      } else l.a += (0 - l.a) * 0.4;
-      if (l.a < 0.02) { l.a = 0; l.seen = false; }
-      const el = lenses[i];
-      el.style.transform = `translate3d(${(l.x - D / 2).toFixed(1)}px, ${(l.y - D / 2).toFixed(1)}px, 0)`;
-      el.style.opacity = l.a.toFixed(3);
-      const bo = boosts[i];
-      if (bo) { bo.style.transform = el.style.transform; bo.style.opacity = el.style.opacity; }
+
+    // Each lamp, each eye: the mirror law.
+    const found = [];
+    for (const l of lamps) {
+      let dx = -(l.x - vw / 2) / f, dy = -(l.y - vh / 2) / f, dz = 1;
+      const m = Math.hypot(dx, dy, dz); dx /= m; dy /= m; dz /= m;
+      // How far: a lamp about 1.25 m above the phone, by which way is up;
+      // without the tilt sensor, far off.
+      const rise = up ? dx * up[0] + dy * up[1] + dz * up[2] : 0;
+      const s = rise > 0.08 ? Math.min(400, Math.max(60, 125 / rise)) : 300;
+      const L = [dx * s, yC + dy * s, dz * s];
+      for (const e of E) {
+        const t = e[2] / (e[2] + L[2]);
+        const px = e[0] + (L[0] - e[0]) * t, py = e[1] + (L[1] - e[1]) * t;
+        // The lamp's image, as wide as the lamp looks, and a margin for
+        // how well the guess is placed.
+        const reach = Math.hypot(px - e[0], py - e[1], e[2]);
+        found.push({ x: sw / 2 + px * PX, y: sh / 2 - py * PX, r: Math.max(34, Math.min(120, l.rad * reach * PX + 26)), strength: l.strength });
+      }
+    }
+    seen.forEach((p, i) => {
+      const q = found[i];
+      const inView = q && q.x > -q.r && q.x < sw + q.r && q.y > -q.r && q.y < sh + q.r;
+      if (inView) {
+        if (!p.live) { p.x = q.x; p.y = q.y; p.r = q.r; }
+        p.x += (q.x - p.x) * 0.45; p.y += (q.y - p.y) * 0.45; p.r += (q.r - p.r) * 0.3;
+        p.a += (q.strength - p.a) * 0.5; p.live = true;
+      } else { p.a += (0 - p.a) * 0.4; if (p.a < 0.03) { p.a = 0; p.live = false; } }
+    });
+    paint(sw, sh);
+    settle();
+  }
+
+  // Paper, not glass: a pool of lamplight around each reflection.
+  function paint() {
+    seen.forEach((p, i) => {
+      const el = pools[i], D = Math.round(p.r * 2 * 2.8);
+      el.style.width = el.style.height = `${D}px`;
+      el.style.transform = `translate3d(${(p.x - D / 2).toFixed(1)}px, ${(p.y - D / 2).toFixed(1)}px, 0)`;
+      el.style.opacity = p.a.toFixed(3);
     });
   }
+
+  // ── The words step aside. A stone is a float with a round shape, set in
+  // the paragraph at the line where a reflection begins; the line's words
+  // wrap round it. Set once the reader has settled (not while scrolling,
+  // when the stone would race off with the text) and the reflections have
+  // held still a moment; taken out when the light goes.
+  let stones = [], placed = [], lastScroll = 0, still = [], stillSince = 0;
+  scrollArea.addEventListener("scroll", () => { lastScroll = performance.now(); }, { passive: true });
+  function clearStones(now) {
+    if (!stones.length) return;
+    const paras = new Set(stones.map(s => s.parentNode).filter(Boolean));
+    const undo = () => { stones.forEach(s => { const p = s.parentNode; if (p) { s.remove(); p.normalize(); } }); stones = []; placed = []; };
+    if (now) { undo(); return; }
+    fade([...paras], undo);
+  }
+  function fade(paras, change) {
+    paras.forEach(p => p.classList.add("glare-shift"));
+    requestAnimationFrame(() => setTimeout(() => {
+      change();
+      requestAnimationFrame(() => paras.forEach(p => p.classList.remove("glare-shift")));
+    }, 140));
+  }
+  function settle() {
+    const reading = state.view === "reader" && viewReader && viewReader.style.display !== "none";
+    const live = seen.filter(p => p.live && p.a > 0.25);
+    if (!reading || !live.length) { if (stones.length && (!reading || !seen.some(p => p.live))) clearStones(!reading); return; }
+    const now = performance.now();
+    // Held still: each reflection within 18 px of where it was.
+    const moved = live.length !== still.length || live.some((p, i) => Math.hypot(p.x - still[i].x, p.y - still[i].y) > 18);
+    if (moved) { still = live.map(p => ({ x: p.x, y: p.y, r: p.r })); stillSince = now; return; }
+    if (now - stillSince < 500 || now - lastScroll < 450) return;
+    // Already set for these reflections, at this scroll?
+    const top = scrollArea.scrollTop;
+    const same = placed.length === still.length && placed.every((p, i) => Math.hypot(p.x - still[i].x, p.y + p.top - top - still[i].y) < 24);
+    if (same) return;
+    const target = still.map(p => ({ ...p }));
+    const affected = new Set(stones.map(s => s.parentNode).filter(Boolean));
+    fade([...affected, ...paragraphsAt(target)], () => {
+      stones.forEach(s => { const p = s.parentNode; if (p) { s.remove(); p.normalize(); } });
+      stones = [];
+      // From the bottom up, so a stone set lower down is not moved by one
+      // set above it.
+      target.sort((a, b) => b.y - a.y).forEach(setStone);
+      placed = target.map(p => ({ ...p, top: scrollArea.scrollTop }));
+    });
+  }
+  function paragraphsAt(target) {
+    const box = phone.getBoundingClientRect(), out = [];
+    for (const p of target) {
+      const el = document.elementFromPoint(box.left + p.x, box.top + p.y);
+      const para = el && el.closest && el.closest("#viewReader .reader-p");
+      if (para) out.push(para);
+    }
+    return out;
+  }
+  function setStone(p) {
+    const box = phone.getBoundingClientRect();
+    const cx = box.left + p.x, cy = box.top + p.y;
+    // The column: the paragraph under the reflection, or the one just above.
+    let para = null;
+    for (const dy of [0, -p.r, p.r * 0.6]) {
+      const el = document.elementFromPoint(cx, cy + dy);
+      para = el && el.closest && el.closest("#viewReader .reader-p");
+      if (para) break;
+    }
+    if (!para) return;
+    const col = para.getBoundingClientRect();
+    const top = Math.max(cy - p.r, col.top);
+    // The line where the stone begins, and the word that starts it.
+    const range = document.caretRangeFromPoint ? document.caretRangeFromPoint(col.left + 2, top + 2) : null;
+    if (!range || !para.contains(range.startContainer) || range.startContainer.nodeType !== 3) return;
+    const node = range.startContainer, text = node.data;
+    let at = range.startOffset;
+    while (at > 0 && !/\s/.test(text[at - 1])) at--;
+    const rest = node.splitText(at);
+    const stone = document.createElement("span");
+    stone.className = "glare-stone";
+    stone.setAttribute("aria-hidden", "true");
+    rest.parentNode.insertBefore(stone, rest);
+    // The stone's own line box, now it is set, is where the words begin.
+    const lineTop = Math.min(top, rest.parentNode ? (() => { const r = document.createRange(); r.setStart(rest, 0); r.setEnd(rest, Math.min(1, rest.length)); return r.getBoundingClientRect().top || top; })() : top);
+    const left = cx - col.left < col.width / 2, r = p.r;
+    const w = Math.max(r, Math.min(col.width * 0.62, left ? cx - col.left + r : col.right - cx + r));
+    const h = Math.max(r, cy + r - lineTop);
+    const ox = left ? cx - col.left : w - (col.right - cx), oy = cy - lineTop;
+    Object.assign(stone.style, {
+      float: left ? "left" : "right", width: `${w}px`, height: `${h}px`,
+      shapeOutside: `circle(${r}px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`,
+      webkitShapeOutside: `circle(${r}px at ${ox.toFixed(1)}px ${oy.toFixed(1)}px)`,
+    });
+    stones.push(stone);
+  }
+  // A story re-rendered takes its stones with it.
+  new MutationObserver(() => { stones = stones.filter(s => s.isConnected); if (!stones.length) placed = []; })
+    .observe(viewReader, { childList: true });
+
   function sync() { wanted() ? start() : stop(); }
   document.addEventListener("visibilitychange", sync);
   // Turned on before: the camera is asked for again at the first tap, as
@@ -3074,14 +3227,17 @@ const glare = (() => {
     clearTimeout(holdT);
     if (!held) return;
     on = !on; DB.set("glare", on ? "on" : "off");
-    say(on ? "Glare guard on. The front camera watches for lamps; nothing it sees is kept." : "Glare guard off.");
+    say(on ? "Glare guard on. The front camera watches for lamps and your eyes; nothing it sees is kept." : "Glare guard off.");
+    // Which way is up helps place the light; iOS asks for it from a tap.
+    if (on && typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function")
+      DeviceOrientationEvent.requestPermission().catch(() => {});
     sync();
   });
   darkToggle.addEventListener("contextmenu", (e) => e.preventDefault());
   document.addEventListener("click", (e) => {
     if (held && e.target.closest && e.target.closest("#darkToggle")) { held = false; e.stopPropagation(); e.preventDefault(); }
   }, true);
-  return { sync };
+  return { sync, get debug() { return { eyes, seen, stones: stones.length, detector: !!detector }; } };
 })();
 darkToggle.addEventListener("click", () => glare.sync());
 
