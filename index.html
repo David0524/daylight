@@ -1369,11 +1369,11 @@
   .np-turn-w { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
   /* Between turns nothing here is a layer or is drawn: the copies wait
      laid out and unseen, holding no pictures (an iPhone drops a page that
-     holds too many). In a turn, the two big pieces are layers of their
-     own, only moved; a band is drawn into a layer its own small size. */
+     holds too many). In a turn each strip is a layer its own narrow size,
+     drawn once and then only moved, and its light a layer over it. */
   .np-turn:not(.on) .np-turn-w { visibility: hidden; }
-  .np-turn.on .np-turn-w.band { will-change: transform; }
-  .np-turn.on .np-turn-copy.big { will-change: transform; }
+  .np-turn.on .np-turn-w { will-change: transform; }
+  .np-turn.on .np-turn-shade { will-change: opacity; }
   .np .np-turn-copy {
     display: flex; position: absolute; inset: auto; left: 0; top: 0; margin: 0; max-width: none;
     transform-origin: 0 0; pointer-events: none;
@@ -1383,14 +1383,12 @@
     background-image: var(--fibers), var(--grain), var(--mottle);
     background-size: 360px 360px, 128px 128px, 640px 640px;
   }
-  .np-turn-copy.back { box-shadow: 0 0 26px 3px rgba(18, 14, 8, 0.26), 0 0 4px rgba(18, 14, 8, 0.2); }
   .np-turn-paper {
-    position: absolute; inset: 0; z-index: 50; pointer-events: none; opacity: 0;
+    position: absolute; inset: 0; pointer-events: none; opacity: 0;
     background: var(--paper-fibres, none) 0 0 / var(--paper-fibres-size, auto),
                 var(--paper-grain, none) 0 0 / var(--paper-grain-size, auto), var(--bg);
   }
-  .np-turn-copy.back .np-turn-paper { opacity: 0.87; }
-  .np-turn-shade { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; }
+  .np-turn-shade { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
   .np-turn-cast {
     position: absolute; left: 0; top: 0; width: 100px; transform-origin: 0 0; pointer-events: none; will-change: transform, opacity;
     background: linear-gradient(to right, rgba(18,14,8,1), rgba(18,14,8,0.62) 22%, rgba(18,14,8,0.24) 50%, rgba(18,14,8,0.07) 78%, rgba(18,14,8,0));
@@ -11396,8 +11394,8 @@ const PAPER = (() => {
     // Each turn times its own frames, and a device that can't keep up is
     // stepped down (see judge); a step down is forgotten after a week, in
     // case it was the battery saver and not the phone.
-    const LEVELS = [12, 6, 0];
-    let level = (() => { const v = DB.get("turnLevel", null); return v && Date.now() - v.t < 7 * 864e5 ? Math.min(2, Math.max(0, v.l | 0)) : 0; })();
+    const LEVELS = [24, 12, 0];
+    let level = (() => { const v = DB.get("turnLevel2", null); return v && Date.now() - v.t < 7 * 864e5 ? Math.min(2, Math.max(0, v.l | 0)) : 0; })();
     let strikes = 0, stats = null;
     const plain = () => reduce.matches || LEVELS[level] === 0;
     const PI = Math.PI;
@@ -11467,19 +11465,19 @@ const PAPER = (() => {
       c.setAttribute("aria-hidden", "true");
       return c;
     }
-    function piece(page, copyCls, wrapCls, extra, size) {
+    function piece(page, size) {
       const w = document.createElement("div");
-      w.className = `np-turn-w ${wrapCls}`;
-      const copy = copyOf(page, copyCls);
+      w.className = "np-turn-w";
+      const copy = copyOf(page, "");
       copy.style.width = `${size.w}px`; copy.style.height = `${size.h}px`;
       w.appendChild(copy);
       // Its other side, for when it shows: plain newsprint, the print on
-      // this side faintly through it. A layer of its own, shown and hidden
-      // by its opacity alone, so that turning it over never draws the copy
-      // again.
-      if (/\bback\b|\bband\b/.test(copyCls)) copy.insertAdjacentHTML("beforeend", `<div class="np-turn-paper"></div>`);
-      if (extra) w.insertAdjacentHTML("beforeend", extra);
-      return { w, copy, paper: copy.querySelector(".np-turn-paper"), shade: w.querySelector(".np-turn-shade") };
+      // this side faintly through it. And the light on it: one sheet of
+      // shade or sheen, a layer of its own in a turn, so that only its
+      // opacity changes as the strip goes round and the print is never
+      // drawn again.
+      w.insertAdjacentHTML("beforeend", `<div class="np-turn-paper"></div><div class="np-turn-shade"></div>`);
+      return { w, copy, paper: w.children[1], shade: w.children[2] };
     }
     // A page's rig is cut a piece at a time, a frame apart, so that laying
     // out each copy never holds up the page being read.
@@ -11491,21 +11489,17 @@ const PAPER = (() => {
         box.className = "np-turn-rig";
         frame.appendChild(box);
         const on = pages[cur] || page;
-        r = { page, box, n: LEVELS[level] || 6, size: { w: on.offsetWidth, h: on.offsetHeight }, front: null, bands: [], back: null };
+        r = { page, box, n: LEVELS[level] || 12, size: { w: on.offsetWidth, h: on.offsetHeight }, strips: [] };
         rigs.set(page, r);
       }
       return r;
     }
-    const rigDone = (r) => r.front && r.back && r.bands.length === r.n;
-    // Between turns: every piece put back flat and cut down to nothing.
-    function stow(pc) {
-      set(pc.w, "transform", "none"); set(pc.w, "clipPath", "none");
-    }
+    const rigDone = (r) => r.strips.length === r.n;
+    // Between turns: every strip put back flat, not a layer.
+    function stow(pc) { set(pc.w, "transform", "none"); }
     function rigStep(r) {
-      const add = (pc) => { stow(pc); r.box.appendChild(pc.w); return pc; };
-      if (!r.front) r.front = add(piece(r.page, "big", "front", "", r.size));
-      else if (r.bands.length < r.n) r.bands.push(add(piece(r.page, "band", "band", `<div class="np-turn-shade"></div>`, r.size)));
-      else if (!r.back) r.back = add(piece(r.page, "big back", "flap", `<div class="np-turn-shade"></div>`, r.size));
+      const pc = piece(r.page, r.size);
+      stow(pc); r.box.appendChild(pc.w); r.strips.push(pc);
     }
     function rig(page) {
       const r = rigFor(page);
@@ -11550,223 +11544,124 @@ const PAPER = (() => {
 
     // ── Light ──
     // The page's surface at angle t round the curl (0 flat, π lying back
-    // over), lit from the upper left and a little in front. The side seen
-    // is the front up to the top of the curl and the back after it.
+    // over), lit from the upper left and a little in front: above 0 a
+    // sheen, below it shade. The side seen is the front up to the top of
+    // the curl and the back after it.
     const LX = -0.42, LZ = 0.91, HX = -0.21, HZ = 0.98;           // light, and the half-way vector to the eye
     const HN = Math.hypot(HX, HZ);
-    function shadeAt(t, k = 1) {
+    function shadeAt(t) {
       let nx = -Math.sin(t), nz = Math.cos(t);
       if (nz < 0) { nx = -nx; nz = -nz; }
       const diff = Math.max(0, nx * LX + nz * LZ) / LZ;              // 1 where it faces the light as a flat page does
       const dark = sat(1 - diff);
-      // One smooth quantity, sheen less shadow, so the light runs on
-      // unbroken round the roll however finely it is cut.
       const spec = Math.pow(Math.max(0, (nx * HX + nz * HZ) / HN), 22) * 0.24 * (1 - dark);
-      const v = spec - 0.66 * Math.pow(dark, 1.1) * k;
-      return v >= 0 ? `rgba(255,252,244,${v.toFixed(3)})` : `rgba(18,14,8,${(-v).toFixed(3)})`;
-    }
-
-    // A band's outline (points [p, q]) kept to the sheet's side of its free
-    // edge, the line from (E0, qmin) to (E1, qmax).
-    function clipToEdge(pts, E0, E1, qmin, qmax) {
-      const side = ([x, y]) => E0 + (E1 - E0) * (y - qmin) / (qmax - qmin) - x;
-      const out = [];
-      for (let i = 0; i < pts.length; i++) {
-        const a = pts[i], b = pts[(i + 1) % pts.length], sa = side(a), sb = side(b);
-        if (sa >= 0) out.push(a);
-        if ((sa >= 0) !== (sb >= 0)) { const k = sa / (sa - sb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-      }
-      return out;
+      return spec - 0.66 * Math.pow(dark, 1.1);
     }
 
     // ── The sheet's shape ──
+    // The sheet is cut, once, into narrow upright strips, each a copy of
+    // the page seen through a slot. A turn only ever moves them: every
+    // strip is laid on the chord of its own stretch of the sheet, flat,
+    // round the roll, or lying back over, and nothing in it is drawn again
+    // until the next turn. So the fold runs up and down the page, as it
+    // does on a newspaper held at its fold; a corner taken still tightens
+    // the roll and lifts.
     function draw() {
-      const s = st, W = s.W, H = s.H, r = s.rig;
-      const Gx = s.G.x, Gy = s.G.y;
-      let dx = Gx - s.F.x, dy = Gy - s.F.y;
-      const D = Math.hypot(dx, dy);
-      let nx = 1, ny = 0;
-      if (D > 0.5) { nx = dx / D; ny = dy / D; }
-      // The sheet's lag: the corner away from the finger trails behind it.
-      const cd = Math.cos(s.lag), sd = Math.sin(s.lag);
-      [nx, ny] = [nx * cd - ny * sd, nx * sd + ny * cd];
-      // Paper is stiff against twisting: taken by a corner it peels away on
-      // a slant, taken by the middle of its edge it turns almost square.
-      let th = Math.atan2(ny, nx);
-      const cap = 0.3 + 0.75 * s.corner;
-      if (Math.abs(th) > cap) { th = Math.sign(th) * cap; nx = Math.cos(th); ny = Math.sin(th); }
-      const P = (x, y) => x * nx + y * ny, Q = (x, y) => -x * ny + y * nx;
-      const cs = [[0, 0], [W, 0], [0, H], [W, H]];
-      const ps = cs.map(([x, y]) => P(x, y)), qs = cs.map(([x, y]) => Q(x, y));
-      const pmin = Math.min(...ps) - 2, pmax = Math.max(...ps) + 2, qmin = Math.min(...qs) - 2, qmax = Math.max(...qs) + 2;
-      const hq = qmax - qmin, qc = (qmin + qmax) / 2;
-      const pG = P(Gx, Gy), qG = Q(Gx, Gy), pF = P(s.F.x, s.F.y);
-      // A cone, not quite a cylinder, when a corner is taken: the curl is
-      // tighter at the corner in the hand and opens toward the other.
-      const Rc = s.R;
-      let Rb = Rc * s.taper * (qG > qc ? -1 : 1) / H;
-      let Ra = Rc - Rb * qc;
-      const Rq = (q) => Ra + Rb * q;
-      let RG = Math.max(4, Rq(qG));
+      const s = st, W = s.W, H = s.H, r = s.rig, n = r.n, sw = W / n;
+      const pG = s.G.x, pF = s.F.x;
+      const D = Math.hypot(s.G.x - s.F.x, s.G.y - s.F.y);
+      let R = s.R;
       // Where the fold is: the place that rolls the taken edge exactly to the finger.
       let c;
       const Dp = pG - pF;
       if (Dp <= 0.01) c = pG;
-      else if (Dp >= PI * RG) c = (pF + pG - PI * RG) / 2;
+      else if (Dp >= PI * R) c = (pF + pG - PI * R) / 2;
       else {
-        let lo = pG - PI * RG, hi = pG;
-        for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; (m + RG * Math.sin((pG - m) / RG) - pF > 0) ? (hi = m) : (lo = m); }
+        let lo = pG - PI * R, hi = pG;
+        for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; (m + R * Math.sin((pG - m) / R) - pF > 0) ? (hi = m) : (lo = m); }
         c = (lo + hi) / 2;
       }
       // The sheet hangs from the fold of the paper, so the curl can never
       // roll back past it: drawn across against the fold, the roll is
       // pressed tighter, and as the sheet comes to lie on the far side it
-      // is pressed flat. (Loose newsprint, not a bound book: pressed as
-      // tight as it will go, a corner by the fold lifts a little.)
-      const cmin = Math.max(P(0, 0), P(0, H));
-      if (c < cmin) {
+      // is pressed flat.
+      if (c < 0) {
         const floor = 0.3 * (1 - sat((s.over - 0.72) / 0.26));
-        const f = clamp((pF + pG - 2 * cmin) / (PI * RG), Math.max(0.002, floor), 1);
-        Ra *= f; Rb *= f; RG *= f;
-        c = Dp >= PI * RG ? (pF + pG - PI * RG) / 2 : Math.max(c, cmin);
+        const f = clamp((pF + pG) / (PI * R), Math.max(0.002, floor), 1);
+        R *= f;
+        c = Dp >= PI * R ? (pF + pG - PI * R) / 2 : Math.max(c, 0);
       }
-      s.c = c; s.th = th;
-      const R0 = Math.max(0.05, Rq(qmin)), R1 = Math.max(0.05, Rq(qmax)), Rmax = Math.max(R0, R1);
-      // The sheet's free edge, in the curl's terms: nothing is drawn past it.
-      const edge = (q) => W / nx + q * ny / nx;
-      const E0 = edge(qmin), E1 = edge(qmax);
-      const rot = `rotate(${(-th).toFixed(5)}rad) translate(${s.offL}px,${s.offT}px)`;
-      set(frame, "transform", "none");
+      R = Math.max(0.05, R);
+      s.c = c; s.th = 0;
       const px = (v) => `${v.toFixed(2)}px`;
-      // Every piece is put in place in three dimensions and seen in
+      // Every strip is put in place in three dimensions and seen in
       // perspective from above the middle of the page, so that what lifts
       // comes up toward the eye: the roll swells as it rises, and the
       // sheet, held up in the air, looms larger than the page it left.
-      const cth = Math.cos(th), sth = Math.sin(th);
       const DZ = s.DZ, EX = W / 2, EY = H * 0.46;
-      const turn3 = (v) => [v[0] * cth - v[1] * sth, v[0] * sth + v[1] * cth, v[2]];
       const look = (v, w) => [v[0] - EX * v[2] / DZ, v[1] - EY * v[2] / DZ, v[2], w - v[2] / DZ];
       const f5 = (v) => (Math.abs(v) < 1e-9 ? 0 : +v.toPrecision(7));
-      function place(O, ax, bx) {
-        O = turn3(O); ax = turn3(ax); bx = turn3(bx);
-        let n = [ax[1] * bx[2] - ax[2] * bx[1], ax[2] * bx[0] - ax[0] * bx[2], ax[0] * bx[1] - ax[1] * bx[0]];
-        const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
-        return `matrix3d(${[...look(ax, 0), ...look(bx, 0), ...look(n, 0), ...look(O, 1)].map(f5).join(",")})`;
-      }
-      // Where the sheet is: its point (p, q), rolled t round the curl.
-      const at = (t, q) => { const R = Rq(q); return [c + R * Math.sin(t), q, R * (1 - Math.cos(t))]; };
-
-      // The part still flat: everything this side of the fold.
-      {
-        const wd = pmax - pmin + 4, x0 = c - wd;
-        const f = r.front;
-        set(f.w, "display", c > pmin ? "block" : "none");
-        // Past the fold by a hair, under the roll, so no seam opens there.
-        set(f.w, "width", px(wd + 2)); set(f.w, "height", px(hq)); set(f.w, "zIndex", "1");
-        set(f.w, "transform", place([x0, qmin, 0], [1, 0, 0], [0, 1, 0]));
-        set(f.copy, "transform", `translate(${px(-x0)},${px(-qmin)}) ${rot}`);
-      }
-      // The curl, facet by facet: each band of the sheet laid flat on the
-      // chord of its piece of the roll.
-      const N = r.n;
-      for (let i = 0; i < N; i++) {
-        const b = r.bands[i];
-        const t0 = (i * PI) / N, t1 = ((i + 1) * PI) / N, tm = (t0 + t1) / 2;
-        const lastBand = i === N - 1;
-        // Each band overlaps its neighbours a little on both sides, under the
-        // one after it, so no hairline of what is beneath shows between them.
-        const pL0 = c + t0 * R0 - (i ? 1.3 : 0), pL1 = c + t0 * R1 - (i ? 1.3 : 0);
-        const pR0 = lastBand ? c + PI * Rmax + 1 : c + t1 * R0 + 1.3, pR1 = lastBand ? c + PI * Rmax + 1 : c + t1 * R1 + 1.3;
-        // The band, cut off where the sheet ends: its free edge may cross it
-        // on a slant, so the band is clipped to that line, not squared off.
-        const poly = clipToEdge([[pL0, qmin], [pR0, qmin], [pR1, qmax], [pL1, qmax]], E0, E1, qmin, qmax);
-        if (c >= pmax || poly.length < 3) { set(b.w, "display", "none"); continue; }
-        const pb = Math.min(...poly.map(v => v[0])), pe = Math.max(...poly.map(v => v[0]));
-        if (pb > pmax || pe - pb < 0.05) { set(b.w, "display", "none"); continue; }
-        let ax, bx, O;
-        const qa = Math.abs(Rb) > 1e-6 ? -Ra / Rb : Infinity;
-        if (Math.abs(qa) < 30 * H) {
-          // A cone: every facet is a wedge from its apex, and the sheet maps
-          // onto it exactly along both its edges, so no two facets part.
-          const D = (t) => [Rb * Math.sin(t), 1, Rb * (1 - Math.cos(t))];
-          const D0 = D(t0), D1 = D(t1), a0 = t0 * Rb, a1 = t1 * Rb;
-          ax = D0.map((v, j) => (v - D1[j]) / (a0 - a1));
-          bx = D0.map((v, j) => v - a0 * ax[j]);
-          O = [c, qa, 0].map((v, j) => v + ax[j] * (pb - c) + bx[j] * (qmin - qa));
-        } else {
-          // A cylinder, or near enough: the facet through three of its corners.
-          const X00 = at(t0, qmin), X10 = at(t1, qmin), X01 = at(t0, qmax);
-          const d1 = (t1 - t0) * R0, d2x = t0 * (R1 - R0), d2y = qmax - qmin;
-          ax = X10.map((v, j) => (v - X00[j]) / d1);
-          bx = X01.map((v, j) => (v - X00[j] - d2x * ax[j]) / d2y);
-          O = X00.map((v, j) => v + ax[j] * (pb - (c + t0 * R0)));
-        }
-        const wd = Math.max(1, pe - pb);
-        set(b.w, "display", "block");
-        set(b.w, "width", px(wd)); set(b.w, "height", px(hq));
-        set(b.shade, "width", px(wd)); set(b.shade, "height", px(hq));
-        set(b.w, "zIndex", String(10 + Math.round((1 - Math.cos(tm)) * 100)));
-        set(b.w, "transform", place(O, ax, bx));
-        // A band is cut out by a plain rectangle when it is one (the roll a
-        // cylinder, the sheet's edge clear of it): the cheapest cut there
-        // is, a layer's own bounds. Only a wedge of a cone, or a band the
-        // sheet's edge crosses, needs its outline traced.
-        const square = poly.length === 4 && Math.abs(poly[0][0] - poly[3][0]) < 0.5 && Math.abs(poly[1][0] - poly[2][0]) < 0.5
-          && poly[0][1] === qmin && poly[2][1] === qmax;
-        set(b.w, "clipPath", square ? "none" : `polygon(${poly.map(([x, y]) => `${px(x - pb)} ${px(y - qmin)}`).join(",")})`);
-        set(b.copy, "transform", `translate(${px(-pb)},${px(-qmin)}) ${rot}`);
-        const back = tm > PI / 2;
-        set(b.paper, "opacity", back ? "0.87" : "0");
-        // The light across it, from one edge of the band to the other.
-        // On a cone the lines of equal light run slanted, along the roll's
-        // generators, so the light is laid along the band's own slant.
-        const sg = tm * Rb, nn = Math.hypot(1, sg), L = (wd + hq * Math.abs(sg)) / nn;
-        const at_ = (t) => (50 + ((c + t * Rq(qc) - pb - wd / 2) / nn / L) * 100).toFixed(2);
-        const ang = (Math.atan2(1, sg) * 180 / PI).toFixed(2);
-        let stops = "";
-        for (let k = 0; k <= 4; k++) { const t = t0 + (t1 - t0) * k / 4; stops += `,${shadeAt(Math.min(t, PI))} ${at_(t)}%`; }
-        set(b.shade, "background", `linear-gradient(${ang}deg${stops})`);
-      }
-      // The flap: the sheet lying back over itself, its other side up.
-      {
-        const f = r.back;
-        const pb = c + PI * Rmax + 1;
-        const wd = pmax - pb + 80;
-        // Past the roll the sheet settles: it comes down toward the page it
-        // lies over, its free edge almost resting there, rather than hanging
-        // a roll's height above it.
-        const slope = (2 * Rq(qc) * 0.7) / Math.max(40, Math.min(E0, E1) - pb);
-        if (wd <= 2 || pb >= pmax) set(f.w, "display", "none");
-        else {
-          set(f.w, "display", "block");
-          set(f.w, "width", px(wd)); set(f.w, "height", px(hq));
-          set(f.shade, "width", px(wd)); set(f.shade, "height", px(hq)); set(f.w, "zIndex", "300");
-          set(f.w, "transform", place([2 * c + PI * Ra + PI * Rb * qmin - pb, qmin, 2 * (Ra + Rb * qmin)], [-1, 0, -slope], [PI * Rb, 1, 2 * Rb]));
-          set(f.copy, "transform", `translate(${px(-pb)},${px(-qmin)}) ${rot}`);
-          // Darker deep in the curl, where little light gets in.
-          const span = Math.max(1, Math.min(Rq(qc) * 2.4 + 6, Math.min(E0, E1) - pb));
-          set(f.shade, "background", `linear-gradient(to right, rgba(18,14,8,0.13), rgba(18,14,8,0) ${Math.min(100, (span / wd) * 100).toFixed(1)}%)`);
-          set(f.shade, "clipPath", `polygon(0 0,${px(Math.max(0, E0 - pb))} 0,${px(Math.max(0, E1 - pb))} ${px(hq)},0 ${px(hq)})`);
-        }
+      const place = (O, ax, bx) => {
+        let nv = [ax[1] * bx[2] - ax[2] * bx[1], ax[2] * bx[0] - ax[0] * bx[2], ax[0] * bx[1] - ax[1] * bx[0]];
+        const nl = Math.hypot(...nv) || 1; nv = nv.map(v => v / nl);
+        return `matrix3d(${[...look(ax, 0), ...look(bx, 0), ...look(nv, 0), ...look(O, 1)].map(f5).join(",")})`;
+      };
+      // Past the roll the sheet settles: it comes down toward the page it
+      // lies over, its free edge almost resting there, rather than hanging
+      // a roll's height above it.
+      const end = c + PI * R;
+      const slope = (2 * R * 0.7) / Math.max(40, W - end);
+      // Where the sheet's point x (across the page) is.
+      const X = (x) => {
+        const a = x - c;
+        if (a <= 0) return [x, 0, 0];
+        if (a < PI * R) { const t = a / R; return [c + R * Math.sin(t), 0, R * (1 - Math.cos(t))]; }
+        const b = a - PI * R;
+        return [c - b, 0, Math.max(0, 2 * R - slope * b)];
+      };
+      // Darker deep in the curl, where little light gets in.
+      const span = Math.max(1, Math.min(R * 2.4 + 6, W - end));
+      const ox = s.offL, oy = s.offT;
+      let A = X(0);
+      for (let i = 0; i < n; i++) {
+        const pc = r.strips[i], x0 = i * sw, x1 = x0 + sw;
+        const B = X(x1);
+        set(pc.w, "width", px(i < n - 1 ? sw + 1 : sw)); set(pc.w, "height", px(H));
+        set(pc.copy, "transform", `translate(${px(ox - x0)},${px(oy)})`);
+        const ax = [(B[0] - A[0]) / sw, 0, (B[2] - A[2]) / sw];
+        set(pc.w, "transform", place([A[0], 0, A[2]], ax, [0, 1, 0]));
+        // Its light, from where it is round the roll.
+        const a = (x0 + x1) / 2 - c;
+        const t = clamp(a / R, 0, PI);
+        let v = a <= 0 ? 0 : shadeAt(t);
+        if (a > PI * R) v -= 0.13 * sat(1 - (a - PI * R) / span);
+        set(pc.shade, "background", v >= 0 ? "rgb(255,252,244)" : "rgb(18,14,8)");
+        set(pc.shade, "opacity", Math.abs(v).toFixed(3));
+        set(pc.paper, "opacity", t > PI / 2 ? "0.87" : "0");
+        // No order is ever given them: along the sheet is the order they
+        // lie in, each over the last (the roll's far side over its near
+        // side, the sheet lying back over the page), and the curl's shadow
+        // comes first, under them all. A new order would cost the browser
+        // its whole stack of layers, every frame.
+        A = B;
       }
       // The curl's shadow on the page beneath, beyond its outermost reach.
       {
         const lift = sat(D / (W * 0.35));
         // Dark where the roll all but touches the page, then a long soft
         // penumbra, wider the higher the sheet stands.
-        const Rn = Rq(qc), sw = 26 + Rn * (1.6 + 1.2 * lift);
-        const a = (0.5 - 0.14 * lift) * sat(D / 6) * sat(Rn / Rc * 1.5);
-        const x0 = c + (Ra + Rb * qmin) * 0.55;
+        const cw = 26 + R * (1.6 + 1.2 * lift);
+        const al = (0.5 - 0.14 * lift) * sat(D / 6) * sat(R / s.R * 1.5);
         // Drawn once, a hundred pixels wide and dark as it gets; its width
         // and depth are its transform and its opacity, so it is never drawn again.
-        set(cast, "display", c < pmax ? "block" : "none");
-        set(cast, "height", px(hq)); set(cast, "zIndex", "5");
-        set(cast, "transform", place([x0, qmin, 0], [sw / 100, 0, 0], [Rb * 0.55, 1, 0]));
-        set(cast, "opacity", sat(a).toFixed(3));
+        set(cast, "display", c < W ? "block" : "none");
+        set(cast, "height", px(H));
+        set(cast, "transform", place([c + R * 0.55, 0, 0], [cw / 100, 0, 0], [0, 1, 0]));
+        set(cast, "opacity", sat(al).toFixed(3));
       }
       // How far over the sheet has gone, 0 lying flat to 1 turned.
       s.over = clamp((pG - pF) / (2 * Math.max(1, pG)), 0, 1);
-      s.reach = c + Rmax;                         // the curl's farthest point toward the free side
+      s.reach = c + R;                            // the curl's farthest point toward the free side
     }
 
     // ── Physics ──
@@ -11878,7 +11773,7 @@ const PAPER = (() => {
       // The copies as the page is now: its size (read once, then written),
       // and how far its comics and strips have been scrolled.
       const lw = leaf.offsetWidth, lh = leaf.offsetHeight;
-      const pcs = [r.front, ...r.bands, r.back];
+      const pcs = r.strips;
       if (lw !== r.size.w || lh !== r.size.h) {
         r.size = { w: lw, h: lh };
         for (const pc of pcs) { pc.copy.style.width = `${lw}px`; pc.copy.style.height = `${lh}px`; }
@@ -11923,7 +11818,7 @@ const PAPER = (() => {
       s.under?.classList.remove("np-under");
       layer.classList.remove("on");
       s.rig.box.classList.remove("live");
-      for (const pc of [s.rig.front, ...s.rig.bands, s.rig.back]) stow(pc);
+      for (const pc of s.rig.strips) stow(pc);
       judge(s);
       prepare();
     }
@@ -11939,7 +11834,7 @@ const PAPER = (() => {
       stats = { med: Math.round(med * 10) / 10, p90: Math.round(p90 * 10) / 10, frames: d.length, bands: s.rig.n, level };
       if (strikes >= 2 && level < LEVELS.length - 1) {
         level++; strikes = 0;
-        DB.set("turnLevel", { l: level, t: Date.now() });
+        DB.set("turnLevel2", { l: level, t: Date.now() });
         for (const r of rigs.values()) r.box.remove();
         rigs.clear();
       }
@@ -11955,7 +11850,7 @@ const PAPER = (() => {
         el.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:99999;font:600 11px/1.3 ui-monospace,monospace;background:rgba(0,0,0,.72);color:#fff;padding:5px 7px;border-radius:6px;pointer-events:none";
         document.body.appendChild(el);
       }
-      el.textContent = `turn: median ${stats.med} ms · 90% ${stats.p90} ms · ${stats.frames} frames · ${stats.bands} bands · level ${level}${strikes ? " · slow" : ""}`;
+      el.textContent = `turn: median ${stats.med} ms · 90% ${stats.p90} ms · ${stats.frames} frames · ${stats.bands} strips · level ${level}${strikes ? " · slow" : ""}`;
     }
 
     // Let go of: from where the edge is and how it was moving, the page's
@@ -12029,30 +11924,13 @@ const PAPER = (() => {
       for (let i = 0; i < 600 && p > 0 && p < PI; i++) { v += (-NEWS.Kg * Math.cos(p) - NEWS.Kd * v * Math.abs(v)) / 240; p += v / 240; }
       if (!s2.resist && (p >= PI) === (s2.dir > 0)) haptic("tick");
     }
-    // A tap, a key or the contents: the page is turned by hand, just quicker.
+    // A tap, a key or the contents: straight to the page, no turn to
+    // watch. The sheet curls only in the hand (see grab).
     function flip(to) {
       if (st) finish(true);
-      if (to === cur || to < 0 || to >= pages.length) {
-        if (to >= pages.length && !plain()) {
-          // The back page: it lifts, and there is nothing under it.
-          const s = start(cur, null, 1, pagesEl().clientHeight * 0.66);
-          if (!s) return;
-          s.resist = true; s.F.x = s.W - 2;
-          fly(-0.9 * s.W, -60);
-          haptic("edge");
-        } else haptic("edge");
-        return;
-      }
-      if (plain()) { haptic("tick"); go(to, { quiet: true }); return; }
-      const dir = to > cur ? 1 : -1;
-      const H = pagesEl().clientHeight;
-      const s = dir > 0 ? start(cur, to, 1, H * 0.64) : start(to, cur, -1, H * 0.64);
-      if (!s) { go(to); return; }
-      s.auto = true;
+      if (to === cur || to < 0 || to >= pages.length) { haptic("edge"); return; }
       haptic("tick");
-      // Turned by hand: lifted past upright, then left to fall.
-      if (dir > 0) fly(0, -0.06 * H, 1);
-      else fly(0, -0.06 * H, -1);
+      go(to, { quiet: true });
     }
     return {
       grab, move, release, flip, prepare, reset, plain, stats: () => stats && { ...stats, level },
