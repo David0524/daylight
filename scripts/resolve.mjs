@@ -14,6 +14,7 @@
  * date, image, paragraphs, words, partial?, source?, via? }, or null.
  */
 import { extractFromFragment, extractFromHtml, fetchHtml, readPage, siteFor, UA } from "./extract.mjs";
+import { findCopy as ftEconomistCopy } from "./ftcopy.mjs";
 import { licensedCopy, licensedRule } from "./licensed.mjs";
 import { listedCopy } from "./partners.mjs";
 import { syndicatedCopy } from "./syndicated.mjs";
@@ -85,6 +86,14 @@ export async function resolveArticle(item, { jina, index = [], listings = [], sk
       if (take(art, route)) break;
     }
     if (item.archive && !enough(best)) take(await archivedCopy(item, (n) => notes.push(n)), "archive");
+    // 4. FT and Economist stories run free by their licensees (AFR, Ars
+    //    Technica): found by the original's headline, standfirst and opening.
+    if (!enough(best) && /(^|\.)(ft|economist)\.com$/.test(new URL(item.link).hostname)) {
+      const got = await ftEconomistCopy({ url: item.link, title: item.title, description: item.desc || "", published: item.pubDate }).catch(() => null);
+      const art = got && extractFromFragment(got.html, item.link, { title: item.title, author: "", date: item.pubDate, image: item.image });
+      if (art) { art.via = got.via; art.source = got.sourceUrl; }
+      take(art, "partner");
+    }
     if (item.minWords && best && !enough(best)) best.partial = true;
     return finish(best, item);
   } finally {
