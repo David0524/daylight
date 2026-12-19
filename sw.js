@@ -2,7 +2,10 @@
  * Offline support.
  *
  * The page and its own files: network first, so a new deploy shows up on the
- * next open, with the cached copy when there is no connection.
+ * next open, with the cached copy when there is no connection. "Network"
+ * means the server, not the browser's HTTP cache: Pages lets that keep a
+ * copy for ten minutes, and a reload in that window (after iOS has killed
+ * the page, say) came back as the build from before the last deploy.
  * The feed (feed.json) and the paper's extras (paper.json): the same, with
  * the query string that busts the CDN cache ignored, so the last copy
  * fetched is what an offline open shows.
@@ -10,7 +13,7 @@
  * top stories after each feed load, so they open on a plane.
  * Google Fonts: cache first, refreshed in the background.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL = `daylight-shell-${VERSION}`;
 const DATA = `daylight-data-${VERSION}`;
 const FONTS = `daylight-fonts-${VERSION}`;
@@ -27,7 +30,9 @@ const SHELL_FILES = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(SHELL)
+    .then(c => c.addAll(SHELL_FILES.map(u => new Request(u, { cache: "reload" }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -40,10 +45,11 @@ self.addEventListener("activate", (event) => {
 
 const isDataHost = (u) => u.hostname === "raw.githubusercontent.com" && /\/daylight\/data\//i.test(u.pathname);
 
-async function networkFirst(req, cacheName, key = req) {
+async function networkFirst(req, cacheName, key = req, { fresh = false } = {}) {
   const cache = await caches.open(cacheName);
   try {
-    const res = await fetch(req);
+    // Fresh: asked of the server every time (a 304 when nothing changed).
+    const res = await fetch(req, fresh ? { cache: "no-cache" } : undefined);
     if (res.ok) cache.put(key, res.clone());
     return res;
   } catch (e) {
@@ -84,7 +90,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin === location.origin) {
     // Shared links arrive as ?read=..., which should still open offline.
     const key = req.mode === "navigate" ? "./index.html" : req;
-    event.respondWith(networkFirst(req, SHELL, key));
+    event.respondWith(networkFirst(req, SHELL, key, { fresh: true }));
     return;
   }
   if (isDataHost(url)) {
