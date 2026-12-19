@@ -273,7 +273,7 @@ const ARTICLE_VERSION = 3;
 const SOURCE_VERSION = 1;
 // The Deep pieces are kept for good, so a change to how one site's pages are
 // cleaned would otherwise never reach them; this re-reads just those.
-const DEEP_VERSION = 1;
+const DEEP_VERSION = 2;
 
 async function published(name) {
   try {
@@ -505,6 +505,36 @@ function selectCategory(cfg, items, taken) {
   });
 }
 
+// ── Fresh long reads ─────────────────────────────────────────────────────────
+// The Deep tab's first section changes with the week: the newest long pieces
+// from magazines that publish them, kept only once the build has read the
+// whole piece and found it long enough. Candidates are taken a publication at
+// a time, newest first, so no single magazine fills the section.
+const NOT_LONG_READ = /\bpodcast\b|\bnewsletter\b|\bletters?\b.*\beditor|\bcrossword\b|\bpuzzle\b|^the download\b|\bbriefing\b|\bweekly roundup\b|\bcartoons?\b|\bquiz\b|\bevents?\b.*\bthis week\b|^watch\b|^listen\b/i;
+
+function dealByHost(items, key = (i) => hostOf(i.link || i.url)) {
+  const groups = new Map();
+  for (const i of items) { const k = key(i); groups.set(k, [...(groups.get(k) || []), i]); }
+  const out = [];
+  while (groups.size) for (const [k, list] of groups) { out.push(list.shift()); if (!list.length) groups.delete(k); }
+  return out;
+}
+
+async function freshLongReads(cfg) {
+  if (!cfg?.feeds?.length) return [];
+  const since = Date.now() - (cfg.maxAgeDays || 21) * 864e5;
+  const lists = await Promise.all(cfg.feeds.map(async (f) => {
+    const xml = await fetchFeed(f.url).catch(() => null);
+    if (!xml) return [];
+    return parseFeed(xml, 25)
+      .filter(i => Date.parse(i.pubDate) >= since && !NOT_LONG_READ.test(i.title))
+      .map(i => ({ ...i, pub: f.pub }));
+  }));
+  log(`    fresh long reads: ${lists.map((l, n) => `${cfg.feeds[n].pub} ${l.length}`).join(", ")}`);
+  const newest = lists.map(l => l.sort((a, b) => Date.parse(b.pubDate) - Date.parse(a.pubDate)).slice(0, cfg.perFeed || 4));
+  return dealByHost(newest.flat(), (i) => i.pub).slice(0, cfg.candidates || 30);
+}
+
 async function main() {
   const started = Date.now();
   const categories = {};
@@ -611,7 +641,9 @@ async function main() {
   // from passing for the whole piece.
   const deepItems = (SOURCES.deep || []).flatMap(s => s.items)
     .map(d => ({ title: d.title, link: d.url, desc: d.desc, pubDate: "", archive: d.archive, minWords: 1000 }));
-  const liveUrls = new Set([...everything, ...deepItems].map(i => canonicalUrl(i.link)));
+  const fresh = await freshLongReads(SOURCES.deepFresh);
+  const freshItems = fresh.map(f => ({ title: f.title, link: f.link, desc: f.desc, pubDate: f.pubDate, minWords: 1000 }));
+  const liveUrls = new Set([...everything, ...deepItems, ...freshItems].map(i => canonicalUrl(i.link)));
   const staleDeep = {};
   const retried = {};
   const upgrade = {};
@@ -630,7 +662,7 @@ async function main() {
 
   const jina = createJina(JINA_KEY, log);
   const seen = new Set();
-  const todo = [...deepItems, ...everything
+  const todo = [...deepItems, ...freshItems, ...everything
     .filter(i => !/\/(videos?|podcasts?|audio)\//.test(i?.link || ""))
     .sort((a, b) => rankScore(b) - rankScore(a))]
     .filter(i => i?.link && !seen.has(canonicalUrl(i.link)) && seen.add(canonicalUrl(i.link)))
@@ -762,6 +794,30 @@ async function main() {
     }),
   }));
   log(`    deep: ${deep.flatMap(s => s.items).filter(d => d.a && !d.ap).length}/${deepItems.length} read in full`);
+  // Only pieces the build has whole are shown; the rest stay on the list and
+  // are tried again each build (a Deep miss is never carried forward), so a
+  // piece the archive was slow to give appears once it has been read.
+  for (const sec of deep) sec.items = sec.items.filter(d => d.a && !d.ap);
+  for (let n = deep.length - 1; n >= 0; n--) if (!deep[n].items.length) deep.splice(n, 1);
+  // This week's section: only pieces read whole and long enough to be one.
+  const minWords = SOURCES.deepFresh?.minWords || 2500;
+  const freshRead = fresh.filter(f => {
+    const e = articles[canonicalUrl(f.link)];
+    return e?.paragraphs && !e.partial && !e.seal && e.words >= minWords;
+  });
+  if (freshRead.length) {
+    const tidy = (s) => String(s || "").replace(/\s+/g, " ").trim();
+    deep.unshift({
+      section: SOURCES.deepFresh.section || "New Long Reads",
+      fresh: true,
+      items: dealByHost(freshRead, (f) => f.pub).slice(0, SOURCES.deepFresh.count || 10).map(f => {
+        const e = articles[canonicalUrl(f.link)];
+        const desc = tidy(f.desc).length > 220 ? tidy(f.desc).slice(0, 217).replace(/\s+\S*$/, "") + "…" : tidy(f.desc);
+        return { pub: f.pub, title: f.title, desc, url: f.link, date: f.pubDate, a: articleId(canonicalUrl(f.link)), mins: Math.max(1, Math.round(e.words / 230)) };
+      }),
+    });
+  }
+  log(`    deep fresh: ${freshRead.length}/${fresh.length} candidates read in full and long`);
 
   const feed = {
     generatedAt: new Date().toISOString(),
@@ -802,7 +858,7 @@ async function main() {
 
 // Importable: scripts/prefetch.mjs fills in article text for an already
 // published feed, and the tests check the matching and URL helpers.
-export { canonicalUrl, rankScore, headlineOverlap, resolveItem, carryForwardArticles, slugify, articleId, parseFeed };
+export { freshLongReads, canonicalUrl, rankScore, headlineOverlap, resolveItem, carryForwardArticles, slugify, articleId, parseFeed };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(e => { console.error(e); process.exit(1); });

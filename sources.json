@@ -327,6 +327,84 @@
       "assetclass": "index"
     }
   ],
+  "deepFresh": {
+    "section": "New Long Reads",
+    "count": 10,
+    "maxAgeDays": 21,
+    "minWords": 2500,
+    "perFeed": 4,
+    "candidates": 36,
+    "feeds": [
+      {
+        "pub": "Longreads",
+        "url": "https://longreads.com/feed/"
+      },
+      {
+        "pub": "Aeon",
+        "url": "https://aeon.co/feed.rss"
+      },
+      {
+        "pub": "Noema",
+        "url": "https://www.noemamag.com/feed/"
+      },
+      {
+        "pub": "ProPublica",
+        "url": "https://www.propublica.org/feeds/propublica/main"
+      },
+      {
+        "pub": "Quanta Magazine",
+        "url": "https://www.quantamagazine.org/feed/"
+      },
+      {
+        "pub": "The New Yorker",
+        "url": "https://www.newyorker.com/feed/magazine/rss"
+      },
+      {
+        "pub": "Wired",
+        "url": "https://www.wired.com/feed/category/backchannel/latest/rss"
+      },
+      {
+        "pub": "Nautilus",
+        "url": "https://nautil.us/feed/"
+      },
+      {
+        "pub": "MIT Tech Review",
+        "url": "https://www.technologyreview.com/feed/"
+      },
+      {
+        "pub": "The Marshall Project",
+        "url": "https://www.themarshallproject.org/rss/recent.rss"
+      },
+      {
+        "pub": "Smithsonian",
+        "url": "https://www.smithsonianmag.com/rss/history/"
+      },
+      {
+        "pub": "Knowable",
+        "url": "https://knowablemagazine.org/rss"
+      },
+      {
+        "pub": "Undark",
+        "url": "https://undark.org/feed/"
+      },
+      {
+        "pub": "Vox",
+        "url": "https://www.vox.com/rss/the-highlight/index.xml"
+      },
+      {
+        "pub": "Esquire",
+        "url": "https://www.esquire.com/rss/all.xml/"
+      },
+      {
+        "pub": "The Point",
+        "url": "https://thepointmag.com/feed/"
+      },
+      {
+        "pub": "Asterisk",
+        "url": "https://asteriskmag.com/feed"
+      }
+    ]
+  },
   "deep": [
     {
       "section": "Essays",
@@ -373,6 +451,65 @@
           "title": "Too Much Sociology",
           "desc": "How the sociology of taste went mainstream, and taught everyone to see art as a game of status.",
           "url": "https://www.nplusonemag.com/issue-16/the-intellectual-situation/too-much-sociology/"
+        },
+        {
+          "pub": "Paul Graham",
+          "mins": 45,
+          "title": "How to Do Great Work",
+          "desc": "A long, practical guide to choosing a field, following curiosity and doing work that lasts.",
+          "url": "https://paulgraham.com/greatwork.html"
+        },
+        {
+          "pub": "Aeon",
+          "mins": 18,
+          "title": "Your Brain Does Not Process Information",
+          "desc": "A psychologist argues the computer is the wrong metaphor for the mind.",
+          "url": "https://aeon.co/essays/your-brain-does-not-process-information-and-it-is-not-a-computer"
+        },
+        {
+          "pub": "Slate Star Codex",
+          "mins": 60,
+          "title": "Meditations on Moloch",
+          "desc": "Why systems of competing people so often produce outcomes nobody wants.",
+          "url": "https://slatestarcodex.com/2014/07/30/meditations-on-moloch/"
+        },
+        {
+          "pub": "The Orwell Foundation",
+          "mins": 22,
+          "title": "Politics and the English Language",
+          "desc": "Orwell's 1946 case that sloppy language and sloppy politics feed each other.",
+          "url": "https://www.orwellfoundation.com/the-orwell-foundation/orwell/essays-and-other-works/politics-and-the-english-language/"
+        },
+        {
+          "pub": "Ribbonfarm",
+          "mins": 18,
+          "title": "The Gervais Principle",
+          "desc": "A theory of how organizations really work, read through The Office.",
+          "url": "https://www.ribbonfarm.com/2009/10/07/the-gervais-principle-or-the-office-according-to-the-office/"
+        },
+        {
+          "pub": "The Atlantic",
+          "mins": 60,
+          "title": "The Case for Reparations",
+          "desc": "Ta-Nehisi Coates traces how housing policy kept wealth from Black Americans for generations.",
+          "url": "https://www.theatlantic.com/magazine/archive/2014/06/the-case-for-reparations/361631/",
+          "archive": "2014"
+        },
+        {
+          "pub": "The Atlantic",
+          "mins": 20,
+          "title": "Is Google Making Us Stupid?",
+          "desc": "Nicholas Carr on what the internet may be doing to our capacity for deep reading.",
+          "url": "https://www.theatlantic.com/magazine/archive/2008/07/is-google-making-us-stupid/306868/",
+          "archive": "2008"
+        },
+        {
+          "pub": "The Atlantic",
+          "mins": 40,
+          "title": "The 9.9 Percent Is the New American Aristocracy",
+          "desc": "Matthew Stewart on the comfortable class that quietly locks in its advantages.",
+          "url": "https://www.theatlantic.com/magazine/archive/2018/06/the-birth-of-a-new-american-aristocracy/559130/",
+          "archive": "2018"
         }
       ]
     },
@@ -414,6 +551,56 @@
           "desc": "More comfortable online than out partying, post-Millennials are safer, but on the brink of a mental-health crisis.",
           "url": "https://www.theatlantic.com/magazine/archive/2017/09/has-the-smartphone-destroyed-a-generation/534198/",
           "archive": "2017"
+        },
+        {
+          "pub": "Wired",
+          "mins": 58,
+          "title": "The Confessions of Marcus Hutchins",
+          "desc": "The young hacker who stopped WannaCry, and the past that caught up with him.",
+          "url": "https://www.wired.com/story/confessions-marcus-hutchins-hacker-who-saved-the-internet/"
+        },
+        {
+          "pub": "The New Yorker",
+          "mins": 52,
+          "title": "The Philosopher of Doomsday",
+          "desc": "Nick Bostrom and the argument that artificial intelligence could end humanity.",
+          "url": "https://www.newyorker.com/magazine/2015/11/23/doomsday-invention-artificial-intelligence-nick-bostrom"
+        },
+        {
+          "pub": "Wait But Why",
+          "mins": 17,
+          "title": "The AI Revolution: The Road to Superintelligence",
+          "desc": "An illustrated primer on why machine intelligence might arrive faster than we expect.",
+          "url": "https://waitbutwhy.com/2015/01/artificial-intelligence-revolution-1.html"
+        },
+        {
+          "pub": "Wired",
+          "mins": 42,
+          "title": "The Untold Story of Silk Road",
+          "desc": "How a libertarian idealist built the dark web's biggest drug market.",
+          "url": "https://www.wired.com/2015/04/silk-road-1/"
+        },
+        {
+          "pub": "The Guardian",
+          "mins": 19,
+          "title": "'Our Minds Can Be Hijacked'",
+          "desc": "The engineers who built the attention economy, and why some now fear it.",
+          "url": "https://www.theguardian.com/technology/2017/oct/05/smartphone-addiction-silicon-valley-dystopia"
+        },
+        {
+          "pub": "Quanta Magazine",
+          "mins": 9,
+          "title": "How the Physics of Nothing Underlies Everything",
+          "desc": "Empty space turns out to be the most interesting thing in physics.",
+          "url": "https://www.quantamagazine.org/how-the-physics-of-nothing-underlies-everything-20220809/"
+        },
+        {
+          "pub": "The Atlantic",
+          "mins": 30,
+          "title": "How the Pandemic Defeated America",
+          "desc": "Ed Yong on the failures that let the coronavirus overwhelm the United States.",
+          "url": "https://www.theatlantic.com/magazine/archive/2020/09/coronavirus-american-failure/614191/",
+          "archive": "2020"
         }
       ]
     },
@@ -455,6 +642,49 @@
           "title": "The Really Big One",
           "desc": "An earthquake will destroy a sizable portion of the coastal Northwest. The question is when.",
           "url": "https://www.newyorker.com/magazine/2015/07/20/the-really-big-one"
+        },
+        {
+          "pub": "Esquire",
+          "mins": 32,
+          "title": "The Falling Man",
+          "desc": "Tom Junod's search for the man in the most haunting photograph of September 11.",
+          "url": "https://www.esquire.com/news-politics/a48031/the-falling-man-tom-junod/"
+        },
+        {
+          "pub": "ProPublica",
+          "mins": 52,
+          "title": "An Unbelievable Story of Rape",
+          "desc": "A teenager was charged with lying about her assault. Two detectives later found the truth.",
+          "url": "https://www.propublica.org/article/false-rape-accusations-an-unbelievable-story"
+        },
+        {
+          "pub": "The New Yorker",
+          "mins": 70,
+          "title": "Trial by Fire",
+          "desc": "David Grann on the evidence that Texas executed an innocent man.",
+          "url": "https://www.newyorker.com/magazine/2009/09/07/trial-by-fire"
+        },
+        {
+          "pub": "The New Yorker",
+          "mins": 33,
+          "title": "The Cost Conundrum",
+          "desc": "Atul Gawande asks why one Texas town spends twice the national average on health care.",
+          "url": "https://www.newyorker.com/magazine/2009/06/01/the-cost-conundrum"
+        },
+        {
+          "pub": "Esquire",
+          "mins": 66,
+          "title": "Frank Sinatra Has a Cold",
+          "desc": "Gay Talese's profile of a star who would not talk to him, and the classic it became.",
+          "url": "https://www.esquire.com/news-politics/a638/frank-sinatra-has-a-cold-gay-talese/"
+        },
+        {
+          "pub": "The Atlantic",
+          "mins": 35,
+          "title": "My Family's Slave",
+          "desc": "Alex Tizon on the woman who served his family for 56 years.",
+          "url": "https://www.theatlantic.com/magazine/archive/2017/06/lolas-story/524490/",
+          "archive": "2017"
         }
       ]
     }
