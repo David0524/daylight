@@ -230,10 +230,15 @@ leaves it for the live feed. Other themes don't show it.
   Ideas. Each one opens with a lead story in full, carried onto
   "Continued on Page …" jump pages, and its other stories run headline-only on
   "More in …" pages.
+- **D, the Daily Stoic.** The day's entry from *The Daily Stoic* (Ryan Holiday
+  and Stephen Hanselman): its title, the ancient line it opens with, and the
+  book's reading of it, on a page of its own (a long day runs on to a second).
+  It's printed from the owner's copy, published sealed (below), and appears
+  only once the book key is saved under Saved › Reading sources.
 - **D, the Almanac.** The Merriam-Webster word of the day, a writing prompt (a
   thought experiment on Wednesdays and Sundays), the Morning Meditation (Marcus
-  Aurelius or Epictetus), On This Day (Wikipedia), and the weather, sun and
-  moon.
+  Aurelius or Epictetus; left out when the Daily Stoic runs), On This Day
+  (Wikipedia), and the weather, sun and moon.
 - **Comics.**
 - **The back page.**
 
@@ -278,6 +283,7 @@ shows them clean.
 |---|---|
 | Stories | the published feed and its article text (`a/<id>.json`) |
 | Comics, word of the day | `paper.json` on the `data` branch, written by `scripts/paper.mjs` during the feed build: xkcd (JSON API), SMBC, Cyanide & Happiness, Poorly Drawn Lines and PBF (their feeds), GoComics strips (Calvin and Hobbes, Peanuts, Garfield, Pearls Before Swine; their pages answer only link previewers, so the build asks as one, for the `og:image`) and The New Yorker's daily cartoon when it answers, and Merriam-Webster's word-of-the-day feed. Each is carried over from the last build when it fails. |
+| The Daily Stoic | `paper/daily-stoic.sealed.json`: the book's 366 days as JSON, gzipped, then AES-GCM under a key derived from the book key (the same PBKDF2 as sealed text). The plain text is never committed; only the app, with the key, opens it |
 | Meditation | `paper/stoic.json`: 415 passages from George Long's public-domain translations of the *Meditations* and the *Enchiridion* (Project Gutenberg #15877 and #10661), cut by `research/stoic-extract.mjs` |
 | Prompts | `paper/prompts.json`: 60 writing prompts and 39 thought experiments, each credited |
 | On This Day | Wikipedia's REST feed, fetched by the phone |

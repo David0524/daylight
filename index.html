@@ -1554,6 +1554,22 @@
   .np-stoic .np-cols { height: auto; overflow: visible; column-fill: balance; }
   .np-stoic .np-src { font-family: var(--np-sans); font-weight: 700; font-size: calc(8.6px * var(--s)); letter-spacing: 0.12em; text-transform: uppercase; margin-top: calc(6px * var(--s)); }
   .np-stoic .np-src i { font-family: var(--np-body); text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 1.2em; color: var(--np-grey); }
+  /* The Daily Stoic's page. */
+  .np-ds { --ds: 1; }
+  .np-ds-title { font-family: var(--np-head); font-weight: 900; font-size: calc(27px * var(--s) * var(--ds)); line-height: 1.04; letter-spacing: -0.005em; text-wrap: balance; }
+  .np-ds-quote {
+    font-family: var(--np-head); font-style: italic; font-weight: 400; font-size: calc(16px * var(--s) * var(--ds)); line-height: 1.26;
+    margin: calc(8px * var(--s)) 0 0; padding: calc(8px * var(--s)) 0 0; border-top: 1px solid var(--np-ink); text-wrap: pretty;
+  }
+  .np-ds-src { font-family: var(--np-sans); font-weight: 700; font-size: calc(8.4px * var(--s)); letter-spacing: 0.12em; text-transform: uppercase; text-align: right; margin: calc(5px * var(--s)) 0 calc(9px * var(--s)); padding-bottom: calc(8px * var(--s)); border-bottom: 1px solid var(--np-hair); }
+  .np-ds-body { height: auto; overflow: visible; column-fill: balance; }
+  .np-ds-body p:not(.np-endnote) { font-size: calc(13.4px * var(--s) * var(--ds)); }
+  .np-ds.flowing { display: flex; flex-direction: column; height: 100%; }
+  .np-ds.flowing .np-ds-body { flex: 1 1 auto; min-height: 0; height: auto; overflow: hidden; column-fill: auto; }
+  .np-ds-body p.np-sign { font-family: var(--np-sans); font-weight: 700; font-size: calc(10px * var(--s)); letter-spacing: 0.08em; text-align: center; margin: 0.5em 0; break-inside: avoid; }
+  .np-ds.tight { --ds: 0.94; }
+  .np-ds.tighter { --ds: 0.88; }
+  .np-ds.tightest { --ds: 0.82; }
   .np-prompt { position: relative; border: 2.5px solid var(--np-ink); padding: calc(15px * var(--s)) calc(11px * var(--s)) calc(9px * var(--s)); margin: calc(9px * var(--s)) 0 calc(2px * var(--s)); }
   .np-blk.np-has-prompt { border-bottom: 0; }
   .np-prompt .np-tab {
@@ -1974,6 +1990,18 @@
               <button class="worker-save" onclick="saveSealKey()">Save</button>
             </div>
             <div class="worker-status" id="sealStatus"></div>
+
+            <div class="worker-help" style="margin-top:16px">
+              Book key. The morning paper's Daily Stoic is printed from your
+              own copy of the book, kept here encrypted; this is its key.
+              Stored only in this browser.
+            </div>
+            <div class="worker-row">
+              <input id="bookInput" class="worker-input" type="password" spellcheck="false"
+                     placeholder="xxxxx-xxxxx-xxxxx-xxxxx" aria-label="Book key">
+              <button class="worker-save" onclick="saveBookKey()">Save</button>
+            </div>
+            <div class="worker-status" id="bookStatus"></div>
           </div>
         </details>
       </div>
@@ -9038,26 +9066,28 @@ async function saveWorkerBase() {
 const SEAL_SALT = "daylight-seal-v1";
 const SEAL_ROUNDS = 150000;
 var SEAL_CHECK = null;                 // var: set by the feed loader, which may run first
-var SEAL_KEY_CACHE = null;             // [passphrase, CryptoKey]
+var SEAL_KEY_CACHE = new Map();       // passphrase -> CryptoKey
 function hasSealKey() { return !!DB.get("sealKey", ""); }
 function unb64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
 
 async function sealKeyFor(pass) {
   if (!pass || !crypto?.subtle) return null;
-  if (SEAL_KEY_CACHE?.[0] === pass) return SEAL_KEY_CACHE[1];
+  if (SEAL_KEY_CACHE.has(pass)) return SEAL_KEY_CACHE.get(pass);
   const enc = new TextEncoder();
   const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
   const key = await crypto.subtle.deriveKey(
     { name: "PBKDF2", salt: enc.encode(SEAL_SALT), iterations: SEAL_ROUNDS, hash: "SHA-256" },
     base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-  SEAL_KEY_CACHE = [pass, key];
+  SEAL_KEY_CACHE.set(pass, key);
   return key;
 }
 
 async function openSealed(sealed, key) {
   if (!key || sealed?.v !== 1) return null;
   try {
-    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(sealed.iv) }, key, unb64(sealed.ct));
+    let pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(sealed.iv) }, key, unb64(sealed.ct));
+    // A large sealed file (the book) is gzipped before it is sealed.
+    if (sealed.z === "gzip") pt = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     return JSON.parse(new TextDecoder().decode(pt));
   } catch { return null; }
 }
@@ -9084,6 +9114,35 @@ async function saveSealKey() {
   DB.set("sealKey", raw);
   if (input) input.value = "";
   set("ok", SEAL_CHECK ? "Saved. Sealed stories will open." : "Saved (not checked: the feed carries no sealed stories yet).");
+}
+
+// The Daily Stoic: the book, sealed (paper/daily-stoic.sealed.json), and
+// opened here with the book key. Kept open in memory for the session.
+let BOOK = null;
+async function openBook(pass = DB.get("bookKey", "")) {
+  if (!pass) return null;
+  if (BOOK?.[0] === pass) return BOOK[1];
+  const r = await fetch("paper/daily-stoic.sealed.json", { cache: "no-cache" });
+  if (!r.ok) throw new Error(`book ${r.status}`);
+  const days = await openSealed(await r.json(), await sealKeyFor(pass));
+  if (!Array.isArray(days)) return null;
+  BOOK = [pass, days];
+  return days;
+}
+async function saveBookKey() {
+  const input = document.getElementById("bookInput");
+  const el = document.getElementById("bookStatus");
+  const set = (kind, msg) => { if (el) { el.className = "worker-status " + kind; el.textContent = msg; } };
+  const raw = (input?.value || "").trim();
+  if (!raw) { DB.set("bookKey", ""); BOOK = null; set("busy", "Cleared."); return; }
+  set("busy", "Checking…");
+  let days = null;
+  try { days = await openBook(raw); } catch (e) { set("bad", `Couldn't fetch the book: ${e.message || e}`); return; }
+  if (!days) { set("bad", "That key doesn't open the book."); return; }
+  DB.set("bookKey", raw);
+  if (input) input.value = "";
+  set("ok", `Saved. ${days.length} days; today's is in the paper.`);
+  window.dispatchEvent(new Event("daylight:book"));
 }
 
 async function saveJinaKey() {
@@ -9584,6 +9643,15 @@ const PAPER = (() => {
     return best && best[0] > 0 ? best[1] : "";
   }
 
+  // The Daily Stoic's page for a date (its month and day), from the book
+  // if a key opens it; otherwise none, and the Almanac keeps its meditation.
+  async function dailyStoic(date) {
+    const days = await openBook().catch(() => null);
+    if (!days) return null;
+    const [, m, d] = date.split("-").map(Number);
+    return days.find(e => e.m === m && e.d === d) || null;
+  }
+
   async function compose(catMap, date, progress = () => {}) {
     progress("Choosing the news", 0.1);
     // Every story once, tagged with its category, then grouped by event.
@@ -9705,7 +9773,7 @@ const PAPER = (() => {
         lead: s.leadC ? withStory(s.leadC.rep) : null,
         briefs: s.briefC.map(c => storyRef(c.rep)),
       })),
-      almanac: { word, stoic: stoicPick, exercise, otd, wx, moon: moon(date) },
+      almanac: { word, stoic: stoicPick, daily: await dailyStoic(date), exercise, otd, wx, moon: moon(date) },
       comics: comics.filter(c => !c.drop),
     };
   }
@@ -10219,7 +10287,7 @@ const PAPER = (() => {
             <h3>${esc(x.text)}</h3><p class="np-how">In the notebook. Ten minutes, pen moving, no crossing out.</p></div>`;
       return el;
     });
-    if (A.stoic) blocks.push(() => {
+    if (A.stoic && !A.daily) blocks.push(() => {
       const s = A.stoic, el = document.createElement("div");
       el.className = "np-blk np-stoic";
       const paras = s.text.split(/\n\n+/);
@@ -10254,6 +10322,50 @@ const PAPER = (() => {
     const first = pages.length;
     setBlocks("almanac", "D", { flag: "The Almanac", tag: "A word, a thought, something to write, and the sky." }, blocks);
     return first;
+  }
+
+  // ── The Daily Stoic ──
+  // A page of its own: the day's title, the ancient line it opens with and
+  // where it's from, then the book's reading of it in two columns. A long
+  // day is set a size smaller rather than run on to another page.
+  function setDailyStoic() {
+    const e = ED.almanac.daily;
+    const title = e.title.toLowerCase().replace(/(^|[\s“"(—-])([a-z])/g, (m, a, c) => a + c.toUpperCase())
+      .replace(/(?!^)\b(A|An|And|As|At|But|By|For|In|Of|On|Or|The|To|With|Is|Your)\b/g, w => w.toLowerCase());
+    const month = new Date(2024, e.m - 1, 1).toLocaleString("en-US", { month: "long" });
+    const page = makePage("stoic", "D", { flag: "The Daily Stoic", tag: `${month} ${e.d}. A meditation for the day.` });
+    const body = e.body.map((p, i) => {
+      const caps = !/[a-z]/.test(p);
+      return `<p class="${i === 0 ? "np-first" : ""}${caps ? " np-sign" : ""}">${esc(hy ? hy(p) : p)}</p>`;
+    }).join("");
+    page.main.innerHTML = `<div class="np-ds">
+        <h3 class="np-ds-title">${esc(title)}</h3>
+        <blockquote class="np-ds-quote">${esc(e.quote)}</blockquote>
+        <div class="np-ds-src">${esc(e.source.replace(/^—/, ""))}</div>
+        <div class="np-cols np-text np-ds-body">${body}<p class="np-endnote">From The Daily Stoic, by Ryan Holiday and Stephen Hanselman.</p></div>
+      </div>`;
+    const box = page.main.querySelector(".np-ds");
+    for (const size of ["", "tight", "tighter"]) {
+      if (size) box.classList.add(size);
+      if (box.scrollHeight <= page.main.clientHeight + 1) return page.index;
+    }
+    // Too long for one page even a size down: set at full size from the
+    // top, and run the rest on as a story would.
+    box.className = "np-ds flowing";
+    const flow = box.querySelector(".np-ds-body");
+    flow.innerHTML = "";
+    flow.classList.add("np-flowbox");
+    const q = e.body.map((p, i) => ({ t: "p", text: hy ? hy(p) : p, first: i === 0 }));
+    q.push({ t: "endnote", html: "From The Daily Stoic, by Ryan Holiday and Stephen Hanselman." });
+    pour(flow, q);
+    while (q.length) {
+      const pg = makePage("stoic", "D", { flag: "The Daily Stoic, continued", small: true });
+      pg.main.innerHTML = `<div class="np-ds flowing"><div class="np-cols np-text np-ds-body np-flowbox"></div></div>`;
+      const before = q.length;
+      pour(pg.main.querySelector(".np-flowbox"), q);
+      if (q.length === before) q.shift();
+    }
+    return page.index;
   }
 
   // ── Comics ──
@@ -10389,6 +10501,10 @@ const PAPER = (() => {
       }
     }
     await breathe(); if (stale()) return false;
+    if (ED.almanac.daily) {
+      const ds = setDailyStoic();
+      toc.push({ name: "The Daily Stoic", sub: ED.almanac.daily.title, page: ds });
+    }
     const alm = setAlmanac();
     toc.push({ name: "The Almanac", sub: [ED.almanac.word && `Word of the day: ${ED.almanac.word.word}`, ED.almanac.exercise?.kind === "experiment" ? "a thought experiment" : "today's prompt"].filter(Boolean).join(", "), page: alm });
     const com = setComics(width);
@@ -10933,6 +11049,13 @@ const PAPER = (() => {
 
   function init() {
     wire();
+    // A book key saved during the day puts the Daily Stoic in today's paper.
+    window.addEventListener("daylight:book", async () => {
+      if (!ED) return;
+      ED.almanac.daily = await dailyStoic(ED.date);
+      DB.set("paperEdition", ED);
+      setFor = "";
+    });
     // A new edition can start while the app stays open overnight.
     setInterval(() => {
       if (state.theme === "day" && ED?.date !== editionDate() && !composing) ensureEdition().catch(() => {});
