@@ -11701,6 +11701,8 @@ const PAPER = (() => {
             S[i] = S[i] * P[i] * r0; S[i + 1] = S[i + 1] * P[i + 1] * g0; S[i + 2] = S[i + 2] * P[i + 2] * b0;
           }
           x.putImageData(im, 0, 0);
+          // The paper alone, for the sheet's other side: the same newsprint.
+          return { canvas: c, W, H, grain: pc };
         }
         return { canvas: c, W, H };
       }
@@ -11739,20 +11741,22 @@ const PAPER = (() => {
     // the roll, is plain newsprint with the print faintly through it.
     const FS = `
       precision mediump float;
-      uniform sampler2D uTex; uniform vec3 uPaper; uniform float uSpan;
+      uniform sampler2D uTex, uGrain; uniform vec3 uPaper; uniform float uSpan, uGrainOn;
       varying vec2 vUv; varying float vT, vB;
       float shade(float t) {
         float nx = -sin(t), nz = cos(t);
         if (nz < 0.0) { nx = -nx; nz = -nz; }
         float dark = clamp(1.0 - max(0.0, nx * -0.42 + nz * 0.91) / 0.91, 0.0, 1.0);
-        float spec = pow(max(0.0, (nx * -0.21 + nz * 0.98) / 1.002245), 22.0) * 0.24 * (1.0 - dark);
+        float spec = pow(max(0.0, (nx * -0.21 + nz * 0.98) / 1.002245), 6.0) * 0.08 * (1.0 - dark);
         return spec - 0.66 * pow(dark, 1.1);
       }
       void main() {
         // Where the picture has nothing, plain paper: never a hole.
         vec4 tx = texture2D(uTex, vUv);
         vec3 c = mix(uPaper, tx.rgb, tx.a);
-        if (vT > 1.5707963) c = mix(c, uPaper, 0.87);
+        // The back is the same newsprint as the front, grain and all: the
+        // paper alone, with the print faintly through it.
+        if (vT > 1.5707963) c = mix(c, mix(uPaper, texture2D(uGrain, vUv).rgb, uGrainOn), 0.87);
         float v = vT > 0.0 ? shade(vT) - shade(0.0) : 0.0;
         if (vB >= 0.0) v -= 0.13 * clamp(1.0 - vB / uSpan, 0.0, 1.0);
         c = v >= 0.0 ? mix(c, vec3(1.0, 0.988, 0.957), v) : mix(c, vec3(0.07, 0.055, 0.031), -v);
@@ -11810,7 +11814,7 @@ const PAPER = (() => {
         const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
         G = { gl, sheet, shadow, vb, ib, qb, count: idx.length, max: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
       } catch (e) { console.warn("page turn: no WebGL", e); glDead = true; return null; }
-      cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); G = null; for (const r of rigs.values()) r.tex = null; if (st) finish(true); }, { once: true });
+      cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); G = null; for (const r of rigs.values()) { r.tex = null; r.grain = null; } if (st) finish(true); }, { once: true });
       cv.addEventListener("webglcontextrestored", () => { prepare(); }, { once: true });
       return G;
     }
@@ -11829,7 +11833,18 @@ const PAPER = (() => {
     // ── The pages ready to turn ──
     // A picture of each page a finger may take next (this one, to turn on,
     // and the last, to turn back), taken while nothing is moving.
-    function drop(r) { if (r.tex && G) G.gl.deleteTexture(r.tex); r.tex = null; }
+    function drop(r) { if (G) { if (r.tex) G.gl.deleteTexture(r.tex); if (r.grain) G.gl.deleteTexture(r.grain); } r.tex = null; r.grain = null; }
+    function upload(gl, src) {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    }
     // The paper's own copies of pictures whose servers won't let a page
     // read them (scripts/mirror.mjs): address -> file on the data branch.
     let mirror = null, mirrorP = null;
@@ -11879,14 +11894,8 @@ const PAPER = (() => {
         let r = rigs.get(pg);
         if (!r) { r = { page: pg }; rigs.set(pg, r); }
         drop(r);
-        r.tex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, r.tex);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, shot.canvas);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        r.tex = upload(gl, shot.canvas);
+        if (shot.grain) r.grain = upload(gl, shot.grain);
         r.look = now; r.w = shot.W; r.h = shot.H;
         idle = setTimeout(step, 50);
       };
@@ -11999,6 +12008,8 @@ const PAPER = (() => {
       gl.bindBuffer(gl.ARRAY_BUFFER, g.vb); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.ib);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.rig.tex); gl.uniform1i(u.uTex, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, s.rig.grain || s.rig.tex); gl.uniform1i(u.uGrain, 1); gl.uniform1f(u.uGrainOn, s.rig.grain ? 1 : 0);
+      gl.activeTexture(gl.TEXTURE0);
       gl.uniform2f(u.uOff, s.offL, s.offT); gl.uniform2f(u.uSize, s.lw, s.lh); gl.uniform2f(u.uN, nx, ny);
       gl.uniform2f(u.uEye, W / 2, H * 0.46); gl.uniform2f(u.uView, W, H);
       gl.uniform1f(u.uC, c); gl.uniform1f(u.uRa, Ra); gl.uniform1f(u.uRb, Rb); gl.uniform1f(u.uSlope, slope); gl.uniform1f(u.uDZ, s.DZ);
