@@ -300,9 +300,43 @@ same page. In the paper:
   roll under your finger. Taps, keys and the contents turn pages the same
   way, only quicker. How it's done: the sheet is cut into strips laid on a
   roll (a cone when it's taken by a corner, as in the published page-curl
-  models), placed in 3-D and seen in perspective, lit from the upper left,
-  and driven by springs for the finger, the roll's size and the sheet's
-  lag. Reduced motion turns it off.
+  models), placed in 3-D and seen in perspective, lit from the upper left.
+  Each strip is a copy of the page drawn once into a layer of its own and
+  only moved after, so a turn costs the phone almost nothing but moving
+  pictures. Reduced motion turns it off.
+
+  **Newsprint physics.** Let go of, the page is a real broadsheet page in
+  SI units: 45 g/m² newsprint, 75 µm thick, about 3 GPa stiff, 30 cm wide.
+  Its bending stiffness against its own weight gives the roll its size (the
+  elasto-gravity length, about 6 cm, so the curl is a sixth of the page);
+  hinged at the fold it swings by gravity, held back by quadratic air drag
+  on a flat plate, with the air it must push aside counted in its inertia
+  (about five times the paper's own: a newspaper page is mostly air). So a
+  page let go past upright falls over in half a second to a second, one let
+  go before it falls back, and its speed tops out near 0.8 m/s, as falling
+  paper does. Moving fast, the air's push opens the roll; the roll rings at
+  the sheet's first bending mode (about 4.6 Hz); it lands on a cushion of
+  air that gives back 15% of its speed, and the haptic tick is as hard as
+  the landing. A turn asked for by a tap or a key is a hand lifting the
+  page past upright and letting it fall.
+
+  **It keeps up with the phone.** Each turn times its own frames. A phone
+  that draws two turns in a row slower than about 40 frames a second is
+  stepped down to a roll cut half as finely, and then to a plain change of
+  page, for a week. Add `#turnstats` to the address to see how each turn
+  drew.
+
+  References: Liesaputra & Witten's survey of page-turning models
+  (researchcommons.waikato.ac.nz/handle/10289/760); Wolf et al., a book
+  page simulation (Computer Graphics Forum 40:2); Hong, Card & Chen's
+  conical page curl and the published curl implementations (XBPageCurl,
+  StPageFlip, US patent 7,898,541); the mechanics of turning a page (APS
+  March Meeting 2019, Y55); elasto-gravity curling of thin sheets
+  (arXiv:2602.15574) and a curved strip under gravity (arXiv:1907.09414);
+  Gosselin & de Langre on the drag of flexible plates (J. Fluid Mech.);
+  falling and fluttering paper (Cornell; Physics World, "Flutter and tumble
+  in fluids"); the clapping book (Buchak et al., PRL 2010); newsprint's
+  grammage and caliper (paperindex.com; IPPTA); broadsheet page sizes.
 - **Haptics.** Turning a page taps; a turn felt through the hand ticks as
   the sheet passes halfway and again when it's let go to land, and on
   Android it grains under a fast drag and settles when it lands. On an
