@@ -30,6 +30,7 @@ import { refreshIndex, licensedRule, headlineOverlap, slugify } from "./licensed
 import { refreshListings, partnerFeed } from "./partners.mjs";
 import { buildPaper } from "./paper.mjs";
 import { buildMirror } from "./mirror.mjs";
+import { isConsentPage } from "./extract.mjs";
 import { isJunk, TOPICS, onTopic, eventGroups, pickDiverse, editorialScore, halfLifeHours } from "./editorial.mjs";
 
 const OUT_DIR = process.argv[2] || "dist";
@@ -300,6 +301,9 @@ async function carryForwardArticles(liveUrls, keepTrying = new Set(), stale = {}
     // fails -- the archive throttles, and text it gave once is better than none.
     if (keepTrying.has(k) && v?.dv !== DEEP_VERSION) { if (v?.paragraphs) stale[k] = v; continue; }
     if (v?.source && v.sv !== SOURCE_VERSION) continue;
+    // A privacy-consent notice stored as the story (CNBC's Versant page,
+    // before the extractor knew it) is read again.
+    if (isConsentPage(v?.paragraphs)) continue;
     if (v?.type === "article" && v.paragraphs?.length && v.av === ARTICLE_VERSION) {
       // A paywalled preview is kept until something better turns up, but
       // retried rather than trusted as the final answer -- on every build for

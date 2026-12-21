@@ -2,7 +2,7 @@
 // pages built to the same structure as the real ones (no publisher text is
 // committed). Run: node test/extract.test.mjs
 import { readFileSync } from "node:fs";
-import { extractFromHtml, extractFromFragment, translateUrl, siteFor, riddleBlocks } from "../scripts/extract.mjs";
+import { extractFromHtml, extractFromFragment, translateUrl, siteFor, riddleBlocks, isConsentPage } from "../scripts/extract.mjs";
 import { findInIndex } from "../scripts/licensed.mjs";
 import { credits, publisherFor, storyKeys, sameStory } from "../scripts/syndicated.mjs";
 import { articleId, canonicalUrl, parseFeed } from "../scripts/build-feed.mjs";
@@ -250,6 +250,35 @@ check("the page and the build agree on article ids", page_.articleId(key) === ar
   check("...and its answers only at the end", t.at(-1) === "Across 1: TOFFEE · Down 1: WHITE · Alexander Hamilton" && b.at(-2).text === "Answers");
   check("a who-am-I gives its clues", t.includes("WHO AM I?") && t.includes("Clue 1: I was born on Nevis"));
   check("a quiz question loses its markup", t.includes("1. When was the crack added?") && t.includes("• 1860"));
+}
+
+console.log("\nprivacy-consent notice served in place of the story:");
+{
+  // Shaped like the opt-out page CNBC began serving on joining a new parent
+  // company: no article container, a footer, and a page of consent text.
+  const notice = [
+    "This site is now part of Example Media. By continuing, you agree to our Terms and acknowledge that our updated Privacy Policy applies to your data.",
+    "We and our partners also use tools on this site to run the service, personalize what you see, and for analytics and advertising purposes.",
+    "Your Privacy Choices Continue",
+    "Residents (or authorized agents) of states listed in our Privacy Policy may opt out of targeted advertising, selling, or sharing occurring on this site by using the toggle below.",
+    "If you opt-out, you may continue to see advertising, including ads based on information processed before you opted out of it.",
+    "You may also enable a universal tool such as the Global Privacy Control, which we will honour as if you had used the toggle on this site.",
+  ].map(t => `<p>${t}</p>`).join("");
+  const head = `<title>Amazon strikes a deal</title><meta property="og:title" content="Amazon strikes a deal">`;
+  const body = `<main><div class="consent">${notice}</div></main>
+    <footer><p>Data is a real-time snapshot *Data is delayed at least 15 minutes. Global Business and Financial News.</p></footer>`;
+  const got = extractFromHtml(page(head, body), "https://www.cnbc.com/2026/12/21/amazon-deal.html");
+  check("a consent page is not taken for the article", got === null);
+  const withStory = extractFromHtml(page(head, `<div class="ArticleBody-articleBody">${paras(8)}</div>${body}`),
+    "https://www.cnbc.com/2026/12/21/amazon-deal.html");
+  check("the story beside a consent banner is still read", withStory && withStory.paragraphs.length === 8);
+  // A story about privacy law may quote one such line; that alone is prose.
+  const about = extractFromHtml(page(`<title>Privacy</title>`, `<article>${paras(5)}<p>Under the new rule, a universal opt-out preference signal such as the Global Privacy Control must be honoured by every site that sells data.</p>${paras(3, 6)}</article>`),
+    "https://example.com/2026/12/21/privacy.html");
+  check("a story quoting one opt-out line keeps it", about && about.paragraphs.some(p => /Global Privacy Control/.test(p.text)));
+  check("a stored consent page is recognised for re-reading",
+    isConsentPage([...notice.matchAll(/<p>(.*?)<\/p>/g)].map(m => ({ tag: "p", text: m[1] }))) &&
+    !isConsentPage([{ tag: "p", text: para(1) }, { tag: "p", text: para(2) }]));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

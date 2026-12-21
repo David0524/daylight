@@ -271,6 +271,8 @@ const JUNK = [
   /^(stay up[- ]to[- ]date|want the latest|to stay up[- ]to[- ]date)\b.{0,160}\b(newsletter|subscribe|sign up)\b/i,
   /^add [a-z ]{2,30} on google$/i,
   /^(the wall street journal|the new york times|bloomberg news|the associated press|associated press|reuters|afp)\.?$/i,
+  /^data is a real-time snapshot \*?data is delayed\b/i,                 // CNBC's footer
+  /^market data terms of use and disclaimers\b.{0,40}$/i,
   /^[A-Z][\w.'’-]+( [A-Z][\w.'’-]+){0,3},$/,                    // "Telis Demos," -- a byline split over lines
   /^write to .{3,160}\bat\b\s*\S+@\S+/i,                         // a newswire's sign-off
   /^the views expressed (by|in) .{0,80}\b(are (their|the author'?s) own|do not)/i,
@@ -339,6 +341,29 @@ const WALL = [
   "please complete the security check", "verify you are human", "enable javascript and cookies to continue",
   "are you a robot", "access to this page has been denied",
 ];
+
+// A privacy-consent notice served in place of the story. CNBC, on joining
+// Versant, began answering some requests with its opt-out page, which
+// Readability took whole as the article: "This site is now part of Versant.
+// By continuing, you agree to our Terms..." and a page of state-law opt-out
+// text. Each line alone could be quoted in a story about privacy, so a page is
+// only taken for a notice when several of its paragraphs are.
+const CONSENT = [
+  /\bthis site is now part of [\w .&-]{2,40}\. by continuing, you agree\b/i,
+  /\bwe and our partners (also )?use (tools|cookies|technologies)\b.{0,200}\b(advertising|analytics|personali[sz]e)/i,
+  /^(your privacy choices|do not sell or share my personal info(rmation)?)( continue)?$/i,
+  /^residents \(or authorized agents\) of states\b/i,
+  /^notice of right to opt[- ]out\b/i,
+  /^(allow sale of my personal info|opt[- ]out form$)/i,
+  /\bopt(ed)? out of (targeted advertising|the sale|selling|sale\/sharing)\b.{0,200}\b(this (site|browser)|toggle|privacy policy)\b/i,
+  /\b(universal opt[- ]out preference signal|global privacy control)\b/i,
+  /\bif you (opt[- ]out|clear your cookies)\b.{0,120}\b(advertising|opt out again)\b/i,
+  /^\W*\[[x ]\]\s*allow\b/i,
+];
+const consentLine = (t) => CONSENT.some(re => re.test(t));
+/** Whether these paragraphs are a consent notice rather than a story. */
+export const isConsentPage = (paragraphs) =>
+  (paragraphs || []).filter(p => p?.text && consentLine(p.text)).length >= 3;
 
 const clean = (s) => String(s || "").replace(/[​-‍﻿]/g, "").replace(/\s+/g, " ").trim();
 const wordsIn = (s) => (s.match(/\S+/g) || []).length;
@@ -541,6 +566,9 @@ export function extractFromHtml(html, url, { minWords = 120 } = {}) {
   // The headline and standfirst often open the body as well.
   const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   while (paragraphs.length && [headline, description].some(h => h && norm(h) === norm(paragraphs[0].text))) paragraphs.shift();
+  // A consent notice's own lines are dropped, and with them usually the page:
+  // what is left falls under minWords, and the next user agent or route is tried.
+  if (isConsentPage(paragraphs)) paragraphs = paragraphs.filter(p => !p.text || !consentLine(p.text));
 
   const words = count(paragraphs);
   const substantive = paragraphs.filter(p => p.tag === "p" && p.text.length > 80).length;
