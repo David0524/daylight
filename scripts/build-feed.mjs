@@ -28,6 +28,7 @@ import { createJina } from "./jina.mjs";
 import { sealKey, seal, unseal } from "./seal.mjs";
 import { refreshIndex, licensedRule, headlineOverlap, slugify } from "./licensed.mjs";
 import { refreshListings, partnerFeed } from "./partners.mjs";
+import { watchFeeds, mergeWatch, watchDue } from "./watch.mjs";
 import { buildPaper } from "./paper.mjs";
 import { buildMirror } from "./mirror.mjs";
 import { isJunk, TOPICS, onTopic, eventGroups, pickDiverse, editorialScore, halfLifeHours } from "./editorial.mjs";
@@ -721,7 +722,11 @@ async function main() {
     .map(d => ({ title: d.title, link: d.url, desc: d.desc, pubDate: "", archive: d.archive, minWords: 1000 }));
   const fresh = await freshLongReads(SOURCES.deepFresh);
   const freshItems = fresh.map(f => ({ title: f.title, link: f.link, desc: f.desc, pubDate: f.pubDate, minWords: 1000 }));
-  const liveUrls = new Set([...everything, ...deepItems, ...freshItems].map(i => canonicalUrl(i.link)));
+  // Dow Jones stories that did not make the cut are still looked for, and
+  // their summaries published, for links pasted into the app (watch.mjs).
+  const watchFound = (await Promise.all(watchFeeds(SOURCES).map(fetchFeed))).flatMap(xml => xml ? parseFeed(xml, 100) : []);
+  const watch = mergeWatch(await published("watch.json"), watchFound, canonicalUrl);
+  const liveUrls = new Set([...everything, ...deepItems, ...freshItems, ...watch].map(i => canonicalUrl(i.link)));
   const staleDeep = {};
   const retried = {};
   const upgrade = {};
@@ -777,6 +782,31 @@ async function main() {
     }
   }));
   if (next < todo.length) log(`    time budget reached; ${todo.length - next} stories left for the next build`);
+  // The watch list, after everything the feed shows, with its own budget.
+  const watchTodo = [];
+  for (const i of watch) {
+    const k = canonicalUrl(i.link);
+    if (articles[k] || k in upgrade || seen.has(k)) continue;
+    if (watchDue(i, retried[k])) watchTodo.push(i);
+    else articles[k] = retried[k];
+  }
+  const watchDeadline = Date.now() + Number(process.env.WATCH_BUDGET_S || 240) * 1000;
+  let nextWatch = 0, watchSearches = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (nextWatch < watchTodo.length && Date.now() < watchDeadline) {
+      const item = watchTodo[nextWatch++], k = canonicalUrl(item.link), prev = retried[k];
+      // Google throttles a runner that searches too often, so only a few of
+      // these get the news search; the rest get the cheap checks.
+      const skipSearch = (!!prev?.searched && Date.now() - prev.searched < 8 * 3600e3) || watchSearches >= 15;
+      if (!skipSearch) watchSearches++;
+      articles[k] = await resolveItem(item, { ...ctx, skipSearch, searchedAt: prev?.searched });
+    }
+  }));
+  // Not reached: the last attempt's record stands, so the next build knows.
+  for (const i of watchTodo.slice(nextWatch)) { const k = canonicalUrl(i.link); if (retried[k]) articles[k] = retried[k]; }
+  log(`    watch list: ${watch.length} Dow Jones stories, ${nextWatch}/${watchTodo.length} looked up, ` +
+      `${watch.filter(i => articles[canonicalUrl(i.link)]?.paragraphs).length} readable`);
+
   // Older text that was not read again keeps its place: until the next build
   // if the read was not reached, for good if the new read was worse.
   let kept = 0;
@@ -851,6 +881,12 @@ async function main() {
     // is not the story, so the page does not rank it as readable.
     if (e.relation === "related") i.ar = 1;
   }
+  for (const i of watch) {
+    const key = canonicalUrl(i.link), e = articles[key];
+    if (!e?.paragraphs || (e.seal && !SEAL)) continue;
+    i.a = articleId(key);
+    if (e.partial) i.ap = 1;
+  }
   // Nothing marked for sealing leaves this machine unsealed.
   for (const [key, e] of Object.entries(articles)) {
     if (e?.seal && e.paragraphs) articles[key] = SEAL ? await seal(e, SEAL) : { miss: true, at: Date.now(), v: MISS_VERSION };
@@ -919,6 +955,7 @@ async function main() {
     },
   };
   writeFileSync(join(OUT_DIR, "feed.json"), JSON.stringify(feed));
+  writeFileSync(join(OUT_DIR, "watch.json"), JSON.stringify(watch));
   // The morning paper's comics and word of the day (scripts/paper.mjs). A
   // failure here costs the paper its back pages, never the feed.
   log("  Paper");

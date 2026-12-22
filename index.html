@@ -5449,14 +5449,31 @@ function articleId(key) {
   return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
 }
 
+// Dow Jones stories the feed does not show (scripts/watch.mjs): their
+// summaries, and the ids of any licensed copies the build has since found.
+// Fetched only when a WSJ, Barron's or MarketWatch link needs it.
+const isDowJones = (url) => { try { return /(^|\.)(wsj|barrons|marketwatch)\.com$/.test(new URL(url).hostname); } catch { return false; } };
+let WATCH_ITEMS = [], WATCH_AT = 0;
+async function loadWatch() {
+  if (Date.now() - WATCH_AT < 5 * 60 * 1000) return;
+  try {
+    const r = await withTimeout(fetch(`${FEED_DATA_BASE}/watch.json?v=${Math.floor(Date.now() / (10 * 60 * 1000))}`), 6000, "watch timeout");
+    const list = r.ok ? await r.json() : null;
+    if (Array.isArray(list)) { WATCH_ITEMS = list; WATCH_AT = Date.now(); }
+  } catch {}
+}
+const watchEntryFor = (url) => { const k = canonicalUrl(url); return WATCH_ITEMS.find(i => canonicalUrl(i.link) === k) || null; };
+
 const PREBUILT_ARTICLE_CACHE = new Map();
 async function loadPrebuiltArticle(url) {
   const known = feedEntryFor(url);
   // A story the prebuilt feed lists without text was tried and not read;
   // asking for its file would only be a 404. (Items from the live fallback
   // carry no such marks, so for those the file is simply tried.)
-  if (known && !known.a && PREBUILT_PAPERS) return null;
-  const id = known?.a || articleId(canonicalUrl(url));
+  // The watch list may be newer than the feed this page opened with.
+  const found = known?.a || watchEntryFor(url)?.a;
+  if (known && !found && PREBUILT_PAPERS) return null;
+  const id = found || articleId(canonicalUrl(url));
   if (PREBUILT_ARTICLE_CACHE.has(id)) return PREBUILT_ARTICLE_CACHE.get(id);
   // Two tries: a dropped connection should not send a story the build already
   // read down the live routes, which take far longer and often fail.
@@ -5779,9 +5796,28 @@ function renderWaiting() {
 }
 
 async function findLaterCopy(url) {
+  const dowJones = isDowJones(url);
+  if (dowJones) {
+    // The build keeps looking too, and its copy costs one small request.
+    await loadWatch();
+    if (watchEntryFor(url)?.a) {
+      let entry = await loadPrebuiltArticle(url);
+      if (entry?.sealed) entry = await unsealEntry(entry).catch(() => null);
+      const built = entry && articleFromEntry(entry, url);
+      if (built && !built.partial) return built;
+    }
+  }
+  if (!HAS_WORKER) return null;
   const msn = await msnCopyLive(url, { any: true }).catch(() => null);
   const fromMsn = msn && articleFromEntry(msn, url);
   if (fromMsn && !fromMsn.partial && articleWords(fromMsn) >= 150) { fromMsn.via = msn.via; return fromMsn; }
+  if (dowJones) {
+    const copy = await licensedCopyLive(url).catch(() => null);
+    const article = copy && parseResult(copy, copy.source);
+    if (!article || article.partial || articleWords(article) < 150) return null;
+    article.via = copy.via;
+    return article;
+  }
   return await politicoCopyLive(url).catch(() => null)
       || await wireCopyLive(url).catch(() => null)
       || await yahooCopyLive(url, { any: true }).catch(() => null)
@@ -5789,12 +5825,12 @@ async function findLaterCopy(url) {
 }
 
 async function checkWaiting() {
-  if (!HAS_WORKER || checkWaiting.busy) return;
+  if (checkWaiting.busy) return;
   checkWaiting.busy = true;
   try {
     const now = Date.now();
     let list = waitingLinks().filter(w => w.ready || now - w.since < WAIT_DAYS * 864e5);
-    for (const w of list.filter(w => !w.ready && now - w.lastTry >= WAIT_EVERY_MS).slice(0, 5)) {
+    for (const w of list.filter(w => !w.ready && now - w.lastTry >= WAIT_EVERY_MS && (HAS_WORKER || isDowJones(w.url))).slice(0, 5)) {
       w.lastTry = Date.now();
       const article = await findLaterCopy(w.url).catch(() => null);
       if (!article) continue;
@@ -8804,6 +8840,7 @@ function feedEntryFor(url) {
     ...Object.values(CAT_ITEMS || {}).map(list => list.flatMap(c => c.items || [c])),
     ...Object.values(PREBUILT_PAPERS || {}).map(p => p.items || []),
     (PREBUILT_DEEP || []).flatMap(s => s.items).map(d => ({ ...d, link: d.url })),
+    WATCH_ITEMS,
   ];
   for (const pool of pools) {
     const hit = (pool || []).find(i => i && i.link && canonicalUrl(i.link) === want);
@@ -8819,7 +8856,7 @@ function feedEntryFor(url) {
 // a key of your own fixes.
 function readerFailureNote() {
   if (state.noLicensedCopy) {
-    return "Summary only — WSJ makes just some stories free, through licensed partners, and none has published this one.";
+    return "Summary only — WSJ makes just some stories free, through licensed partners, and none has published this one yet. Daylight keeps checking for a week while it's open (Saved). If you can read it on WSJ, Send to Daylight brings it here.";
   }
   if (state.buildMiss) {
     const host = (() => { try { return new URL(state.lastUrl || "").hostname; } catch { return ""; } })();
@@ -8876,6 +8913,7 @@ async function startRead(rawUrl, addToHistory = true, opts = {}) {
   }, 90000);
 
   try {
+    if (isDowJones(url)) { await Promise.race([feedLoaded, new Promise(r => setTimeout(r, 4000))]); if (!feedEntryFor(url)?.a) await loadWatch(); }
     const article = await fetchArticle(url);
 
     // A meta-only result with no body is not an article -- fetchArticle's own
@@ -8895,7 +8933,7 @@ async function startRead(rawUrl, addToHistory = true, opts = {}) {
         // but let the feed's own title and summary win -- they are editorial.
         renderReader({
           headline: known.title,
-          author: "", date: known.pubDate || "",
+          author: known.author || "", date: known.pubDate || "",
           heroImage: known.image || "",
           paragraphs: known.desc ? [{ tag: "p", text: known.desc }] : [],
           wordCount: 0, readTime: 0, url,

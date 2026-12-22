@@ -94,7 +94,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (isDataHost(url)) {
-    if (/\/(feed|paper)\.json$/.test(url.pathname)) {
+    if (/\/(feed|paper|watch)\.json$/.test(url.pathname)) {
       // One cached copy, whatever the cache-busting query.
       event.respondWith(networkFirst(req, DATA, url.origin + url.pathname));
     } else if (/\/a\/[0-9a-f]+\.json$/.test(url.pathname)) {

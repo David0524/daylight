@@ -452,6 +452,10 @@ npm run e2e              # drive it in Chromium and report what rendered
   stories reach MSN late or not at all. Mint (sealed, see Sealed text),
   Morningstar and Kanebridge cover some of the rest. The WSJ tab adds the free
   copies Mint and Kanebridge publish and lists readable stories first.
+  Every Dow Jones story its feeds carried in the last week is kept on a watch
+  list (`scripts/watch.mjs`, published as `watch.json`), cut or not: the build
+  looks for a copy hourly on a story's first day and every eight hours after,
+  and a pasted link shows the feed's summary until one is found.
 - **The Economist** refuses every runner request (Cloudflare, every user agent
   and Google's translation proxy alike). Mint runs its stories under licence
   (`livemint.com/economist`) about a week after The Economist publishes them,
