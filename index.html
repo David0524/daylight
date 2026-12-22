@@ -2103,8 +2103,20 @@
               <button class="worker-save" id="sendCopyBtn" onclick="copySendBookmarklet()">Copy</button>
             </div>
             <div class="worker-help" style="margin-top:12px">
-              Then, on any article, tap the bookmark.
+              Then, on any article, tap the bookmark. If the story opened
+              inside Daylight's own window on iPhone, open it in Safari first.
             </div>
+            <div class="worker-help" style="margin-top:16px">
+              Library pass (optional). Many libraries give cardholders free
+              access to WSJ. Paste your library's WSJ link here and stories
+              Daylight can't get will offer it.
+            </div>
+            <div class="worker-row">
+              <input id="passInput" class="worker-input" type="url" spellcheck="false"
+                     placeholder="https://…" aria-label="Library WSJ link">
+              <button class="worker-save" onclick="saveLibraryPass()">Save</button>
+            </div>
+            <div class="worker-status" id="passStatus"></div>
           </div>
         </details>
         <details class="panel-section settings" id="workerSection">
@@ -5747,7 +5759,39 @@ function showSentPage(url, html) {
     return;
   }
   rememberSentPage(article);
+  DB.set("sendWorks", true);
+  // The whole story is here: nothing left to wait for. Of a preview, the rest
+  // may still turn up.
+  if (article.partial) addWaiting(article.url, article.headline);
+  else DB.set(WAIT_KEY, waitingLinks().filter(w => canonicalUrl(w.url) !== canonicalUrl(article.url)));
+  renderWaiting();
   renderReader(article);
+}
+
+// The reader's own library pass for WSJ, offered beside "Read on". Kept on
+// this device only.
+const libraryPass = () => { const v = DB.get("libraryPass", ""); return /^https?:\/\//.test(v) ? v : ""; };
+function saveLibraryPass() {
+  const v = document.getElementById("passInput").value.trim(), status = document.getElementById("passStatus");
+  let ok = !v;
+  try { ok = ok || /^https?:$/.test(new URL(v).protocol); } catch {}
+  if (ok) DB.set("libraryPass", v);
+  status.textContent = !ok ? "That isn't a web address." : v ? "✓ Saved" : "Removed";
+}
+function openSendSetup() {
+  switchTab("panel");
+  const sec = document.getElementById("sendSection");
+  sec.open = true;
+  requestAnimationFrame(() => sec.scrollIntoView({ block: "start" }));
+}
+
+// Under "Read on ...": how the story gets from there to here.
+function sendStepHtml(siteHost) {
+  const button = "display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:11px 20px;border:1px solid var(--border);border-radius:9px;background:none;color:var(--text);font-family:var(--mono);font-size:12px;text-align:center;text-decoration:none;cursor:pointer";
+  const pass = /(^|\.)wsj\.com$/.test(siteHost) && libraryPass();
+  return (pass ? `<a href="${escHtml(pass)}" target="_blank" rel="noreferrer" style="${button}">Start my library pass</a>` : "")
+    + `<p style="font-size:13px;line-height:1.5;color:var(--sub);margin:14px 0 0;text-align:center">If you can read it there, tap your Send to Daylight bookmark on the page and the whole story opens here.</p>`
+    + (DB.get("sendWorks", false) ? "" : `<button type="button" onclick="openSendSetup()" style="${button}">Set up Send to Daylight</button>`);
 }
 
 async function copySendBookmarklet() {
@@ -5757,6 +5801,7 @@ async function copySendBookmarklet() {
   catch { window.prompt("Copy:", text); }
 }
 { const a = document.getElementById("sendBookmarklet"); if (a) a.href = sendBookmarkletHref(); }
+{ const i = document.getElementById("passInput"); if (i) i.value = libraryPass(); }
 
 // ── Waiting for the full story ───────────────────────────────────────────────
 // A pasted link that gave only a summary or a preview is kept, and looked up
@@ -5961,6 +6006,7 @@ function renderReader(article) {
             <span>↗</span>
             <span>Read on ${escHtml(siteName)}</span>
           </a>
+          ${sendStepHtml(siteHost)}
           <div style="margin-top:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;font-family:var(--mono);font-size:10px">
             ${state.buildMiss ? `<a href="#" data-live-retry="${escHtml(article.url)}" style="color:var(--sub);text-decoration:none">↻ Try a live fetch</a>` : ""}
             <a href="https://archive.ph/newest/${escHtml(article.url)}" target="_blank" rel="noreferrer"
@@ -8856,7 +8902,7 @@ function feedEntryFor(url) {
 // a key of your own fixes.
 function readerFailureNote() {
   if (state.noLicensedCopy) {
-    return "Summary only — WSJ makes just some stories free, through licensed partners, and none has published this one yet. Daylight keeps checking for a week while it's open (Saved). If you can read it on WSJ, Send to Daylight brings it here.";
+    return "Summary only — WSJ makes just some stories free, through licensed partners, and none has published this one yet. Daylight keeps checking for a week while it's open.";
   }
   if (state.buildMiss) {
     const host = (() => { try { return new URL(state.lastUrl || "").hostname; } catch { return ""; } })();

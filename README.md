@@ -79,6 +79,10 @@ browser", and keeps it on the device so the link opens it again. A bot-check
 or "access denied" page is refused rather than shown. Tested in
 `test/send.test.mjs`.
 
+A story Daylight can only summarise says so and offers this route: read it on
+the publisher's site, tap the bookmark. A library's WSJ pass link, saved in the
+same section, is offered beside it.
+
 ### What makes the cut
 
 Each build gathers every candidate its feeds offer, then decides what to show
