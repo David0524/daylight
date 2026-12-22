@@ -11,13 +11,14 @@
 import { licensedRule } from "./licensed.mjs";
 
 export const WATCH_DAYS = 7;
-const WATCH_MAX = 500;
+const WATCH_MAX = 800;
 const HOUR = 3600e3;
 
-/** The Dow Jones feeds named anywhere in sources.json, each once. */
+/** The Dow Jones feeds named anywhere in sources.json, and the sections only
+ *  watched (`watch`), each once. */
 export function watchFeeds(sources) {
   const urls = [...Object.values(sources.categories || {}), ...Object.values(sources.papers || {})]
-    .flatMap(c => c.feeds || []).map(f => typeof f === "string" ? f : f.url);
+    .flatMap(c => c.feeds || []).concat(sources.watch || []).map(f => typeof f === "string" ? f : f.url);
   return [...new Set(urls)].filter(u => /^https:\/\/feeds\.content\.dowjones\.io\//.test(u));
 }
 

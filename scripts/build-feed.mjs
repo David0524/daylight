@@ -790,6 +790,8 @@ async function main() {
     if (watchDue(i, retried[k])) watchTodo.push(i);
     else articles[k] = retried[k];
   }
+  // Stories never looked up go before retries, so a long list is all covered.
+  watchTodo.sort((a, b) => (canonicalUrl(a.link) in retried) - (canonicalUrl(b.link) in retried));
   const watchDeadline = Date.now() + Number(process.env.WATCH_BUDGET_S || 240) * 1000;
   let nextWatch = 0, watchSearches = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {

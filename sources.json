@@ -1,4 +1,16 @@
 {
+  "watch": [
+    "https://feeds.content.dowjones.io/public/rss/RSSOpinion",
+    "https://feeds.content.dowjones.io/public/rss/RSSUSnews",
+    "https://feeds.content.dowjones.io/public/rss/socialpoliticsfeed",
+    "https://feeds.content.dowjones.io/public/rss/socialeconomyfeed",
+    "https://feeds.content.dowjones.io/public/rss/socialhealth",
+    "https://feeds.content.dowjones.io/public/rss/latestnewsrealestate",
+    "https://feeds.content.dowjones.io/public/rss/RSSLifestyle",
+    "https://feeds.content.dowjones.io/public/rss/RSSArtsCulture",
+    "https://feeds.content.dowjones.io/public/rss/RSSStyle",
+    "https://feeds.content.dowjones.io/public/rss/RSSPersonalFinance"
+  ],
   "categories": {
     "World": {
       "feeds": [

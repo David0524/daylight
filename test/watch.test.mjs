@@ -14,6 +14,7 @@ const story = (n, h, more = {}) => ({ title: `Story ${n}`, link: `https://www.ws
 console.log("Dow Jones watch list:");
 const feeds = watchFeeds(JSON.parse(readFileSync(new URL("../sources.json", import.meta.url), "utf8")));
 check("takes the Dow Jones feeds, each once", feeds.length >= 5 && new Set(feeds).size === feeds.length);
+check("includes the sections only watched", feeds.some(u => u.endsWith("/RSSOpinion")));
 check("includes WSJ's Technology feed", feeds.some(u => u.endsWith("/RSSWSJD")));
 
 const list = mergeWatch([story("a", 30), story("old", 24 * 8), story("b", 5, { a: "stale", am: 1 })],
